@@ -7,21 +7,24 @@
  */
 
 import { useMemo, useState } from 'react';
-import { MessageSquare } from 'lucide-react';
-import {
-  Alert,
-  ConversationStatus,
-  EmptyState,
-  MessageComposer,
-  MessageThread,
-  Stack,
-  type EnviarMensajeEntrada,
-  type MensajePendiente,
-} from '@ai27-tech/ui';
+import { Info, MessageSquare } from 'lucide-react';
+import { Alert, EmptyState, type EnviarMensajeEntrada, type MensajePendiente } from '@ai27-tech/ui';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { isApiError } from '@/lib/api/errors';
 import { aMensajeLibreria, esMensajePropio, razonSoloLectura } from './mensajeria';
+import { ConversationStatusLine } from './ConversationStatusLine';
+import { ConversationThread } from './ConversationThread';
+import { MessageBox } from './MessageBox';
 import { useConversacion } from './useConversacion';
+
+function AvisoSuave({ children }: { readonly children: string }) {
+  return (
+    <p className="text-on-surface-variant m-0 flex items-start gap-2 px-1 text-xs leading-snug">
+      <Info aria-hidden="true" className="mt-px size-4 shrink-0" />
+      {children}
+    </p>
+  );
+}
 
 /** Un envío en curso o fallido: lo que se pinta como mensaje pendiente. */
 interface Intento {
@@ -96,7 +99,7 @@ export function ConversacionPanel({ viajeId }: { readonly viajeId: string }) {
   // Un solo aviso a la vez, por prioridad: carga fallida, ventana cerrada al enviar, razón.
   let aviso = null;
   if (sinConversacion) {
-    aviso = <Alert variant="info">Este viaje todavía no tiene una conversación.</Alert>;
+    aviso = <AvisoSuave>Este viaje todavía no tiene una conversación.</AvisoSuave>;
   } else if (errorDeCarga !== null) {
     aviso = (
       <ErrorState
@@ -114,48 +117,43 @@ export function ConversacionPanel({ viajeId }: { readonly viajeId: string }) {
       </Alert>
     );
   } else if (razon !== null) {
-    aviso = <Alert variant="info">{razon}</Alert>;
+    aviso = <AvisoSuave>{razon}</AvisoSuave>;
   }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {(conversacion.data !== undefined || aviso !== null) && (
-        <Stack gap={3} className="shrink-0">
-          {conversacion.data !== undefined && (
-            <ConversationStatus
-              estado={conversacion.data.estado}
-              atendida={conversacion.data.atendida === true}
-            />
-          )}
-          {aviso}
-        </Stack>
+      {conversacion.data !== undefined && (
+        <ConversationStatusLine
+          estado={conversacion.data.estado}
+          atendida={conversacion.data.atendida === true}
+        />
       )}
-      <div className="flex min-h-0 flex-1 flex-col">
-        <MessageThread
-          mensajes={lista}
-          isOwn={esMensajePropio}
-          pendientes={pendientes}
-          loading={conversacion.isPending || mensajes.isPending}
-          hayMas={hayMas !== false && lista.length > 0}
-          onCargarAnteriores={() => void cargarAnteriores()}
-          loadingPrevious={cargandoAnteriores}
-          emptyState={
-            errorDeCarga !== null ? (
-              <></>
-            ) : (
-              <EmptyState size="sm" icon={<MessageSquare />} title="Sin mensajes todavía" />
-            )
-          }
-        />
-        <MessageComposer
-          value={borrador}
-          onChange={setBorrador}
-          onSend={enviarEntrada}
-          sending={enviar.isPending}
-          disabled={conversacion.data === undefined}
-          {...(estado !== undefined ? { estadoConversacion: estado } : {})}
-        />
-      </div>
+      {aviso !== null && <div className="shrink-0">{aviso}</div>}
+      <ConversationThread
+        className="min-h-0 flex-1"
+        mensajes={lista}
+        isOwn={esMensajePropio}
+        pendientes={pendientes}
+        loading={conversacion.isPending || mensajes.isPending}
+        hayMas={hayMas !== false && lista.length > 0}
+        onCargarAnteriores={() => void cargarAnteriores()}
+        loadingPrevious={cargandoAnteriores}
+        emptyState={
+          errorDeCarga !== null ? (
+            <></>
+          ) : (
+            <EmptyState size="sm" icon={<MessageSquare />} title="Sin mensajes todavía" />
+          )
+        }
+      />
+      <MessageBox
+        value={borrador}
+        onChange={setBorrador}
+        onSend={enviarEntrada}
+        sending={enviar.isPending}
+        disabled={conversacion.data === undefined}
+        {...(estado !== undefined ? { estadoConversacion: estado } : {})}
+      />
     </div>
   );
 }

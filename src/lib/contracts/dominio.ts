@@ -24,6 +24,30 @@ export interface ViajeResumen {
   readonly id: string;
   readonly estado: EstadoViaje;
   readonly origen: string;
+  /*
+   * PROVISIONAL, BRECHA CONTRACTUAL (propuesta de UI). Los cuatro campos siguientes NO están
+   * en `ViajeResumen` de `bff` (tracer.46): el listado de la audiencia Cliente trae solo
+   * `{ id, estado, origen }`. Son opcionales para que la UI los pinte cuando existan y muestre
+   * "—" cuando no. Los nombres imitan los del contrato en otras superficies (`destinos`,
+   * `Tracto`, `fecha_hora_servicio`, `Monto`); "monto asegurado" no existe en el contrato.
+   * Se eliminan o se ajustan cuando el contrato defina la forma real.
+   */
+  readonly destino?: string | undefined;
+  readonly tracto?: TractoResumen | undefined;
+  readonly fecha_hora_servicio?: string | undefined;
+  readonly monto_asegurado?: MontoAsegurado | undefined;
+}
+
+/** PROVISIONAL (ver `ViajeResumen`): subconjunto del `Tracto` del contrato. */
+export interface TractoResumen {
+  readonly placas?: string | undefined;
+  readonly economico?: string | undefined;
+}
+
+/** PROVISIONAL (ver `ViajeResumen`): `monto` es un decimal en texto, como `Monto` del contrato. */
+export interface MontoAsegurado {
+  readonly monto: string;
+  readonly moneda: string;
 }
 
 /*

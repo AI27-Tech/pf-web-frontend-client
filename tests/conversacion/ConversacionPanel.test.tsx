@@ -4,7 +4,7 @@
  * de `@ai27-tech/ui` (`MessageThread`, `MessageComposer`, `ConversationStatus`).
  *
  * Estados obligatorios del ticket cubiertos aquí:
- *   - con historial: ordenado por secuencia, etiqueta "AI27 Operations" para AI27
+ *   - con historial: ordenado por secuencia; el nombre de AI27 va en el título del panel
  *   - atendida/resuelta: el indicador es visible
  *   - solo lectura / cerrada: el envío está deshabilitado con la razón
  *   - 409 conversacion_solo_lectura: explica y retira el pendiente
@@ -31,6 +31,7 @@ vi.mock('@/lib/api/conversacion', () => ({
 }));
 
 const { ConversacionPanel } = await import('@/features/conversacion/ConversacionPanel');
+const { ETIQUETA_AI27 } = await import('@/features/conversacion/mensajeria');
 const { renderConQuery } = await import('../support/query');
 
 function mensaje(partial: {
@@ -102,7 +103,7 @@ describe('ConversacionPanel — historial y etiqueta de AI27 (E9-T8)', () => {
     expect(listarMensajesViaje.mock.calls.every((c) => c[0] === 'viaje-1')).toBe(true);
   });
 
-  it('con mensajes de ambos lados, AI27 se pinta con la etiqueta constante "AI27 Operations"', async () => {
+  it('con mensajes de ambos lados, el hilo no repite el nombre de AI27: va en el título del panel', async () => {
     listarMensajesViaje.mockResolvedValue(
       pagina([
         mensaje({ id: 'm-1', seq: 1, cuerpo: '¿Sigue detenida?', deCliente: true }),
@@ -112,7 +113,9 @@ describe('ConversacionPanel — historial y etiqueta de AI27 (E9-T8)', () => {
     montar();
 
     expect(await screen.findByText('¿Sigue detenida?')).toBeInTheDocument();
-    expect(screen.getByText('AI27 Operations')).toBeInTheDocument();
+    // La etiqueta constante de AI27 (DEC-021 #4) se muestra una sola vez, en el encabezado del
+    // panel (`ViajeDetailSection`), no en cada mensaje del hilo.
+    expect(screen.queryByText(ETIQUETA_AI27)).not.toBeInTheDocument();
     expect(screen.getByText('Sí, esperando liberación.')).toBeInTheDocument();
   });
 

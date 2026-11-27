@@ -3,7 +3,8 @@
  */
 
 import { createFileRoute } from '@tanstack/react-router';
-import { EmptyState, PageHeader, Stack } from '@ai27-tech/ui';
+import { EmptyState, Stack } from '@ai27-tech/ui';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { Settings } from 'lucide-react';
 
 export const Route = createFileRoute('/_private/configuracion/')({

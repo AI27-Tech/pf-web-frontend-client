@@ -3,13 +3,18 @@
  *
  * Presentacional: recibe los viajes por props y NO llama a la API. El fetch lo hace el
  * `loader` de la ruta, que es la frontera. Aqui solo hay composicion: encabezado y el
- * listado (filtros, tabla y paginacion).
+ * resumen (tarjetas de estadísticas) y listado (pestañas por estado, tabla y paginacion).
  *
  */
 
-import { PageHeader, Stack } from '@ai27-tech/ui';
-import type { EstadoViaje, ViajeResumen } from '@/lib/contracts';
+import { Stack } from '@ai27-tech/ui';
+import { PageHeader } from '@/components/ui/PageHeader';
+import type { ViajeResumen } from '@/lib/contracts';
+import type { ClavePaso } from '@/features/viajes/pasosViaje';
+import { HistorialSkeleton } from './HistorialSkeleton';
+import { HistorialStats } from './HistorialStats';
 import { HistorialViajesTable } from './HistorialViajesTable';
+import { useIncidenciasActuales } from './useIncidenciasActuales';
 
 export function HistorialViajesSection({
   viajes,
@@ -17,17 +22,27 @@ export function HistorialViajesSection({
   cargando = false,
 }: {
   readonly viajes: readonly ViajeResumen[];
-  /** Estado seleccionado hoy, leido del search param de la ruta. */
-  readonly estado?: EstadoViaje | undefined;
+  /** Pestaña activa, leida del search param de la ruta. */
+  readonly estado?: ClavePaso | undefined;
   readonly cargando?: boolean;
 }) {
+  const actuales = useIncidenciasActuales(viajes);
+  const listas = !cargando && actuales.estado === 'listo' ? actuales : null;
+
   return (
     <Stack gap={6}>
       <PageHeader
         title="Historial de Viajes"
         description="Consulta los registros detallados de todas las operaciones logísticas y reportes de seguridad asociados."
       />
-      <HistorialViajesTable viajes={viajes} estado={estado} cargando={cargando} />
+      {listas === null ? (
+        <HistorialSkeleton />
+      ) : (
+        <>
+          {viajes.length > 0 && <HistorialStats viajes={viajes} actuales={listas} />}
+          <HistorialViajesTable viajes={viajes} estado={estado} />
+        </>
+      )}
     </Stack>
   );
 }

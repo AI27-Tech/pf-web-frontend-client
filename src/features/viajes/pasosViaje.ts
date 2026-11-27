@@ -20,6 +20,28 @@ import type { TimelineItemData, TimelineStatus } from '@ai27-tech/ui';
 
 export const PASOS_VIAJE = ['Solicitado', 'Confirmado', 'En tránsito', 'Entregado'] as const;
 
+/**
+ * Clave de URL de cada paso, en el mismo orden que `PASOS_VIAJE` (el Historial la usa como
+ * `?estado=en-transito`).
+ */
+export const CLAVES_PASO = [
+  'solicitado',
+  'confirmado',
+  'en-transito',
+  'entregado',
+] as const satisfies { readonly length: typeof PASOS_VIAJE.length };
+
+export type ClavePaso = (typeof CLAVES_PASO)[number];
+
+export function esClavePaso(valor: unknown): valor is ClavePaso {
+  return typeof valor === 'string' && (CLAVES_PASO as readonly string[]).includes(valor);
+}
+
+/** Índice (en `PASOS_VIAJE`) de una clave de paso. */
+export function pasoDeClave(clave: ClavePaso): number {
+  return CLAVES_PASO.indexOf(clave);
+}
+
 /** Índice (en `PASOS_VIAJE`) del paso actual del viaje, o `null` si no está en el recorrido. */
 export function pasoDelViaje(estado: string): number | null {
   switch (estado) {

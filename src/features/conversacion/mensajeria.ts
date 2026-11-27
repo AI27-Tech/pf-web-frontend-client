@@ -17,7 +17,7 @@ import type { EstadoConversacion, Mensaje } from '@ai27-tech/ui';
 import type { MensajeVista } from '@/lib/api/conversacion';
 
 /** Etiqueta constante con la que AI27 se presenta al cliente (DEC-021 #4). */
-export const ETIQUETA_AI27 = 'AI27 Operations';
+export const ETIQUETA_AI27 = 'AI27 Operaciones';
 
 /** Convierte un mensaje del cliente al tipo `Mensaje` de la librería. */
 export function aMensajeLibreria(mensaje: MensajeVista, viajeId: string): Mensaje {

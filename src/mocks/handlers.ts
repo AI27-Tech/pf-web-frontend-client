@@ -29,6 +29,7 @@ import {
   mensajesWire,
   sesionWire,
   viajeDetalleWire,
+  viajesProvisionalWire,
   viajesWire,
   type MensajeClienteWireMock,
 } from './data';
@@ -127,7 +128,7 @@ export const handlers = [
     const desde = Number(url.searchParams.get('cursor') ?? '0');
     const hasta = desde + 4;
     return HttpResponse.json({
-      items: todos.slice(desde, hasta),
+      items: todos.slice(desde, hasta).map((v) => ({ ...v, ...viajesProvisionalWire[v.id] })),
       cursor_siguiente: hasta < todos.length ? String(hasta) : null,
     });
   }),

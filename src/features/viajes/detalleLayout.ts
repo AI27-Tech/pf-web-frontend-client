@@ -9,4 +9,4 @@
 export const CLASE_CONTENEDOR_DETALLE = '@container';
 
 export const CLASE_REJILLA_DETALLE =
-  'grid items-start gap-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]';
+  'grid items-start gap-4 @[46rem]:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]';

@@ -6,7 +6,6 @@
  * datos. El título y la ruta de navegación sí se conocen: salen del `viajeId` de la URL.
  */
 
-import { MessageSquare } from 'lucide-react';
 import {
   Breadcrumb,
   Card,
@@ -17,8 +16,7 @@ import {
   Timeline,
 } from '@ai27-tech/ui';
 import { useBreadcrumbLinks } from '@/app/shell/useBreadcrumbLinks';
-import type { EstadoViaje } from '@/lib/contracts';
-import { PanelLateral } from '@/app/shell/PanelLateral';
+import type { ClavePaso } from './pasosViaje';
 import { CLASE_CONTENEDOR_DETALLE, CLASE_REJILLA_DETALLE } from './detalleLayout';
 
 export function ViajeDetailPendiente({
@@ -26,7 +24,7 @@ export function ViajeDetailPendiente({
   estadoHistorial,
 }: {
   readonly viajeId: string;
-  readonly estadoHistorial?: EstadoViaje | undefined;
+  readonly estadoHistorial?: ClavePaso | undefined;
 }) {
   const { historial } = useBreadcrumbLinks();
 
@@ -59,10 +57,6 @@ export function ViajeDetailPendiente({
           <SkeletonCard lines={4} />
         </Stack>
       </div>
-
-      <PanelLateral title="Conversación" icon={MessageSquare}>
-        <SkeletonCard lines={8} />
-      </PanelLateral>
     </Stack>
   );
 }

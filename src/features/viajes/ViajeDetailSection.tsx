@@ -11,11 +11,12 @@
  * y el aviso de emergencia activa (si la hay). Debajo, dos columnas: el seguimiento
  * (recorrido en cuatro pasos, hito y ETA, incidencias) y las acciones del cliente (cancelar
  * o rechazar, emergencia); se apilan si el contenido no es lo bastante ancho. La conversación
- * del viaje va en el PANEL LATERAL del shell (columna fija a la derecha, todo el alto de la
- * pantalla), que arranca expandido y se contrae a una franja con el icono de mensaje (que lo
- * vuelve a expandir); contraído, la página recupera casi todo su ancho. La conversación llega como
- * ranura (`conversacion`) desde la ruta: esta sección no sabe cómo se pinta ni de dónde
- * carga. Ver `detalleLayout.ts` y `app/shell/PanelLateral.tsx`.
+ * del viaje va en el PANEL LATERAL del shell: una tarjeta flotante a lo alto de la pantalla, a la
+ * derecha, que arranca expandida y se contrae a una franja con el icono de mensaje (que la vuelve a
+ * expandir; en pantallas angostas es un botón flotante y una hoja superpuesta). Si hay mensajes sin
+ * leer, el icono lo indica. La conversación llega como ranura (`conversacion`) desde la ruta: esta
+ * sección no sabe cómo se pinta ni de dónde carga. Ver `detalleLayout.ts`, `app/shell/PanelLateral.tsx`
+ * y `features/conversacion/ConversacionLateral.tsx`.
  *
  * Lo que el contrato NO expone aquí y por eso no se pinta: origen, destino, tipo de
  * servicio, fecha programada, unidad y operador (el resumen de ruta que traen otros
@@ -23,8 +24,8 @@
  * contrato los publica. Ver docs/decisiones/2026-recorte-al-contrato-bff.md.
  */
 
-import { useState, type ReactNode } from 'react';
-import { CircleCheck, MessageSquare } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { CircleCheck } from 'lucide-react';
 import {
   Alert,
   Badge,
@@ -41,7 +42,7 @@ import {
   Timeline,
   type DescriptionListItem,
 } from '@ai27-tech/ui';
-import { PanelLateral } from '@/app/shell/PanelLateral';
+import { ConversacionLateral } from '@/features/conversacion/ConversacionLateral';
 import { useBreadcrumbLinks } from '@/app/shell/useBreadcrumbLinks';
 import type { EstadoViaje, IncidenciaCurada, ViajeSeguimiento } from '@/lib/contracts';
 import { formatDateTime } from '@/lib/utils';
@@ -49,11 +50,8 @@ import { CancelarRechazarPanel } from './CancelarRechazarPanel';
 import { CLASE_CONTENEDOR_DETALLE, CLASE_REJILLA_DETALLE } from './detalleLayout';
 import { EmergenciaPanel } from './EmergenciaPanel';
 import { EstadoViajeChip } from './EstadoViajeChip';
-import { recorridoDelViaje } from './pasosViaje';
+import { recorridoDelViaje, type ClavePaso } from './pasosViaje';
 import { useEmergencias } from './useEmergencias';
-
-/** Id del panel de la conversación: lo referencian sus botones de contraer y expandir. */
-const ID_PANEL_CONVERSACION = 'conversacion-panel';
 
 /** Una incidencia curada: en atención se resalta como advertencia; resuelta, en calma. */
 function IncidenciaItem({ incidencia }: { readonly incidencia: IncidenciaCurada }) {
@@ -81,12 +79,11 @@ export function ViajeDetailSection({
   conversacion,
 }: {
   readonly viaje: ViajeSeguimiento;
-  readonly estadoHistorial?: EstadoViaje | undefined;
+  readonly estadoHistorial?: ClavePaso | undefined;
   readonly conversacion?: ReactNode;
 }) {
   const { hito, eta, incidencias } = viaje;
   const { historial } = useBreadcrumbLinks();
-  const [conversacionExpandida, setConversacionExpandida] = useState(true);
   // Misma clave de caché que usa `EmergenciaPanel`: no es una segunda petición.
   const { consulta: emergencias } = useEmergencias(viaje.id);
   const emergenciaActiva = emergencias.data?.emergencia_activa ?? false;
@@ -187,18 +184,11 @@ export function ViajeDetailSection({
         </Section>
       </div>
 
+      {/* `key`: al cambiar de viaje el panel reinicia su estado y cuenta sus propios sin leer. */}
       {conversacion !== undefined && (
-        <PanelLateral
-          id={ID_PANEL_CONVERSACION}
-          title="Conversación"
-          icon={MessageSquare}
-          collapsed={!conversacionExpandida}
-          onToggle={() => setConversacionExpandida((expandida) => !expandida)}
-          collapseLabel="Contraer conversación"
-          expandLabel="Expandir conversación"
-        >
+        <ConversacionLateral key={viaje.id} viajeId={viaje.id}>
           {conversacion}
-        </PanelLateral>
+        </ConversacionLateral>
       )}
 
       {/*

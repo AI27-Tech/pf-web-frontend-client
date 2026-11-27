@@ -5,19 +5,18 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { validarFiltroEstado } from '@/features/viajes/filtroEstado';
 
 /*
- * Search params de la ruta. El unico filtro que el contrato `bff` (listarViajes)
- * soporta hoy es `estado`; por eso es el unico que vive en la URL. Un `estado`
- * invalido o ausente = sin filtro (todos), siguiendo el patron de `login.tsx`:
- * la ruta valida su propio search param y descarta lo que no reconoce. La validacion
- * se comparte con el detalle y la conversacion, que lo conservan para poder volver.
+ * Search params de la ruta. La pestaña activa del historial (`?estado=en-transito`) es el
+ * unico que vive en la URL. Un `estado` invalido o ausente = "Todos", siguiendo el patron
+ * de `login.tsx`: la ruta valida su propio search param y descarta lo que no reconoce. La
+ * validacion se comparte con el detalle, que lo conserva para poder volver.
+ *
+ * El loader trae SIEMPRE la lista completa y no depende del search param: las pestañas
+ * agrupan y cuentan en el cliente (ver `viajesPorPaso.ts`), asi que cambiar de pestaña no
+ * vuelve a pedir datos.
  */
 export const Route = createFileRoute('/_private/viajes/')({
   validateSearch: validarFiltroEstado,
-  // El loader depende del search param: cuando `estado` cambia, TanStack Router
-  // vuelve a ejecutar el loader con el nuevo valor y bff devuelve la pagina ya
-  // filtrada. El filtrado es del SERVIDOR, no del navegador.
-  loaderDeps: ({ search }) => ({ estado: search.estado }),
-  loader: ({ deps }) => listViajes(deps.estado !== undefined ? { estado: deps.estado } : {}),
+  loader: () => listViajes(),
   component: ViajesPage,
   pendingComponent: ViajesPendiente,
   errorComponent: ({ error }) => <ErrorState error={error} />,

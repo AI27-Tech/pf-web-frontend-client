@@ -6,16 +6,13 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { login } from './support/login';
 
-/**
- * El `Select` del filtro de estado es un botón que abre una lista: su nombre es el valor
- * vigente o el marcador "Todos los estados".
- */
-function filtroEstado(page: Page, actual = 'Todos los estados'): Locator {
-  return page.getByRole('button', { name: actual, exact: true });
+/** Pestaña por estado: su nombre es la etiqueta y el conteo, p. ej. "Entregado 2". */
+function pestana(page: Page, nombre: string | RegExp): Locator {
+  return page.getByRole('tab', { name: nombre });
 }
 
 test.describe('historial · contenido', () => {
-  test('muestra el encabezado, los filtros y la tabla', async ({ page }) => {
+  test('muestra el encabezado, las pestañas por estado y la tabla', async ({ page }) => {
     await login(page);
     await page.goto('/viajes');
 
@@ -24,12 +21,19 @@ test.describe('historial · contenido', () => {
     ).toBeVisible();
     await expect(page.getByText(/Consulta los registros detallados/i)).toBeVisible();
 
-    // La barra de filtros. Solo el filtro por estado esta cableado. El rango de fechas
-    // y la busqueda de texto NO se renderizan: el contrato no los soporta.
-    await expect(page.getByText('Filtros', { exact: true })).toBeVisible();
-    await expect(filtroEstado(page)).toBeVisible();
+    // Las pestañas: "Todos" y los cuatro pasos del timeline del detalle, con su conteo
+    // (15 viajes en el mock). El rango de fechas NO se renderiza: el contrato no lo soporta.
+    // La busqueda por ID se filtra en el cliente, a la derecha de las pestañas.
+    await expect(page.getByRole('tab')).toHaveText([
+      'Todos 15',
+      'Solicitado 2',
+      'Confirmado 2',
+      'En tránsito 7',
+      'Entregado 2',
+    ]);
+    await expect(pestana(page, 'Todos 15')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByText('Rango de fechas')).toHaveCount(0);
-    await expect(page.getByPlaceholder(/Buscar por ID/i)).toHaveCount(0);
+    await expect(page.getByRole('searchbox', { name: 'Buscar viaje por ID' })).toBeVisible();
 
     await expect(page.getByRole('table')).toBeVisible();
   });
@@ -51,7 +55,7 @@ test.describe('historial · contenido', () => {
     await page.goto('/viajes');
     await expect(page.getByRole('table')).toBeVisible();
 
-    // Se acota a la tabla: "Cerrado"/"Cancelado" tambien son opciones del filtro.
+    // Se acota a la tabla para no confundir el chip con una pestaña.
     const tabla = page.getByRole('table');
     await expect(tabla.getByText('Cerrado').first()).toBeVisible();
     await expect(tabla.getByText('Cancelado')).toBeVisible();
@@ -92,8 +96,8 @@ test.describe('historial · crece hasta 10 y despues pagina', () => {
   });
 });
 
-test.describe('historial · filtro por estado (servidor)', () => {
-  test('elegir "Cerrado" filtra en el servidor y la URL lleva el estado', async ({ page }) => {
+test.describe('historial · pestañas por estado', () => {
+  test('elegir "Entregado" filtra la lista y la URL lleva la pestaña', async ({ page }) => {
     await login(page);
     await page.goto('/viajes');
     await expect(page.getByRole('table')).toBeVisible();
@@ -102,30 +106,62 @@ test.describe('historial · filtro por estado (servidor)', () => {
     const tabla = page.getByRole('table');
     await expect(tabla.getByText('En tránsito').first()).toBeVisible();
 
-    // Elegir "Cerrado" navega con el search param: el filtrado es del servidor.
-    await filtroEstado(page).click();
-    await page.getByRole('button', { name: 'Cerrado', exact: true }).click();
-    await expect(page).toHaveURL(/[?&]estado=CERRADO/);
-    // El mock de bff devuelve solo los CERRADO (viaje-6, viaje-8): dos filas, todas
-    // con el chip "Cerrado" y ninguna "En tránsito".
+    await pestana(page, /^Entregado/).click();
+    await expect(page).toHaveURL(/[?&]estado=entregado/);
+    await expect(pestana(page, /^Entregado/)).toHaveAttribute('aria-selected', 'true');
+    // Entregado = CERRADO (viaje-6, viaje-8): dos filas, ninguna "En tránsito".
     await expect(tabla.locator('tbody tr')).toHaveCount(2);
     await expect(tabla.getByText('En tránsito')).toHaveCount(0);
     await expect(tabla.getByText('Cerrado').first()).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Pagination' })).toContainText('1–2 of 2');
   });
 
-  test('"en curso" y "cerrado" se distinguen: EN_TRANSITO no trae los cerrados', async ({
+  test('"En tránsito" agrupa varios estados del contrato y excluye cerrados y cancelados', async ({
     page,
   }) => {
     await login(page);
-    await page.goto('/viajes?estado=EN_TRANSITO');
+    await page.goto('/viajes?estado=en-transito');
     await expect(page.getByRole('table')).toBeVisible();
 
     const tabla = page.getByRole('table');
-    // Solo viajes en curso; ningun CERRADO ni CANCELADO.
+    await expect(tabla.locator('tbody tr')).toHaveCount(7);
+    // Ni cerrados ni cancelados; si los estados en marcha (embarque, destino, descarga...).
     await expect(tabla.getByText('Cerrado')).toHaveCount(0);
     await expect(tabla.getByText('Cancelado')).toHaveCount(0);
-    await expect(tabla.getByText('En tránsito').first()).toBeVisible();
+    await expect(tabla.getByText('En descarga')).toBeVisible();
+  });
+
+  test('volver a "Todos" quita el filtro y regresa a la primera pagina', async ({ page }) => {
+    await login(page);
+    await page.goto('/viajes?estado=entregado');
+    await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(2);
+
+    await pestana(page, /^Todos/).click();
+    await expect(page).not.toHaveURL(/estado=/);
+    await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(10);
+  });
+
+  test('un enlace viejo con un estado del contrato se ignora y muestra "Todos"', async ({
+    page,
+  }) => {
+    await login(page);
+    await page.goto('/viajes?estado=CERRADO');
+    await expect(page.getByRole('table')).toBeVisible();
+
+    await expect(pestana(page, /^Todos/)).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('el detalle conserva la pestaña: "Historial de Viajes" regresa a ella', async ({ page }) => {
+    await login(page);
+    await page.goto('/viajes?estado=entregado');
+    await page.getByRole('link', { name: 'viaje-6' }).click();
+    await page
+      .getByRole('navigation', { name: 'Ruta de navegación' })
+      .getByRole('link', { name: 'Historial de Viajes' })
+      .click();
+
+    await expect(page).toHaveURL(/[?&]estado=entregado/);
+    await expect(pestana(page, /^Entregado/)).toHaveAttribute('aria-selected', 'true');
   });
 });
 
