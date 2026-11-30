@@ -25,7 +25,7 @@
  * (un `<Link>`, un `<button>`) y este componente le inyecta clase, estado y contenido.
  */
 import { createContext, useContext, useId, type ReactNode } from 'react';
-import { Menu } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cx } from '@/lib/utils';
 
 const SidebarContext = createContext<{ readonly collapsed: boolean }>({ collapsed: false });
@@ -48,7 +48,7 @@ interface FloatingSidebarProps {
   readonly collapseLabel: string;
   /** Nombre accesible del botón cuando la barra está contraída (acción: expandir). */
   readonly expandLabel: string;
-  /** Marca junto al botón de contraer (p. ej. un `<img>` con su `alt`). */
+  /** Marca, a la izquierda de la cabecera y frente al botón de contraer (p. ej. un `<img>` con su `alt`). */
   readonly logo: ReactNode;
   /** Filas de navegación (`FloatingSidebarItem`). */
   readonly children: ReactNode;
@@ -92,16 +92,6 @@ export function FloatingSidebar({
           )}
         >
           <div className="flex h-11 items-center">
-            <button
-              type="button"
-              onClick={onToggle}
-              aria-label={collapsed ? expandLabel : collapseLabel}
-              aria-expanded={!collapsed}
-              aria-controls={listId}
-              className="text-on-surface-variant hover:bg-surface-container hover:text-on-surface grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl transition-colors"
-            >
-              <Menu aria-hidden="true" className="size-5" />
-            </button>
             <div
               className={cx(
                 'min-w-0 flex-1 overflow-hidden whitespace-nowrap',
@@ -111,6 +101,20 @@ export function FloatingSidebar({
             >
               {logo}
             </div>
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-label={collapsed ? expandLabel : collapseLabel}
+              aria-expanded={!collapsed}
+              aria-controls={listId}
+              className="text-on-surface-variant hover:bg-surface-container hover:text-on-surface grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl transition-colors"
+            >
+              {collapsed ? (
+                <PanelLeftOpen aria-hidden="true" className="size-5" />
+              ) : (
+                <PanelLeftClose aria-hidden="true" className="size-5" />
+              )}
+            </button>
           </div>
 
           <ul id={listId} role="list" className="flex flex-col gap-1">

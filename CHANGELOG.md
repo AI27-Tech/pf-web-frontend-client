@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## 2026:11:30 13:15
+
+**Resumen:** La cabecera de la barra lateral cambia de estructura: la marca va en el extremo izquierdo y, a su derecha, un icono para contraer; contraída queda solo el icono para expandir.
+
+**Cambios:**
+
+- `FloatingSidebar`: la marca pasa al inicio de la cabecera y el botón al final. Antes el botón de menú (tres rayas) iba a la izquierda y la marca a su derecha.
+- El icono del botón dice lo que hace: `PanelLeftClose` con la barra expandida y `PanelLeftOpen` con la barra contraída (antes `Menu` en ambos casos).
+- Contraída, la marca se desvanece y solo queda el botón, en la misma columna que los iconos de navegación (centro en x = 48 px, verificado en navegador), así que nada se mueve al contraer o expandir.
+- Sin medir nada en JS: la marca es el único elemento que se encoge (`flex-1 min-w-0 overflow-hidden`) y el botón, que no se encoge, queda solo al estrecharse la tarjeta. Los nombres accesibles del botón ("Contraer barra lateral" / "Expandir barra lateral") no cambian.
+
+**Archivos modificados:**
+
+- `src/components/ui/FloatingSidebar.tsx`
+- `CHANGELOG.md`
+
 ## 2026:11:30 11:50
 
 **Resumen:** La pantalla gana esqueleto de carga y animación de entrada como el Historial de Viajes.

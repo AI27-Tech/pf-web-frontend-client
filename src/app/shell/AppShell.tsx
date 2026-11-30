@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { Button, Inline, Modal } from '@ai27-tech/ui';
 import { FloatingSidebar, FloatingSidebarItem } from '@/components/ui/FloatingSidebar';
-import logoAi27 from '@/app/assets/Logo-Ai27.png';
+import logoAi27 from '@/app/assets/ai27_logo_v1.png';
 import { PANTALLA_ANGOSTA, esPantallaAngosta } from '@/lib/pantallaAngosta';
 import { useSession } from '@/context/SessionContext';
 import { ProveedorRanuraPanelLateral, RanuraPanelLateral } from './PanelLateral';
@@ -150,7 +150,7 @@ export function AppShell() {
           onToggle={() => setColapsado((actual) => !actual)}
           collapseLabel="Contraer barra lateral"
           expandLabel="Expandir barra lateral"
-          logo={<img src={logoAi27} alt="AI27" className="h-10 w-auto" />}
+          logo={<img src={logoAi27} alt="AI27" className="h-13 w-auto" />}
           footer={
             <FloatingSidebarItem
               label="Configuración"
