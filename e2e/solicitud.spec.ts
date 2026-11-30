@@ -101,7 +101,7 @@ test.describe('solicitud · formulario mínimo', () => {
     await page.getByRole('button', { name: 'Agregar otro destino' }).click();
     await expect(page.getByRole('textbox', { name: 'Destino 3', exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Quitar destino 2' }).click();
+    await page.getByRole('button', { name: 'Quitar Destino 2' }).click();
     await expect(page.getByRole('textbox', { name: 'Destino 3', exact: true })).toBeHidden();
     await expect(page.getByRole('textbox', { name: 'Destino 2', exact: true })).toBeVisible();
   });
@@ -119,10 +119,18 @@ test.describe('solicitud · formulario mínimo', () => {
     await page.getByRole('button', { name: 'Agregar otro destino' }).click();
     await page.getByRole('textbox', { name: 'Destino 2', exact: true }).fill('Saltillo');
 
-    // Arrastre real del navegador: el control del Destino 2 se suelta sobre el Destino 1.
-    await page
-      .getByRole('button', { name: 'Reordenar destino 2' })
-      .dragTo(page.getByRole('textbox', { name: 'Destino 1', exact: true }));
+    // Arrastre real con el puntero: el asa del Destino 2 se lleva por encima del Destino 1.
+    const asa = await page.getByRole('button', { name: 'Reordenar Destino 2' }).boundingBox();
+    const objetivo = await page
+      .getByRole('textbox', { name: 'Destino 1', exact: true })
+      .boundingBox();
+    expect(asa).not.toBeNull();
+    expect(objetivo).not.toBeNull();
+    await page.mouse.move(asa!.x + asa!.width / 2, asa!.y + asa!.height / 2);
+    await page.mouse.down();
+    // Varios pasos: el componente sigue al puntero y calcula la posición con cada movimiento.
+    await page.mouse.move(asa!.x + asa!.width / 2, objetivo!.y + 4, { steps: 12 });
+    await page.mouse.up();
 
     await expect(page.getByRole('textbox', { name: 'Destino 1', exact: true })).toHaveValue(
       'Saltillo',
@@ -136,9 +144,7 @@ test.describe('solicitud · formulario mínimo', () => {
     );
   });
 
-  test('el teclado reordena: ↓ en el control mueve el destino y conserva el foco', async ({
-    page,
-  }) => {
+  test('el teclado reordena: espacio toma, ↓ mueve y espacio suelta', async ({ page }) => {
     await login(page);
     await page.goto('/viajes/new');
 
@@ -147,14 +153,16 @@ test.describe('solicitud · formulario mínimo', () => {
     await page.getByRole('button', { name: 'Agregar otro destino' }).click();
     await page.getByRole('textbox', { name: 'Destino 2', exact: true }).fill('Saltillo');
 
-    await page.getByRole('button', { name: 'Reordenar destino 1' }).focus();
+    await page.getByRole('button', { name: 'Reordenar Destino 1' }).focus();
+    await page.keyboard.press('Space');
     await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Space');
 
     await expect(page.getByRole('textbox', { name: 'Destino 1', exact: true })).toHaveValue(
       'Saltillo',
     );
-    // El mismo destino ahora es el 2 y su control sigue enfocado: se puede repetir la flecha.
-    await expect(page.getByRole('button', { name: 'Reordenar destino 2' })).toBeFocused();
+    // El mismo destino ahora es el 2 y su asa conserva el foco: se puede volver a tomar.
+    await expect(page.getByRole('button', { name: 'Reordenar Destino 2' })).toBeFocused();
   });
 
   test('elige tipo de escolta y sobreescolta, y la vista previa los muestra', async ({ page }) => {

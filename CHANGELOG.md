@@ -1,5 +1,97 @@
 # CHANGELOG
 
+## 2026:11:30 11:50
+
+**Resumen:** La pantalla gana esqueleto de carga y animación de entrada como el Historial de Viajes.
+
+**Cambios:**
+
+- Nuevo `NuevaSolicitudSkeleton`: esqueleto con la forma de la pantalla (tarjeta del formulario con sus tres secciones, tarjeta del resumen y botón de envío) y las mismas medidas, para que al llegar el contenido no se corra nada (la diferencia de alto con la pantalla cargada es de 1 px). Usa el mismo `Skeleton` con barrido de luz que el Historial.
+- La ruta `/viajes/new` declara `pendingComponent`: pinta el mismo encabezado que la pantalla cargada y debajo el esqueleto. Esta ruta no tiene loader, así que el estado pendiente es la descarga del código de la pantalla (`autoCodeSplitting`), que se nota en conexiones lentas.
+- Animación de entrada con `Reveal`, como las tarjetas del Historial: primero la tarjeta del formulario y 120 ms después el resumen. La pantalla "Solicitud enviada" también entra con `Reveal`. Se respeta `prefers-reduced-motion`.
+- El `sticky` del resumen pasa al `Reveal`, que es el hijo directo de la rejilla; dentro de un envoltorio del mismo alto que su contenido no tendría por dónde moverse.
+
+**Archivos modificados:**
+
+- `src/features/viajes/NuevaSolicitudForm.tsx`
+- `src/features/viajes/NuevaSolicitudForm.css`
+- `src/features/viajes/NuevaSolicitudSkeleton.tsx` (nuevo)
+- `src/routes/_private/viajes/new.tsx`
+- `CHANGELOG.md`
+
+## 2026:11:27 20:15
+
+**Resumen:** Ajustes al formulario "Solicitar nuevo servicio": sin divisores, el interruptor de múltiples destinos vuelve a la fila de "Destino final", los destinos intermedios usan `SortableFieldList` de la librería y el icono del reloj queda en el extremo derecho.
+
+**Cambios:**
+
+- Se quitan los divisores entre secciones. Para que sigan leyéndose como grupos, la separación entre secciones sube de 32 px a 40 px.
+- "Seguimiento con múltiples destinos" va en la misma fila que la etiqueta de "Destino final", a la derecha. Si la columna no alcanza para las dos cosas en una línea (consulta de contenedor, no de pantalla), baja debajo del campo.
+- Los destinos intermedios se pintan con `SortableFieldList`: etiqueta fija por posición ("Destino 1"), tarjeta con asa, campo e icono para quitar, y botón "Agregar otro destino". Se reordena con el puntero y con el teclado (espacio toma, flechas mueven, espacio suelta, Escape cancela). Se elimina `DestinosIntermedios.tsx`, que hacía lo mismo a mano con el arrastre nativo del navegador.
+- La etiqueta de posición y la separación de la lista siguen el mismo estilo y ritmo que el resto de campos.
+- El icono del reloj del campo "Hora del servicio" queda en el extremo derecho, como el del calendario en "Fecha del servicio".
+- Dependencia: `@ai27-tech/ui` 0.3.0-beta.1 → 0.3.0-beta.2 (primera versión que publica `SortableFieldList`).
+- Pruebas: los nombres accesibles pasan a "Reordenar Destino N" y "Quitar Destino N" (los arma la librería). El unit cubre el flujo de teclado, Home/End y Escape; el arrastre con puntero se prueba en e2e porque jsdom no calcula posiciones.
+
+**Archivos modificados:**
+
+- `package.json`
+- `pnpm-lock.yaml`
+- `src/features/viajes/NuevaSolicitudForm.tsx`
+- `src/features/viajes/NuevaSolicitudForm.css`
+- `src/features/viajes/DestinosIntermedios.tsx` (eliminado)
+- `src/features/viajes/ordenDestinos.ts`
+- `tests/viajes/NuevaSolicitudForm.test.tsx`
+- `e2e/solicitud.spec.ts`
+- `CHANGELOG.md`
+
+## 2026:11:27 19:00
+
+**Resumen:** El formulario "Solicitar nuevo servicio" se reordena con un ritmo de espacios consistente y la tipografía de la tarjeta "Resumen de tu solicitud".
+
+**Cambios:**
+
+- Escala en múltiplos de 4 px (la de la librería): etiqueta a control 8 px, fila a fila y columna a columna 24 px, título a primera fila 16 px, y entre secciones 32 px + divisor + 32 px. Antes eran 4 px y 16 px, sin divisor.
+- Tipografía: los títulos de sección ("Ruta", "Servicio", "Fecha y hora") usan el estilo del título del Resumen; las etiquetas de campo usan el de las etiquetas del Resumen (mayúsculas, espaciado y color tenue). Todo sale de los tokens `--ui-*` de la librería, sin valores sueltos.
+- Controles de 48 px (`size="lg"`) y con el mismo radio que las tarjetas (8 px). El `Select` ganaba al tamaño `lg` con su propio relleno y letra; se corrige en el CSS del formulario.
+- Campos relacionados lado a lado: Tipo de servicio con Tipo de escolta, y Fecha con Hora. En pantallas angostas se apilan.
+- "Seguimiento con múltiples destinos" deja de flotar sobre la etiqueta de Destino final: va debajo del campo, en el flujo normal, como "Agregar sobreescolta".
+- La sección de fecha y hora lleva título. El selector de hora llena su columna y el marcador AM/PM ya no se recorta.
+- Las tarjetas de destino intermedio ganan relleno (`CardBody`) y "Quitar" queda en la fila de la etiqueta sin invadir el campo.
+- Las reglas viven en un solo archivo, sin capa (el CSS de la librería tampoco la usa, así que una capa de Tailwind no lo vencería), acotadas a `.solicitud-form` y seleccionando por estructura y no por las clases con hash de la librería.
+
+**Archivos modificados:**
+
+- `src/features/viajes/NuevaSolicitudForm.tsx`
+- `src/features/viajes/NuevaSolicitudForm.css` (nuevo)
+- `src/features/viajes/DestinosIntermedios.tsx`
+- `CHANGELOG.md`
+
+## 2026:11:27 17:30
+
+**Resumen:** Las columnas de la tabla del Historial de Viajes se pueden ordenar desde su encabezado, con una flecha como único control.
+
+**Cambios:**
+
+- Cada encabezado es un botón con flecha (neutra, hacia arriba o hacia abajo). Al pulsarlo: ascendente, descendente y de vuelta al orden original. Pulsar otra columna empieza en ascendente. El `<th>` lleva `aria-sort`.
+- ID, Origen, Destino, Tracto y Estado ordenan alfabéticamente (sin distinguir mayúsculas ni acentos; los números por su valor, así `viaje-2` va antes que `viaje-10`). Estado ordena por la etiqueta que se ve, no por el token del contrato.
+- Fecha del servicio ordena cronológicamente.
+- Incidencias, ascendente: emergencia (rojo), incidencia (amarillo) y sin nada. Descendente es el inverso.
+- Un viaje sin el dato (destino, tracto o fecha ausentes, o indicador aún sin resolver) va siempre al final, en ambas direcciones. Los empates conservan el orden original.
+- Se ordena toda la lista filtrada y luego se pagina. Cambiar el orden vuelve a la página 1. El orden es estado local y se conserva al cambiar de pestaña.
+- Solo al ordenar por Incidencias se piden las dos lecturas por viaje de TODA la lista filtrada (mismas claves de caché que la celda, así que no se repiten). Ordenar por otra columna no hace peticiones.
+- La etiqueta de cada estado pasa de `EstadoViajeChip` a `etiquetaEstado.ts` para que el chip y el orden usen la misma.
+
+**Archivos modificados:**
+
+- `src/components/ui/DataTable.tsx`
+- `src/features/viajes/EstadoViajeChip.tsx`
+- `src/features/viajes/etiquetaEstado.ts` (nuevo)
+- `src/features/viajes/historial/HistorialViajesTable.tsx`
+- `src/features/viajes/historial/ordenViajes.ts` (nuevo)
+- `src/features/viajes/historial/useIndicadoresPorViaje.ts` (nuevo)
+- `CHANGELOG.md`
+
 ## 2026:11:19 17:00
 
 **Resumen:** La tarjeta "Cancelar o rechazar" solo se pinta cuando la acción está permitida, y el botón "Activar emergencia" ocupa todo el ancho de su tarjeta.

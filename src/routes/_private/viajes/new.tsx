@@ -9,24 +9,41 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { PageHeader, Stack } from '@ai27-tech/ui';
 import { NuevaSolicitudForm } from '@/features/viajes/NuevaSolicitudForm';
+import { NuevaSolicitudSkeleton } from '@/features/viajes/NuevaSolicitudSkeleton';
 
 export const Route = createFileRoute('/_private/viajes/new')({
   /*
-   * Sin loader: el tipo de servicio son dos opciones fijas (Local y Foráneo) que define
-   * el propio formulario, así que la pantalla ya no consulta ningún catálogo. Origen y
-   * destino tampoco dependen de uno (DEC-010 #1).
+   * La pantalla no consulta nada: el tipo de servicio son dos opciones fijas (Local y
+   * Foráneo) que define el propio formulario, y origen y destino tampoco dependen de un
+   * catálogo (DEC-010 #1). Por eso el loader no trae datos.
    */
+  loader: async () => {
+    if (import.meta.env.VITE_ENABLE_MOCKS === 'true') {
+      const { simularLatencia } = await import('@/mocks/latencia');
+      await simularLatencia();
+    }
+  },
   component: NuevoViajePage,
+  pendingComponent: NuevoViajePendiente,
 });
+
+const TITULO = 'Solicitar nuevo servicio';
+const DESCRIPCION = 'Indica el origen, el destino y el tipo de servicio para crear una solicitud.';
 
 function NuevoViajePage() {
   return (
     <Stack gap={6} className="mx-auto w-full max-w-6xl">
-      <PageHeader
-        title="Solicitar nuevo servicio"
-        description="Indica el origen, el destino y el tipo de servicio para crear una solicitud."
-      />
+      <PageHeader title={TITULO} description={DESCRIPCION} />
       <NuevaSolicitudForm />
+    </Stack>
+  );
+}
+
+function NuevoViajePendiente() {
+  return (
+    <Stack gap={6} className="mx-auto w-full max-w-6xl">
+      <PageHeader title={TITULO} description={DESCRIPCION} />
+      <NuevaSolicitudSkeleton />
     </Stack>
   );
 }

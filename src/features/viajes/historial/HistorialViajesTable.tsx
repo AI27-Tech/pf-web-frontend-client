@@ -8,6 +8,9 @@
  * estados del contrato y esa traducción vive en `pasosViaje.ts`. Cancelados y rechazos no
  * son parte del recorrido: solo aparecen en "Todos".
  *
+ * ORDEN: cada columna se ordena desde su encabezado (flecha): ascendente, descendente y de
+ * vuelta al orden original.
+ *
  * La pestaña activa vive en la URL (`/viajes?estado=en-transito`) para que el detalle pueda
  * volver a ella. Cambiar de pestaña no vuelve a pedir datos: el agrupado y los conteos se
  * calculan aquí (ver `viajesPorPaso.ts`).
@@ -37,6 +40,8 @@ import {
   type ClavePaso,
 } from '@/features/viajes/pasosViaje';
 import { IndicadorViaje } from './IndicadorViaje';
+import { esClaveOrden, ordenarViajes, siguienteOrden, type Orden } from './ordenViajes';
+import { useIndicadoresPorViaje } from './useIndicadoresPorViaje';
 import { contarPorPaso, viajesDelPaso } from './viajesPorPaso';
 
 /**
@@ -72,6 +77,7 @@ function crearColumnas(estado: ClavePaso | undefined): DataTableColumn<ViajeResu
     {
       key: 'id',
       header: 'ID',
+      sortable: true,
       cell: (viaje) => (
         <Link
           to="/viajes/$viajeId"
@@ -84,16 +90,23 @@ function crearColumnas(estado: ClavePaso | undefined): DataTableColumn<ViajeResu
         </Link>
       ),
     },
-    { key: 'origen', header: 'Origen', cell: (viaje) => viaje.origen },
-    { key: 'destino', header: 'Destino', cell: (viaje) => textoOSinDato(viaje.destino) },
+    { key: 'origen', header: 'Origen', sortable: true, cell: (viaje) => viaje.origen },
+    {
+      key: 'destino',
+      header: 'Destino',
+      sortable: true,
+      cell: (viaje) => textoOSinDato(viaje.destino),
+    },
     {
       key: 'tracto',
       header: 'Tracto',
+      sortable: true,
       cell: (viaje) => sinSalto(textoOSinDato(textoTracto(viaje.tracto))),
     },
     {
       key: 'fecha',
       header: 'Fecha del servicio',
+      sortable: true,
       cell: (viaje) =>
         sinSalto(
           textoOSinDato(
@@ -106,12 +119,14 @@ function crearColumnas(estado: ClavePaso | undefined): DataTableColumn<ViajeResu
     {
       key: 'estado',
       header: 'Estado',
+      sortable: true,
       cell: (viaje) => <EstadoViajeChip estado={viaje.estado} />,
     },
     {
       key: 'incidencias',
       header: 'Incidencias',
       align: 'center',
+      sortable: true,
       cell: (viaje) => <IndicadorViaje viajeId={viaje.id} />,
     },
   ];
@@ -129,12 +144,19 @@ export function HistorialViajesTable({
   // Texto del buscador por ID. Es estado local (no va a la URL) y sobrevive al cambio de
   // pestaña, así se puede buscar un mismo viaje en varias pestañas.
   const [texto, setTexto] = useState('');
+  const [orden, setOrden] = useState<Orden | null>(null);
   const navigate = useNavigate();
   const idBase = useId();
 
   function onTextoChange(valor: string) {
     setTexto(valor);
     // Al cambiar el filtro, volver a la primera pagina del nuevo resultado.
+    setPage(1);
+  }
+
+  function onOrdenChange(clave: string) {
+    if (!esClaveOrden(clave)) return;
+    setOrden((actual) => siguienteOrden(actual, clave));
     setPage(1);
   }
 
@@ -146,6 +168,22 @@ export function HistorialViajesTable({
     });
     setPage(1);
   }
+
+  /*
+   * El contrato `listarViajes` no busca por texto, así que se filtra en el cliente sobre la
+   * lista completa (contiene, sin distinguir mayúsculas).
+   */
+  const busqueda = texto.trim().toLowerCase();
+  const coincidentes =
+    busqueda === '' ? viajes : viajes.filter((viaje) => viaje.id.toLowerCase().includes(busqueda));
+  const conteo = contarPorPaso(coincidentes);
+  const filtrados = viajesDelPaso(coincidentes, estado);
+  /*
+   * Orden. El de "Incidencias" necesita el indicador de TODA la lista filtrada, no solo el de
+   * las filas visibles.
+   */
+  const indicadorDe = useIndicadoresPorViaje(filtrados, orden?.clave === 'incidencias');
+  const ordenados = ordenarViajes(filtrados, orden, indicadorDe);
 
   // Sin viajes en la cuenta: no hay nada que agrupar, asi que se muestra el vacio sin
   // las pestañas.
@@ -161,15 +199,6 @@ export function HistorialViajesTable({
     );
   }
 
-  /*
-   * El contrato `listarViajes` no busca por texto, así que se filtra en el cliente sobre la
-   * lista completa (contiene, sin distinguir mayúsculas). Los conteos de las pestañas salen
-   * del resultado de la búsqueda: muestran en qué pestaña hay coincidencias.
-   */
-  const busqueda = texto.trim().toLowerCase();
-  const coincidentes =
-    busqueda === '' ? viajes : viajes.filter((viaje) => viaje.id.toLowerCase().includes(busqueda));
-  const conteo = contarPorPaso(coincidentes);
   const pestanas: PestanaItem[] = [
     { valor: TODOS, etiqueta: 'Todos', conteo: conteo.todos },
     ...CLAVES_PASO.map((clave, indice) => ({
@@ -179,13 +208,12 @@ export function HistorialViajesTable({
     })),
   ];
 
-  const filtrados = viajesDelPaso(coincidentes, estado);
   // La pagina se acota al rango valido: si la lista encoge, no se queda una pagina
   // fuera de rango pintando un cuerpo vacio.
-  const totalPages = Math.max(1, Math.ceil(filtrados.length / HISTORIAL_PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(ordenados.length / HISTORIAL_PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const start = (currentPage - 1) * HISTORIAL_PAGE_SIZE;
-  const visibleRows = filtrados.slice(start, start + HISTORIAL_PAGE_SIZE);
+  const visibleRows = ordenados.slice(start, start + HISTORIAL_PAGE_SIZE);
   const pestanaActiva = estado ?? TODOS;
   const etiquetaActiva = pestanas.find((p) => p.valor === pestanaActiva)?.etiqueta ?? 'Todos';
 
@@ -227,6 +255,8 @@ export function HistorialViajesTable({
             columns={crearColumnas(estado)}
             data={visibleRows}
             rowKey={(viaje) => viaje.id}
+            sort={orden === null ? null : { key: orden.clave, direction: orden.direccion }}
+            onSortChange={onOrdenChange}
             onRowClick={(viaje) =>
               void navigate({
                 to: '/viajes/$viajeId',

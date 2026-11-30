@@ -1,9 +1,9 @@
 /*
  * ordenDestinos — modelo y operaciones puras de los destinos intermedios de la solicitud.
  *
- * Vive aparte de `DestinosIntermedios.tsx` porque ese archivo solo debe exportar el
- * componente (recarga en caliente de Vite). Sin estado ni efectos, salvo el contador que
- * reparte identificadores.
+ * Lo usa `NuevaSolicitudForm`, que pinta la lista con `SortableFieldList` de la librería. Vive
+ * aparte del componente para que este solo exporte componentes (recarga en caliente de Vite).
+ * Sin estado ni efectos, salvo el contador que reparte identificadores.
  */
 
 /** Un destino intermedio en edición. El `id` es estable aunque cambie su posición. */

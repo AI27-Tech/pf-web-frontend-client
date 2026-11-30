@@ -21,6 +21,7 @@
 
 import { HttpResponse, delay, http } from 'msw';
 import { EstadoViaje, puedeTransicionar } from '@/lib/contracts';
+import { LATENCY_MS } from './latencia';
 import {
   DEV_USER,
   tiposServicioWire,
@@ -33,13 +34,6 @@ import {
   viajesWire,
   type MensajeClienteWireMock,
 } from './data';
-
-/**
- * Latencia artificial: sin ella los estados de carga nunca se ven. Debe superar el
- * `defaultPendingMs` del router (150 ms, ver `app/router.tsx`) para que los esqueletos y la
- * barra de carga alcancen a pintarse; con menos, la pantalla llega antes de que aparezcan.
- */
-const LATENCY_MS = 900;
 
 export const handlers = [
   // --- Sesion -------------------------------------------------------------------

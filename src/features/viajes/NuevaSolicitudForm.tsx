@@ -16,7 +16,7 @@
  *     obligatorio que no se numera.
  *   - Los DESTINOS (intermedios) son opcionales, van entre el origen y el destino final, y
  *     son los únicos que se numeran (Destino 1, Destino 2, …) según su posición. Se pueden
- *     reordenar arrastrándolos (ver `DestinosIntermedios`).
+ *     reordenar arrastrándolos o con el teclado (`SortableFieldList` de la librería).
  *   - Al enviar, `destinos` del contrato lleva los destinos en su orden actual y el destino
  *     final AL ÚLTIMO: `[...destinos, destinoFinal]` (DEC-013: el último destino de la
  *     lista es el que cierra el viaje).
@@ -81,6 +81,7 @@ import {
   Inline,
   Input,
   Select,
+  SortableFieldList,
   Stack,
   Switch,
   TimePicker,
@@ -90,10 +91,11 @@ import { crearViaje } from '@/lib/api/viajes';
 import type { CrearViajeEntrada } from '@/lib/contracts';
 import { isApiError } from '@/lib/api/errors';
 import { onCut } from '@/lib/api/sessionCut';
-import { DestinosIntermedios } from './DestinosIntermedios';
+import { Reveal } from '@/components/ui/Reveal';
 import { resolverFechaHora } from './fechaHora';
 import { moverElemento, nuevoDestinoIntermedio, type DestinoIntermedio } from './ordenDestinos';
 import { SolicitudVistaPrevia } from './SolicitudVistaPrevia';
+import './NuevaSolicitudForm.css';
 
 /** Tipo de servicio: dos opciones fijas. El `value` es el código que viaja en `tipo_servicio`. */
 type TipoServicio = 'local' | 'foraneo';
@@ -134,6 +136,10 @@ const ID_FORMULARIO = 'form-nueva-solicitud';
 /** Marcador del `Select` sin elección. Lo pinta la librería como opción deshabilitada. */
 const SIN_ELEGIR = 'Selecciona un tipo';
 
+/** Entrada escalonada, como las tarjetas del Historial: primero el formulario, luego el resumen. */
+const REVEAL_FORMULARIO_MS = 0;
+const REVEAL_RESUMEN_MS = 120;
+
 export function NuevaSolicitudForm() {
   const navigate = useNavigate();
 
@@ -158,6 +164,13 @@ export function NuevaSolicitudForm() {
 
   // El interruptor está activo exactamente cuando hay al menos un destino intermedio.
   const conParadas = paradas.length > 0;
+
+  const itemsParadas = paradas.map((parada, indice) => ({
+    id: parada.id,
+    label: `Destino ${indice + 1}`,
+    required: true,
+    nombre: parada.nombre,
+  }));
 
   function actualizarParada(indice: number, nombre: string): void {
     setParadas((prev) => prev.map((p, i) => (i === indice ? { ...p, nombre } : p)));
@@ -267,30 +280,32 @@ export function NuevaSolicitudForm() {
 
   if (creado !== null) {
     return (
-      <Card variant="outlined" padding="lg" className="mx-auto w-full max-w-xl">
-        <CardBody>
-          <EmptyState
-            icon={<CircleCheck />}
-            title="Solicitud enviada"
-            description={
-              <>
-                ID del viaje: <Badge variant="info">{creado.id}</Badge>. El viaje entra en estado
-                Solicitado. AI27 revisará los detalles para asignar los recursos necesarios.
-              </>
-            }
-            action={
-              <Inline gap={3} justify="center" wrap>
-                <Button variant="primary" onClick={() => void navigate({ to: '/viajes' })}>
-                  Ver mis viajes
-                </Button>
-                <Button variant="secondary" onClick={reiniciar}>
-                  Nueva solicitud
-                </Button>
-              </Inline>
-            }
-          />
-        </CardBody>
-      </Card>
+      <Reveal className="mx-auto w-full max-w-xl">
+        <Card variant="outlined" padding="lg" className="w-full">
+          <CardBody>
+            <EmptyState
+              icon={<CircleCheck />}
+              title="Solicitud enviada"
+              description={
+                <>
+                  ID del viaje: <Badge variant="info">{creado.id}</Badge>. El viaje entra en estado
+                  Solicitado. AI27 revisará los detalles para asignar los recursos necesarios.
+                </>
+              }
+              action={
+                <Inline gap={3} justify="center" wrap>
+                  <Button variant="primary" onClick={() => void navigate({ to: '/viajes' })}>
+                    Ver mis viajes
+                  </Button>
+                  <Button variant="secondary" onClick={reiniciar}>
+                    Nueva solicitud
+                  </Button>
+                </Inline>
+              }
+            />
+          </CardBody>
+        </Card>
+      </Reveal>
     );
   }
 
@@ -300,145 +315,185 @@ export function NuevaSolicitudForm() {
 
   return (
     <div className="grid w-full items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <Card variant="outlined" padding="lg" className="w-full">
-        <CardBody>
-          <Form id={ID_FORMULARIO} onSubmit={(event) => void onSubmit(event)} noValidate>
-            {avisoSesionFinalizada && (
-              <Alert variant="warning">
-                Tu sesión finalizó. La información capturada no se envió.
-              </Alert>
-            )}
-
-            <FormSection title="Ruta">
-              <FormField label="Origen" required>
-                <Input
-                  value={origen}
-                  onChange={(event) => setOrigen(event.target.value)}
-                  placeholder="Ciudad o sitio de origen"
-                  startAdornment={ICONO_UBICACION}
-                  required
-                />
-              </FormField>
-
-              {conParadas && (
-                <Card variant="outlined" padding="md">
-                  <CardBody className="flex flex-col gap-4">
-                    <p className="text-on-surface-variant text-xs">
-                      Agrega destinos intermedios entre el origen y el destino final.
-                    </p>
-
-                    <DestinosIntermedios
-                      destinos={paradas}
-                      onActualizar={actualizarParada}
-                      onQuitar={quitarParada}
-                      onMover={moverParada}
-                    />
-
-                    <Button type="button" variant="outline" onClick={agregarParada}>
-                      Agregar otro destino
-                    </Button>
-                  </CardBody>
-                </Card>
+      <Reveal delay={REVEAL_FORMULARIO_MS}>
+        <Card variant="outlined" padding="lg" className="w-full">
+          <CardBody>
+            <Form
+              id={ID_FORMULARIO}
+              className="solicitud-form"
+              onSubmit={(event) => void onSubmit(event)}
+              noValidate
+            >
+              {avisoSesionFinalizada && (
+                <Alert variant="warning">
+                  Tu sesión finalizó. La información capturada no se envió.
+                </Alert>
               )}
 
-              <div className="relative flex flex-col">
-                <FormField label="Destino final" required>
+              <FormSection title="Ruta">
+                <FormField label="Origen" required>
                   <Input
-                    value={destino}
-                    onChange={(event) => setDestino(event.target.value)}
-                    placeholder="Ciudad o sitio del destino final"
+                    value={origen}
+                    onChange={(event) => setOrigen(event.target.value)}
+                    placeholder="Ciudad o sitio de origen"
                     startAdornment={ICONO_UBICACION}
+                    size="lg"
                     required
                   />
                 </FormField>
-                <div className="pt-2 sm:absolute sm:-top-1 sm:right-0 sm:pt-0">
-                  <Switch
-                    label="Seguimiento con múltiples destinos"
-                    checked={conParadas}
-                    onChange={(event) => alternarParadas(event.target.checked)}
-                  />
+
+                {conParadas && (
+                  <Stack gap={3}>
+                    <p className="text-on-surface-variant m-0 text-xs">
+                      Agrega destinos intermedios entre el origen y el destino final.
+                    </p>
+                    <SortableFieldList
+                      aria-label="Destinos intermedios"
+                      items={itemsParadas}
+                      onReorder={(_, cambio) => moverParada(cambio.from, cambio.to)}
+                      slotLabel={(indice) => `Destino ${indice + 1}`}
+                      renderField={(item, indice) => (
+                        <Input
+                          aria-label={item.label}
+                          value={item.nombre}
+                          onChange={(event) => actualizarParada(indice, event.target.value)}
+                          placeholder="Ciudad o sitio del destino"
+                          startAdornment={ICONO_UBICACION}
+                          size="lg"
+                          required
+                        />
+                      )}
+                      onRemove={(item) =>
+                        quitarParada(paradas.findIndex((parada) => parada.id === item.id))
+                      }
+                      onAdd={agregarParada}
+                      addLabel="Agregar otro destino"
+                    />
+                  </Stack>
+                )}
+
+                <div className="@container relative">
+                  <FormField label="Destino final" required>
+                    <Input
+                      value={destino}
+                      onChange={(event) => setDestino(event.target.value)}
+                      placeholder="Ciudad o sitio del destino final"
+                      startAdornment={ICONO_UBICACION}
+                      size="lg"
+                      required
+                    />
+                  </FormField>
+                  <div className="pt-3 @md:absolute @md:-top-1 @md:right-0 @md:pt-0">
+                    <Switch
+                      label="Seguimiento con múltiples destinos"
+                      size="sm"
+                      checked={conParadas}
+                      onChange={(event) => alternarParadas(event.target.checked)}
+                    />
+                  </div>
                 </div>
-              </div>
-            </FormSection>
+              </FormSection>
 
-            <FormSection title="Servicio">
-              <FormField label="Tipo de servicio">
-                <Select
-                  value={tipoServicio}
-                  placeholder={SIN_ELEGIR}
-                  onChange={(valor) => setTipoServicio(aTipoServicio(valor))}
-                  options={[...OPCIONES_TIPO_SERVICIO]}
+              <FormSection title="Servicio">
+                <FormRow columns={2}>
+                  <FormField label="Tipo de servicio">
+                    <Select
+                      value={tipoServicio}
+                      placeholder={SIN_ELEGIR}
+                      onChange={(valor) => setTipoServicio(aTipoServicio(valor))}
+                      options={[...OPCIONES_TIPO_SERVICIO]}
+                      size="lg"
+                    />
+                  </FormField>
+                  <FormField label="Tipo de escolta" required>
+                    <Select
+                      value={tipoEscolta}
+                      placeholder={SIN_ELEGIR}
+                      onChange={(valor) => setTipoEscolta(aTipoEscolta(valor))}
+                      options={[...OPCIONES_ESCOLTA]}
+                      size="lg"
+                    />
+                  </FormField>
+                </FormRow>
+
+                <Switch
+                  label="Agregar sobreescolta"
+                  size="sm"
+                  checked={conSobreescolta}
+                  onChange={(event) => alternarSobreescolta(event.target.checked)}
                 />
-              </FormField>
+                {conSobreescolta && (
+                  <FormRow columns={2}>
+                    <FormField label="Tipo de sobreescolta" required>
+                      <Select
+                        value={tipoSobreescolta}
+                        placeholder={SIN_ELEGIR}
+                        onChange={(valor) => setTipoSobreescolta(aTipoEscolta(valor))}
+                        options={[...OPCIONES_ESCOLTA]}
+                        size="lg"
+                      />
+                    </FormField>
+                  </FormRow>
+                )}
+              </FormSection>
 
-              <FormField label="Tipo de escolta" required>
-                <Select
-                  value={tipoEscolta}
-                  placeholder={SIN_ELEGIR}
-                  onChange={(valor) => setTipoEscolta(aTipoEscolta(valor))}
-                  options={[...OPCIONES_ESCOLTA]}
-                />
-              </FormField>
-
-              <Switch
-                label="Agregar sobreescolta"
-                checked={conSobreescolta}
-                onChange={(event) => alternarSobreescolta(event.target.checked)}
-              />
-              {conSobreescolta && (
-                <FormField label="Tipo de sobreescolta" required>
-                  <Select
-                    value={tipoSobreescolta}
-                    placeholder={SIN_ELEGIR}
-                    onChange={(valor) => setTipoSobreescolta(aTipoEscolta(valor))}
-                    options={[...OPCIONES_ESCOLTA]}
-                  />
-                </FormField>
-              )}
-            </FormSection>
-
-            <FormSection>
-              <FormRow columns={2}>
-                <FormField label="Fecha del servicio" error={errorFecha} required>
-                  <DateInput value={fecha} onChange={setFecha} displayFormat="AAAA Mmm DD" />
-                </FormField>
-                <FormField label="Hora del servicio" error={errorHora} required>
-                  <TimePicker value={hora} onChange={setHora} format="12h" />
-                </FormField>
-              </FormRow>
-            </FormSection>
-          </Form>
-        </CardBody>
-      </Card>
+              <FormSection title="Fecha y hora">
+                <FormRow columns={2}>
+                  <FormField label="Fecha del servicio" error={errorFecha} required>
+                    <DateInput
+                      value={fecha}
+                      onChange={setFecha}
+                      displayFormat="AAAA Mmm DD"
+                      size="lg"
+                    />
+                  </FormField>
+                  <FormField label="Hora del servicio" error={errorHora} required>
+                    <TimePicker
+                      value={hora}
+                      onChange={setHora}
+                      format="12h"
+                      size="lg"
+                      className="campo-hora"
+                    />
+                  </FormField>
+                </FormRow>
+              </FormSection>
+            </Form>
+          </CardBody>
+        </Card>
+      </Reveal>
 
       {/*
         Columna derecha: la vista previa y, debajo, el botón de envío y su error. El botón
         está fuera del <form> y lo envía por el atributo `form`; la tecla Enter en un campo
         también lo dispara porque es el botón de envío asociado al formulario.
       */}
-      <Stack gap={4} className="lg:sticky lg:top-6">
-        <SolicitudVistaPrevia
-          origen={origen}
-          paradas={paradas.map((p) => p.nombre)}
-          destino={destino}
-          tipoServicio={etiquetaTipoServicio ?? ''}
-          tipoEscolta={etiquetaEscolta(tipoEscolta)}
-          sobreescolta={conSobreescolta ? etiquetaEscolta(tipoSobreescolta) : 'No'}
-          fechaHora={fechaHora.estado === 'valido' ? fechaHora.iso : ''}
-        />
 
-        {error !== null && <Alert variant="danger">{error}</Alert>}
+      <Reveal delay={REVEAL_RESUMEN_MS} className="lg:sticky lg:top-6">
+        <Stack gap={4}>
+          <SolicitudVistaPrevia
+            origen={origen}
+            paradas={paradas.map((p) => p.nombre)}
+            destino={destino}
+            tipoServicio={etiquetaTipoServicio ?? ''}
+            tipoEscolta={etiquetaEscolta(tipoEscolta)}
+            sobreescolta={conSobreescolta ? etiquetaEscolta(tipoSobreescolta) : 'No'}
+            fechaHora={fechaHora.estado === 'valido' ? fechaHora.iso : ''}
+          />
 
-        <Button
-          type="submit"
-          form={ID_FORMULARIO}
-          loading={pending}
-          disabled={!puedeEnviar}
-          fullWidth
-        >
-          {pending ? 'Enviando' : 'Solicitar servicio'}
-        </Button>
-      </Stack>
+          {error !== null && <Alert variant="danger">{error}</Alert>}
+
+          <Button
+            type="submit"
+            form={ID_FORMULARIO}
+            loading={pending}
+            disabled={!puedeEnviar}
+            fullWidth
+          >
+            {pending ? 'Enviando' : 'Solicitar servicio'}
+          </Button>
+        </Stack>
+      </Reveal>
     </div>
   );
 }
