@@ -47,7 +47,7 @@ const panel: PanelDeControl = {
       folio: 'AI27-000103',
       origen: 'Monterrey · Apodaca',
       destino: 'Saltillo · Derramadero',
-      estado: 'SOLICITADO',
+      estado: 'APROBADO',
       condicionesActivas: [],
       eta: sinDato<Eta>(),
     },

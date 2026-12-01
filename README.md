@@ -282,12 +282,13 @@ Identificadores en inglés, **salvo los sustantivos de dominio**, que conservan 
 
 Todo el HTTP por `bff` (`/api/v1/...`).
 
-| Área         | Endpoints                                                                                   | Wrapper                     |
-| ------------ | ------------------------------------------------------------------------------------------- | --------------------------- |
-| Sesión       | `POST /sesion` · `POST /sesion/refresh` · `DELETE /sesion`                                  | `lib/api/sesion.ts`         |
-| Viajes       | `POST /viajes` · `GET /viajes` · `GET /viajes/{id}` · `GET /viajes/{id}/bitacora`           | `lib/api/viajes.ts`         |
-| Catálogos    | `GET /catalogos/...`                                                                        | `lib/api/catalogos.ts`      |
-| Conversación | `GET /conversaciones` · `/{id}/mensajes` · `POST /{id}/mensajes` · `/{id}/receipts/lectura` | `lib/api/conversaciones.ts` |
+| Área         | Endpoints                                                                                                   | Wrapper                     |
+| ------------ | ----------------------------------------------------------------------------------------------------------- | --------------------------- |
+| Sesión       | `POST /sesion` · `POST /sesion/refresh` · `DELETE /sesion`                                                  | `lib/api/sesion.ts`         |
+| Viajes       | `GET /viajes` · `GET /viajes/{id}` · `POST /viajes/{id}/transiciones-cliente` · `GET /viajes/{id}/bitacora` | `lib/api/viajes.ts`         |
+| Solicitudes  | `POST /solicitudes` · `GET /solicitudes`                                                                    | `lib/api/solicitudes.ts`    |
+| Catálogos    | `GET /catalogos/...`                                                                                        | `lib/api/catalogos.ts`      |
+| Conversación | `GET /conversaciones` · `/{id}/mensajes` · `POST /{id}/mensajes` · `/{id}/receipts/lectura`                 | `lib/api/conversaciones.ts` |
 
 Solo audiencia cliente. Bandejas, claim/release/transfer, reportes y auditoría son de `panel-admin`.
 
