@@ -29,10 +29,22 @@ import {
   mensajesWire,
   sesionWire,
   solicitudCreadaWire,
+  solicitudesWire,
   viajeDetalleWire,
   viajesWire,
   type MensajeClienteWireMock,
 } from './data';
+
+/**
+ * ¿La petición viene de una sesión cortada (E8-T6)? Antes de servir datos, una sesión cortada
+ * responde 401, igual que /sesion/refresh.
+ */
+function sesionCortada(request: Request): boolean {
+  return (
+    request.headers.get('x-mock-session-cut') === '1' ||
+    request.headers.get('cookie')?.includes('ai27-mock-session-cut=1') === true
+  );
+}
 
 /**
  * Latencia artificial: sin ella los estados de carga nunca se ven. Debe superar el
@@ -111,10 +123,7 @@ export const handlers = [
     await delay(LATENCY_MS);
     // Corte de sesion revocada (E8-T6): antes de servir datos, una sesion cortada
     // responde 401, igual que /sesion/refresh.
-    if (
-      request.headers.get('x-mock-session-cut') === '1' ||
-      request.headers.get('cookie')?.includes('ai27-mock-session-cut=1')
-    ) {
+    if (sesionCortada(request)) {
       return HttpResponse.json(
         { codigo: 'no_autorizado', mensaje: 'Sesión finalizada' },
         { status: 401 },
@@ -143,7 +152,29 @@ export const handlers = [
       { status: 403 },
     );
   }),
-  // --- Solicitudes (E1-HU-001, ADR 38, tracer.45+) -------------------------------
+  // --- Solicitudes (E1-HU-001, E2-HU-011, ADR 38, tracer.45+) --------------------
+  // `listarSolicitudes`: forma de contrato `PaginaSolicitudes`, de cuatro en cuatro como los
+  // viajes. Filtra por `estado` en el servidor y no recibe tenant (P9, P10).
+  http.get('*/api/v1/solicitudes', async ({ request }) => {
+    await delay(LATENCY_MS);
+    if (sesionCortada(request)) {
+      return HttpResponse.json(
+        { codigo: 'no_autorizado', mensaje: 'Sesión finalizada' },
+        { status: 401 },
+      );
+    }
+    const url = new URL(request.url);
+    const estado = url.searchParams.get('estado');
+    const todas =
+      estado === null ? solicitudesWire : solicitudesWire.filter((s) => s.estado === estado);
+    const desde = Number(url.searchParams.get('cursor') ?? '0');
+    const hasta = desde + 4;
+    return HttpResponse.json({
+      items: todas.slice(desde, hasta),
+      cursor_siguiente: hasta < todas.length ? String(hasta) : null,
+    });
+  }),
+  // --- Alta de solicitud (E1-HU-001) --------------------------------------------
   // El alta del cliente. Devuelve la forma de contrato `Solicitud` con `201`. El estado
   // inicial lo decide `operacion`, no el cliente: siempre SOLICITADO. La organización la
   // fija el token: el mock NO la recibe ni la lee (P9, P10).

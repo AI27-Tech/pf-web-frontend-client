@@ -6,18 +6,23 @@
  * reciben como search param opcional y lo reenvían en sus enlaces: así "Volver al
  * historial" regresa al mismo listado filtrado, incluso al entrar por un enlace directo.
  *
+ * Desde tracer.45 el historial lista solicitudes y viajes en un solo listado (DEC-148 #32),
+ * así que el filtro admite un estado de cualquiera de los dos agregados. Ninguna HU decide
+ * todavía cómo se agrupan "en curso" y "cerrado" para las solicitudes (E2-HU-011,
+ * pendiente), por eso el filtro es por estado exacto.
+ *
  * Un `estado` ausente o inválido significa "sin filtro" (todos).
  */
 
-import { esEstadoViaje, type EstadoViaje } from '@/lib/contracts';
+import { esFiltroEstado, type FiltroEstado } from '@/lib/contracts';
 
 export interface FiltroEstadoSearch {
-  readonly estado?: EstadoViaje;
+  readonly estado?: FiltroEstado;
 }
 
 /** `validateSearch` de las rutas que conservan el filtro del historial. */
 export function validarFiltroEstado(search: Record<string, unknown>): FiltroEstadoSearch {
-  return esEstadoViaje(search['estado']) ? { estado: search['estado'] } : {};
+  return esFiltroEstado(search['estado']) ? { estado: search['estado'] } : {};
 }
 
 /**
@@ -25,5 +30,5 @@ export function validarFiltroEstado(search: Record<string, unknown>): FiltroEsta
  * no ensuciar la URL con un `estado` vacío.
  */
 export function conservarFiltro(estado: unknown): FiltroEstadoSearch {
-  return esEstadoViaje(estado) ? { estado } : {};
+  return esFiltroEstado(estado) ? { estado } : {};
 }

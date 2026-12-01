@@ -11,7 +11,7 @@
  */
 
 import { api } from './client';
-import type { CrearSolicitudEntrada, Solicitud } from '../contracts';
+import type { CrearSolicitudEntrada, EstadoSolicitud, Solicitud } from '../contracts';
 
 /**
  * Crea una solicitud con la forma del contrato (`CrearSolicitudEntrada`). Nace en
@@ -23,4 +23,45 @@ import type { CrearSolicitudEntrada, Solicitud } from '../contracts';
  */
 export async function crearSolicitud(entrada: CrearSolicitudEntrada): Promise<Solicitud> {
   return api.post<Solicitud>('/solicitudes', entrada);
+}
+
+/**
+ * Filtro del listado de solicitudes. El contrato `bff` (`listarSolicitudes`) solo acepta
+ * `estado` y `cursor`. El alcance (la organización) lo deriva el `bff` del token: nunca va
+ * un `tenantId` en la query (P9, P10).
+ */
+export interface ListSolicitudesFiltro {
+  readonly estado?: EstadoSolicitud;
+}
+
+/** Página de `listarSolicitudes` (`PaginaSolicitudes`). */
+interface PaginaSolicitudes {
+  readonly items: readonly Solicitud[];
+  readonly cursor_siguiente: string | null;
+}
+
+/**
+ * Lista las solicitudes de la organización del cliente (`GET /solicitudes`). Igual que
+ * `listViajes`, el filtro por `estado` es del SERVIDOR y junta todas las páginas porque el
+ * historial todavía no pagina contra el servidor.
+ */
+export async function listSolicitudes(
+  filtro: ListSolicitudesFiltro = {},
+  signal?: AbortSignal,
+): Promise<readonly Solicitud[]> {
+  const solicitudes: Solicitud[] = [];
+  let cursor: string | null = null;
+  do {
+    const query = {
+      ...(filtro.estado !== undefined ? { estado: filtro.estado } : {}),
+      ...(cursor !== null ? { cursor } : {}),
+    };
+    const pagina: PaginaSolicitudes = await api.get<PaginaSolicitudes>('/solicitudes', {
+      ...(Object.keys(query).length > 0 ? { query } : {}),
+      ...(signal !== undefined ? { signal } : {}),
+    });
+    solicitudes.push(...pagina.items);
+    cursor = pagina.cursor_siguiente;
+  } while (cursor !== null);
+  return solicitudes;
 }

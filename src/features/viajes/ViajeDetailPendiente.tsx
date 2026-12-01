@@ -17,7 +17,7 @@ import {
   Timeline,
 } from '@ai27-tech/ui';
 import { useBreadcrumbLinks } from '@/app/shell/useBreadcrumbLinks';
-import type { EstadoViaje } from '@/lib/contracts';
+import type { FiltroEstado } from '@/lib/contracts';
 import { PanelLateral } from '@/app/shell/PanelLateral';
 import { CLASE_CONTENEDOR_DETALLE, CLASE_REJILLA_DETALLE } from './detalleLayout';
 
@@ -26,7 +26,7 @@ export function ViajeDetailPendiente({
   estadoHistorial,
 }: {
   readonly viajeId: string;
-  readonly estadoHistorial?: EstadoViaje | undefined;
+  readonly estadoHistorial?: FiltroEstado | undefined;
 }) {
   const { historial } = useBreadcrumbLinks();
 

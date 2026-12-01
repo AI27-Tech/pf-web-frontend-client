@@ -47,30 +47,73 @@ export function sesionWire(): components['schemas']['Sesion'] {
   };
 }
 
+type SolicitudWire = components['schemas']['Solicitud'];
+
 /**
- * Solicitud recién creada, en FORMA DE CONTRATO. Tipada contra el `Solicitud` generado
- * (tracer.45+): si el contrato renombra o quita un campo, este builder deja de compilar.
- * Nace en `SOLICITADO`, sin cotización ni pago, sin marca de penalización y sin avisos: el
- * estado inicial lo fija el servidor, no el cliente (ADR 38).
+ * Una solicitud en FORMA DE CONTRATO. Tipada contra el `Solicitud` generado (tracer.45+): si el
+ * contrato renombra o quita un campo, este builder deja de compilar. Sin cotización ni pago,
+ * sin marca de penalización y sin avisos, salvo lo que se indique.
  */
-export function solicitudCreadaWire(
-  entrada: Partial<components['schemas']['CrearSolicitudEntrada']>,
-): components['schemas']['Solicitud'] {
+function solicitudWire(
+  id: string,
+  estado: SolicitudWire['estado'],
+  origen: string,
+  resto: Partial<SolicitudWire> = {},
+): SolicitudWire {
   return {
-    id: 'solicitud-nueva',
-    estado: 'SOLICITADO',
-    origen: entrada.origen ?? 'Origen pendiente',
-    destinos: entrada.destinos ?? [],
-    fecha_hora_servicio: entrada.fecha_hora_servicio ?? null,
-    tipo_servicio: entrada.tipo_servicio ?? null,
-    tracto: entrada.tracto ?? null,
+    id,
+    estado,
+    origen,
+    destinos: [{ nombre: 'Destino de ejemplo' }],
+    fecha_hora_servicio: null,
+    tipo_servicio: null,
+    tracto: null,
     cotizacion: null,
     pago: null,
     marca_penalizacion: false,
     motivo_rechazo: null,
     avisos: [],
-    creado_en: new Date().toISOString(),
+    creado_en: '2026-11-30T15:00:00Z',
+    ...resto,
   };
+}
+
+/*
+ * El listado de solicitudes del cliente (`listarSolicitudes`). Es MUTABLE: crear una solicitud
+ * la agrega al principio, así que el Historial la muestra al volver. Cubre tres estados de la
+ * solicitud que NO son viaje (SOLICITADO, COTIZADO, VENCIDA) y una solicitud APROBADO que
+ * comparte id con `viaje-4`: el Historial la oculta porque el viaje ya es la fila (DEC-148 #3).
+ */
+export const solicitudesWire: SolicitudWire[] = [
+  solicitudWire('solicitud-1', 'SOLICITADO', 'Guadalajara · Zapopan'),
+  solicitudWire('solicitud-2', 'COTIZADO', 'Mérida · Progreso'),
+  solicitudWire('solicitud-3', 'VENCIDA', 'Chihuahua · Parque Industrial'),
+  solicitudWire('viaje-4', 'APROBADO', 'Querétaro · Parque Industrial Benito Juárez'),
+];
+
+/**
+ * Solicitud recién creada: nace en `SOLICITADO`, sin cotización ni pago; el estado inicial lo
+ * fija el servidor, no el cliente (ADR 38). La agrega a `solicitudesWire`. La primera se llama
+ * `solicitud-nueva`; las siguientes llevan un sufijo para que los ids no se repitan.
+ */
+export function solicitudCreadaWire(
+  entrada: Partial<components['schemas']['CrearSolicitudEntrada']>,
+): SolicitudWire {
+  const previas = solicitudesWire.filter((s) => s.id.startsWith('solicitud-nueva')).length;
+  const solicitud = solicitudWire(
+    previas === 0 ? 'solicitud-nueva' : `solicitud-nueva-${previas + 1}`,
+    'SOLICITADO',
+    entrada.origen ?? 'Origen pendiente',
+    {
+      destinos: entrada.destinos ?? [],
+      fecha_hora_servicio: entrada.fecha_hora_servicio ?? null,
+      tipo_servicio: entrada.tipo_servicio ?? null,
+      tracto: entrada.tracto ?? null,
+      creado_en: new Date().toISOString(),
+    },
+  );
+  solicitudesWire.unshift(solicitud);
+  return solicitud;
 }
 
 /** Valor JSON. Los mocks devuelven JSON crudo, no modelos de la app. */

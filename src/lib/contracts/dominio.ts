@@ -77,9 +77,6 @@ export type CrearSolicitudEntrada = components['schemas']['CrearSolicitudEntrada
  */
 export type Solicitud = components['schemas']['Solicitud'];
 
-/** Estado de la solicitud (`solicitud.estados.yaml`, ADR 38). No es un `EstadoViaje`. */
-export type EstadoSolicitud = components['schemas']['EstadoSolicitud'];
-
 /**
  * Entrada de una transición de estado pedida por el cliente (E9-T7, AI27-26):
  * `{ a_estado, causa? }`, espejo de `TransicionEntrada` de `operacion`. El cliente solo

@@ -43,7 +43,12 @@ import {
 } from '@ai27-tech/ui';
 import { PanelLateral } from '@/app/shell/PanelLateral';
 import { useBreadcrumbLinks } from '@/app/shell/useBreadcrumbLinks';
-import type { EstadoViaje, IncidenciaCurada, ViajeSeguimiento } from '@/lib/contracts';
+import type {
+  EstadoViaje,
+  FiltroEstado,
+  IncidenciaCurada,
+  ViajeSeguimiento,
+} from '@/lib/contracts';
 import { formatDateTime } from '@/lib/utils';
 import { CancelarRechazarPanel } from './CancelarRechazarPanel';
 import { CLASE_CONTENEDOR_DETALLE, CLASE_REJILLA_DETALLE } from './detalleLayout';
@@ -81,7 +86,7 @@ export function ViajeDetailSection({
   conversacion,
 }: {
   readonly viaje: ViajeSeguimiento;
-  readonly estadoHistorial?: EstadoViaje | undefined;
+  readonly estadoHistorial?: FiltroEstado | undefined;
   readonly conversacion?: ReactNode;
 }) {
   const { hito, eta, incidencias } = viaje;

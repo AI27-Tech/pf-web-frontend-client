@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## 2026:12:01 16:55
+
+**Resumen:** El Historial de Viajes muestra también las solicitudes que todavía no son viaje, en un solo listado (E2-HU-011 V2, DEC-148 #32 y #72). Antes, una solicitud recién creada no aparecía en ningún lado.
+**Cambios:**
+
+- Nuevo `listHistorial` (`lib/api/historial.ts`): pide `listarSolicitudes` y `listarViajes` por separado (no hay endpoint unificado, DEC-148 #72) y los une por id, con las solicitudes primero. Una solicitud `APROBADO` no es fila: su viaje, con el mismo id, ya lo es (DEC-148 #3); si llegan los dos con el mismo id gana el viaje. Si una de las dos lecturas falla, falla el historial, para no mostrar una lista incompleta como completa.
+- Nuevo `listSolicitudes` (`GET /solicitudes`, filtro `estado` del servidor, junta todas las páginas) en `lib/api/solicitudes.ts`.
+- Filtro por estado: acepta estados de la solicitud y del viaje (`FiltroEstado`, `esEstadoSolicitud`, `EstadoSolicitud` en el barrel de `lib/contracts`). Con un filtro solo se consulta la lista que puede tener ese estado. El select suma Solicitado, Cotizado, Pagado y Vencida.
+- Nuevo `EstadoSolicitudChip`. En la tabla, el ID de una solicitud es texto y no enlace, y pulsar su fila no navega: todavía no hay detalle de solicitud y `/viajes/{id}` respondería 404.
+- Mocks: `GET /solicitudes` con tres solicitudes de ejemplo y una `APROBADO` que comparte id con `viaje-4`; crear una solicitud la agrega al listado.
+- Pruebas: `listHistorial` (combinación, deduplicado, filtros, fallos), filas de solicitud en la tabla y e2e del listado unificado. Los totales del e2e del historial pasan de 15 a 18 filas.
+  **Verificación:** `typecheck`, `lint`, `format:check`, `vitest` y `pnpm test:e2e` en verde.
+  **Pendiente:** detalle de la solicitud (cotización vigente, rechazar cotización, cancelar), el texto final de cada estado para el cliente, el criterio "en curso / cerrado" para solicitudes y el orden por antigüedad (los dos contratos no comparten un campo de fecha).
+  **Archivos modificados:**
+- `README.md`, `CHANGELOG.md`
+- `src/lib/api/historial.ts` (nuevo), `src/lib/api/solicitudes.ts`
+- `src/lib/contracts/dominio.ts`, `src/lib/contracts/estados.ts`, `src/lib/contracts/index.ts`
+- `src/features/viajes/EstadoSolicitudChip.tsx` (nuevo), `src/features/viajes/filtroEstado.ts`, `src/features/viajes/ViajeDetailSection.tsx`, `src/features/viajes/ViajeDetailPendiente.tsx`
+- `src/features/viajes/historial/HistorialViajesSection.tsx`, `src/features/viajes/historial/HistorialViajesTable.tsx`
+- `src/app/shell/useBreadcrumbLinks.ts`, `src/routes/_private/viajes/index.tsx`
+- `src/mocks/data.ts`, `src/mocks/handlers.ts`
+- `tests/viajes/listHistorial.test.ts` (nuevo), `tests/viajes/HistorialViajesTable.test.tsx`
+- `e2e/historial.spec.ts`, `e2e/solicitud.spec.ts`
+
 ## 2026:12:01 16:30
 
 **Resumen:** El portal se alinea con el contrato `tracer.49`: sube el pin desde `tracer.37`, adopta los 10 estados del viaje de `tracer.45` y crea solicitudes en lugar de viajes. Alineación parcial: quedan pendientes el listado unificado de solicitudes y viajes, el detalle y las acciones de la solicitud, la penalización del 50%, la conversación de la solicitud y el segundo factor obligatorio.

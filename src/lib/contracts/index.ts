@@ -13,7 +13,12 @@ export {
   esTerminal,
   puedeTransicionar,
   esEstadoViaje,
+  EstadoSolicitud,
+  ESTADOS_SOLICITUD,
+  esEstadoSolicitud,
+  esFiltroEstado,
 } from './estados';
+export type { FiltroEstado } from './estados';
 
 export type { Fresco } from './freshness';
 export {
@@ -50,7 +55,6 @@ export type {
   IncidenciaCurada,
   CrearSolicitudEntrada,
   Solicitud,
-  EstadoSolicitud,
   TipoServicioCliente,
   PaginaTiposServicio,
   TransicionEntrada,

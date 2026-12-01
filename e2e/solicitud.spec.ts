@@ -231,8 +231,11 @@ test.describe('solicitud · formulario mínimo', () => {
     await expect(page.getByText('solicitud-nueva')).toBeVisible();
     await expect(page.getByText(/estado Solicitado/i)).toBeVisible();
 
-    // "Ver mis viajes" lleva al historial.
+    // "Ver mis viajes" lleva al historial, donde la solicitud nueva ya se ve, en Solicitado.
     await page.getByRole('button', { name: 'Ver mis viajes' }).click();
     await expect(page).toHaveURL(/\/viajes$/);
+    const fila = page.getByRole('row').filter({ hasText: 'solicitud-nueva' });
+    await expect(fila).toBeVisible();
+    await expect(fila.getByText('Solicitado')).toBeVisible();
   });
 });

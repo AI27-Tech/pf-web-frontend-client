@@ -1,14 +1,15 @@
 /*
  * HistorialViajesSection: la `*Section` del Historial de Viajes.
  *
- * Presentacional: recibe los viajes por props y NO llama a la API. El fetch lo hace el
+ * Presentacional: recibe las filas (solicitudes y viajes) por props y NO llama a la API. El fetch lo hace el
  * `loader` de la ruta, que es la frontera. Aqui solo hay composicion: encabezado y el
  * listado (filtros, tabla y paginacion).
  *
  */
 
 import { PageHeader, Stack } from '@ai27-tech/ui';
-import type { EstadoViaje, ViajeResumen } from '@/lib/contracts';
+import type { FiltroEstado } from '@/lib/contracts';
+import type { FilaHistorial } from '@/lib/api/historial';
 import { HistorialViajesTable } from './HistorialViajesTable';
 
 export function HistorialViajesSection({
@@ -16,9 +17,9 @@ export function HistorialViajesSection({
   estado,
   cargando = false,
 }: {
-  readonly viajes: readonly ViajeResumen[];
+  readonly viajes: readonly FilaHistorial[];
   /** Estado seleccionado hoy, leido del search param de la ruta. */
-  readonly estado?: EstadoViaje | undefined;
+  readonly estado?: FiltroEstado | undefined;
   readonly cargando?: boolean;
 }) {
   return (
