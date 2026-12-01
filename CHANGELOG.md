@@ -1,5 +1,31 @@
 # CHANGELOG
 
+## 2026:12:01 16:30
+
+**Resumen:** El portal se alinea con el contrato `tracer.49`: sube el pin desde `tracer.37`, adopta los 10 estados del viaje de `tracer.45` y crea solicitudes en lugar de viajes. Alineación parcial: quedan pendientes el listado unificado de solicitudes y viajes, el detalle y las acciones de la solicitud, la penalización del 50%, la conversación de la solicitud y el segundo factor obligatorio.
+**Cambios:**
+
+- `@ai27-tech/contracts` sube de `0.1.0-tracer.37` a `0.1.0-tracer.49` (`package.json`, `pnpm-lock.yaml` y `minimumReleaseAgeExclude`).
+- Alta de servicio: `NuevaSolicitudForm` llama a `crearSolicitud` (`POST /solicitudes`, nuevo `lib/api/solicitudes.ts`) y manda la forma `CrearSolicitudEntrada`. Se retira `crearViaje`: a un Cliente el `bff` le responde `403` desde `tracer.45` (DEC-148 #3, ADR 38). La pantalla de éxito habla de la solicitud y de la cotización.
+- Estados del viaje: salen `SOLICITADO`, `RECHAZADO_POR_AI27` y `RECHAZADO_POR_CLIENTE`, y `CANCELADO` pasa a `CANCELADO_POR_CLIENTE`. Se actualizan `EstadoViajeChip`, el filtro del historial, `pasosViaje` y el panel desconectado. Se retira `ESTADO_INICIAL` (sin usos; el viaje nace en `APROBADO`).
+- Cancelación: `CancelarRechazarPanel` solo ofrece cancelar (en `APROBADO`, `ASIGNADO` y `APTO_PARA_SALIDA`). Se quita "Rechazar servicio", que ya no existe para el cliente (DEC-148 #14). La tarjeta se titula "Cancelación". El nombre del componente se conserva. `EstadoDestinoCliente` queda como `CANCELADO_POR_CLIENTE`.
+- Tipos: `lib/contracts` exporta `CrearSolicitudEntrada`, `Solicitud` y `EstadoSolicitud` en lugar de `CrearViajeEntrada`.
+- Mocks: `POST /viajes` responde `403` como el `bff`; nuevo `POST /solicitudes` con la `Solicitud` tipada contra el contrato (`solicitudCreadaWire`). `viaje-3` pasa a `APROBADO` y `viaje-15` a `CANCELADO_POR_CLIENTE`.
+- Pruebas unitarias y e2e adaptadas a los estados y al alta nuevos. README y la nota de `docs/decisiones` marcan lo que cambió desde `tracer.11`.
+  **Verificación:** `typecheck`, `lint`, `vitest` (311 pruebas) y `pnpm test:e2e` (57 pasan, 12 omitidas desde antes) en verde.
+  **Pendiente:** el aviso de penalización del 50% (`cancelacion_con_penalizacion`), el listado unificado de solicitudes y viajes, el detalle de la solicitud con rechazar cotización y cancelar, la conversación de la solicitud, y `segundo_factor` obligatorio en el login. Hasta entonces una solicitud creada no aparece en el historial.
+  **Archivos modificados:**
+- `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `README.md`, `CHANGELOG.md`
+- `docs/decisiones/2026-recorte-al-contrato-bff.md`
+- `src/lib/api/solicitudes.ts` (nuevo), `src/lib/api/viajes.ts`
+- `src/lib/contracts/dominio.ts`, `src/lib/contracts/estados.ts`, `src/lib/contracts/index.ts`
+- `src/features/viajes/NuevaSolicitudForm.tsx`, `CancelarRechazarPanel.tsx`, `EstadoViajeChip.tsx`, `pasosViaje.ts`, `useTransicionViaje.ts`, `historial/HistorialViajesTable.tsx`
+- `src/routes/_private/viajes/new.tsx`
+- `src/mocks/data.ts`, `src/mocks/handlers.ts`
+- `src/_desconectado/panel/ViajesEnCursoTable.tsx`, `src/_desconectado/panel/__tests__/PanelSection.test.tsx`, `src/_desconectado/panel/__tests__/ViajesEnCursoTable.test.tsx`
+- `tests/ui/EstadoViajeChip.test.tsx`, `tests/viajes/CancelarRechazarPanel.test.tsx`, `tests/viajes/HistorialViajesTable.test.tsx`, `tests/viajes/NuevaSolicitudForm.test.tsx`, `tests/viajes/ViajeDetailSection.test.tsx`, `tests/viajes/listViajes.test.ts`, `tests/viajes/transicionViaje.test.ts`
+- `e2e/cancelar-rechazar.spec.ts`, `e2e/emergencia.spec.ts`, `e2e/journey.spec.ts`, `e2e/solicitud.spec.ts`
+
 ## 2026:11:19 17:00
 
 **Resumen:** La tarjeta "Cancelar o rechazar" solo se pinta cuando la acción está permitida, y el botón "Activar emergencia" ocupa todo el ancho de su tarjeta.
