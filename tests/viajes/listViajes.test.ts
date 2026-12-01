@@ -3,7 +3,7 @@
  *
  * Lo que se prueba aquí es el CONTRATO de la llamada, no el render: que `listViajes`
  * manda (o no) el query param `estado` a `GET /viajes` según el filtro, y que "en
- * curso" (SOLICITADO, EN_TRANSITO) y "cerrado" (CERRADO) producen llamadas distintas.
+ * curso" (APROBADO, EN_TRANSITO) y "cerrado" (CERRADO) producen llamadas distintas.
  *
  * Regla de seguridad (P9, P10): el alcance de tenant lo deriva bff del token. Aquí se
  * afirma que NINGUNA llamada mete `tenantId` ni nada derivado del token en la query.

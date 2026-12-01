@@ -65,7 +65,7 @@ test.describe('emergencia · activación y notas', () => {
     page,
   }) => {
     await login(page);
-    // viaje-3 está SOLICITADO: no se puede activar, pero el botón sigue ahí.
+    // viaje-3 está APROBADO (aún no sale): no se puede activar, pero el botón sigue ahí.
     await page.goto('/viajes/viaje-3');
     await expect(page.getByRole('button', { name: 'Activar emergencia' })).toBeDisabled();
 

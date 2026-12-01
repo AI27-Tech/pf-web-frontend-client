@@ -1,8 +1,9 @@
 /*
  * Solicitar nuevo servicio — versión mínima apegada al contrato (E8-T3).
  *
- * El contrato `CrearViajeEntrada` acepta pocos campos; esta pantalla captura solo esos
- * y crea un viaje real. El asistente de 4 pasos se conservó en src/_desconectado/solicitud/
+ * El contrato `CrearSolicitudEntrada` acepta pocos campos; esta pantalla captura solo esos
+ * y crea una solicitud real (el viaje nace al aprobarse, ADR 38). El asistente de 4 pasos
+ * se conservó en src/_desconectado/solicitud/
  * para reconectar cuando el contrato soporte sus campos.
  */
 

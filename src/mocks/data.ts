@@ -47,6 +47,75 @@ export function sesionWire(): components['schemas']['Sesion'] {
   };
 }
 
+type SolicitudWire = components['schemas']['Solicitud'];
+
+/**
+ * Una solicitud en FORMA DE CONTRATO. Tipada contra el `Solicitud` generado (tracer.45+): si el
+ * contrato renombra o quita un campo, este builder deja de compilar. Sin cotización ni pago,
+ * sin marca de penalización y sin avisos, salvo lo que se indique.
+ */
+function solicitudWire(
+  id: string,
+  estado: SolicitudWire['estado'],
+  origen: string,
+  resto: Partial<SolicitudWire> = {},
+): SolicitudWire {
+  return {
+    id,
+    estado,
+    origen,
+    destinos: [{ nombre: 'Destino de ejemplo' }],
+    fecha_hora_servicio: null,
+    tipo_servicio: null,
+    tracto: null,
+    cotizacion: null,
+    pago: null,
+    marca_penalizacion: false,
+    motivo_rechazo: null,
+    avisos: [],
+    creado_en: '2026-11-30T15:00:00Z',
+    ...resto,
+  };
+}
+
+/*
+ * El listado de solicitudes del cliente (`listarSolicitudes`). Es MUTABLE: crear una solicitud
+ * la agrega al principio, así que el Historial la muestra al volver. Cubre tres estados de la
+ * solicitud que NO son viaje (SOLICITADO, COTIZADO, VENCIDA) y una solicitud APROBADO que
+ * comparte id con `viaje-4`: el Historial la oculta porque el viaje ya es la fila (DEC-148 #3).
+ */
+export const solicitudesWire: SolicitudWire[] = [
+  solicitudWire('solicitud-1', 'SOLICITADO', 'Guadalajara · Zapopan'),
+  solicitudWire('solicitud-2', 'COTIZADO', 'Mérida · Progreso'),
+  solicitudWire('solicitud-3', 'VENCIDA', 'Chihuahua · Parque Industrial'),
+  solicitudWire('viaje-4', 'APROBADO', 'Querétaro · Parque Industrial Benito Juárez'),
+];
+
+/**
+ * Solicitud recién creada: nace en `SOLICITADO`, sin cotización ni pago; el estado inicial lo
+ * fija el servidor, no el cliente (ADR 38). La agrega a `solicitudesWire`. La primera se llama
+ * `solicitud-nueva`; las siguientes llevan un sufijo para que los ids no se repitan.
+ */
+export function solicitudCreadaWire(
+  entrada: Partial<components['schemas']['CrearSolicitudEntrada']>,
+): SolicitudWire {
+  const previas = solicitudesWire.filter((s) => s.id.startsWith('solicitud-nueva')).length;
+  const solicitud = solicitudWire(
+    previas === 0 ? 'solicitud-nueva' : `solicitud-nueva-${previas + 1}`,
+    'SOLICITADO',
+    entrada.origen ?? 'Origen pendiente',
+    {
+      destinos: entrada.destinos ?? [],
+      fecha_hora_servicio: entrada.fecha_hora_servicio ?? null,
+      tipo_servicio: entrada.tipo_servicio ?? null,
+      tracto: entrada.tracto ?? null,
+      creado_en: new Date().toISOString(),
+    },
+  );
+  solicitudesWire.unshift(solicitud);
+  return solicitud;
+}
+
 /** Valor JSON. Los mocks devuelven JSON crudo, no modelos de la app. */
 export type Json = string | number | boolean | null | Json[] | { readonly [key: string]: Json };
 
@@ -56,17 +125,18 @@ export type Json = string | number | boolean | null | Json[] | { readonly [key: 
  * mostraba antes (folio, destino, unidad, reporteSeguridad, fecha) se retiraron: el
  * contrato no los define. Ver docs/decisiones/2026-recorte-al-contrato-bff.md.
  *
- * 15 viajes. Cubren 12 de los 13 estados del ciclo de vida, para ver cada chip y cada combinación de
- * acciones del cliente.
+ * 15 viajes. Cubren los 10 estados del ciclo de vida del viaje (tracer.45+: el viaje nace en
+ * `APROBADO`; los estados previos son de la solicitud, ADR 38), para ver cada chip y cada
+ * combinación de acciones del cliente.
  */
 export const viajesWire = [
   { id: 'viaje-1', estado: 'EN_TRANSITO', origen: 'CDMX · Vallejo' },
   { id: 'viaje-2', estado: 'EN_TRANSITO', origen: 'Guadalajara · El Salto' },
-  { id: 'viaje-3', estado: 'SOLICITADO', origen: 'Monterrey · Apodaca' },
+  { id: 'viaje-3', estado: 'APROBADO', origen: 'Monterrey · Apodaca' },
   { id: 'viaje-4', estado: 'APROBADO', origen: 'Querétaro · Parque Industrial Benito Juárez' },
   { id: 'viaje-5', estado: 'ASIGNADO', origen: 'Veracruz · Puerto de Veracruz' },
   { id: 'viaje-6', estado: 'CERRADO', origen: 'Puebla · Parque Vw' },
-  { id: 'viaje-7', estado: 'CANCELADO', origen: 'Tijuana · Otay' },
+  { id: 'viaje-7', estado: 'CANCELADO_POR_CLIENTE', origen: 'Tijuana · Otay' },
   { id: 'viaje-8', estado: 'CERRADO', origen: 'CDMX · Iztapalapa' },
   { id: 'viaje-9', estado: 'EN_TRANSITO', origen: 'Saltillo · Ramos Arizpe' },
   { id: 'viaje-10', estado: 'EN_DESTINO', origen: 'Mérida · Umán' },
@@ -74,7 +144,7 @@ export const viajesWire = [
   { id: 'viaje-12', estado: 'EN_EMBARQUE', origen: 'León · Silao' },
   { id: 'viaje-13', estado: 'PATRULLA_EN_CAMINO', origen: 'Hermosillo · Planta Ford' },
   { id: 'viaje-14', estado: 'EN_DESCARGA', origen: 'Tampico · Altamira' },
-  { id: 'viaje-15', estado: 'RECHAZADO_POR_CLIENTE', origen: 'Cancún · Zona Hotelera' },
+  { id: 'viaje-15', estado: 'CANCELADO_POR_CLIENTE', origen: 'Cancún · Zona Hotelera' },
 ] as const;
 
 export const viajeDetalleWire: Record<string, Json> = {
@@ -100,7 +170,7 @@ export const viajeDetalleWire: Record<string, Json> = {
   },
   'viaje-3': {
     id: 'viaje-3',
-    hito: { estado: 'SOLICITADO', etiqueta: 'Servicio solicitado' },
+    hito: { estado: 'APROBADO', etiqueta: 'Servicio confirmado' },
     eta: null,
     incidencias: [],
   },
@@ -180,10 +250,10 @@ export const viajeDetalleWire: Record<string, Json> = {
       },
     ],
   },
-  // viaje-7: CANCELADO (terminal), sin ETA ni incidencias.
+  // viaje-7: CANCELADO_POR_CLIENTE (terminal), sin ETA ni incidencias.
   'viaje-7': {
     id: 'viaje-7',
-    hito: { estado: 'CANCELADO', etiqueta: 'Cancelado' },
+    hito: { estado: 'CANCELADO_POR_CLIENTE', etiqueta: 'Servicio cancelado' },
     eta: null,
     incidencias: [],
   },
@@ -206,7 +276,7 @@ export const viajeDetalleWire: Record<string, Json> = {
       },
     ],
   },
-  // viaje-11: APTO_PARA_SALIDA. El cliente puede CANCELAR y RECHAZAR.
+  // viaje-11: APTO_PARA_SALIDA. El cliente todavía puede CANCELAR.
   'viaje-11': {
     id: 'viaje-11',
     hito: { estado: 'APTO_PARA_SALIDA', etiqueta: 'Apto para salida' },
@@ -241,10 +311,10 @@ export const viajeDetalleWire: Record<string, Json> = {
       },
     ],
   },
-  // viaje-15: RECHAZADO_POR_CLIENTE (terminal).
+  // viaje-15: CANCELADO_POR_CLIENTE (terminal).
   'viaje-15': {
     id: 'viaje-15',
-    hito: { estado: 'RECHAZADO_POR_CLIENTE', etiqueta: 'Rechazado' },
+    hito: { estado: 'CANCELADO_POR_CLIENTE', etiqueta: 'Servicio cancelado' },
     eta: null,
     incidencias: [],
   },

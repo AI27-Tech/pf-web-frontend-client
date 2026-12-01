@@ -59,7 +59,7 @@ test.describe('historial · contenido', () => {
 });
 
 test.describe('historial · crece hasta 10 y despues pagina', () => {
-  test('con los 15 viajes del mock muestra 10 y pasa a una segunda pagina con 5', async ({
+  test('con 15 viajes y 3 solicitudes muestra 10 y pasa a una segunda pagina con 8', async ({
     page,
   }) => {
     await login(page);
@@ -69,7 +69,7 @@ test.describe('historial · crece hasta 10 y despues pagina', () => {
     await expect(tabla.locator('tbody tr')).toHaveCount(10);
 
     // Conteo y paginas siempre visibles; hay una segunda pagina.
-    await expect(paginacion).toContainText('1–10 of 15');
+    await expect(paginacion).toContainText('1–10 of 18');
     await expect(paginacion.getByRole('button', { name: 'Page 1' })).toBeVisible();
     await expect(paginacion.getByRole('button', { name: 'Page 2' })).toBeVisible();
 
@@ -83,12 +83,65 @@ test.describe('historial · crece hasta 10 y despues pagina', () => {
     expect(huecoPx).toBeGreaterThanOrEqual(0);
     expect(huecoPx).toBeLessThan(48);
 
-    // La segunda pagina trae los 5 restantes (viaje-11 a viaje-15).
+    // La segunda pagina trae los 8 restantes (viaje-8 a viaje-15): las 3 solicitudes van
+    // primero, y la solicitud aprobada (viaje-4) no cuenta: su viaje es la fila.
     await page.getByRole('button', { name: 'Next page' }).click();
-    await expect(paginacion).toContainText('11–15 of 15');
-    await expect(tabla.locator('tbody tr')).toHaveCount(5);
+    await expect(paginacion).toContainText('11–18 of 18');
+    await expect(tabla.locator('tbody tr')).toHaveCount(8);
     await expect(page.getByRole('link', { name: 'viaje-15' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'viaje-1', exact: true })).toHaveCount(0);
+  });
+});
+
+test.describe('historial · solicitudes y viajes en un solo listado', () => {
+  test('las solicitudes aparecen junto a los viajes, con el chip de su estado', async ({
+    page,
+  }) => {
+    await login(page);
+    await page.goto('/viajes');
+    const tabla = page.getByRole('table');
+    await expect(tabla).toBeVisible();
+    // Las solicitudes van primero (DEC-148 #32): SOLICITADO, COTIZADO y VENCIDA.
+    await expect(tabla.getByText('solicitud-1')).toBeVisible();
+    await expect(tabla.getByText('solicitud-2')).toBeVisible();
+    await expect(tabla.getByText('solicitud-3')).toBeVisible();
+    await expect(tabla.getByText('Cotizado')).toBeVisible();
+    await expect(tabla.getByText('Vencida')).toBeVisible();
+    // Y los viajes siguen ahí.
+    await expect(tabla.getByText('En tránsito').first()).toBeVisible();
+  });
+
+  test('el ID de una solicitud no es enlace y pulsarla no navega a un viaje inexistente', async ({
+    page,
+  }) => {
+    await login(page);
+    await page.goto('/viajes');
+    await expect(page.getByRole('table')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'solicitud-1' })).toHaveCount(0);
+    await page.getByText('solicitud-1').click();
+    await expect(page).toHaveURL(/\/viajes$/);
+    // El de un viaje sí es enlace.
+    await expect(page.getByRole('link', { name: 'viaje-1', exact: true })).toBeVisible();
+  });
+
+  test('una solicitud aprobada no se duplica: aparece una sola vez, como viaje', async ({
+    page,
+  }) => {
+    await login(page);
+    await page.goto('/viajes');
+    await expect(page.getByRole('table')).toBeVisible();
+    // viaje-4 existe como viaje y como solicitud APROBADO en el mock: una sola fila, con enlace.
+    await expect(page.getByRole('link', { name: 'viaje-4', exact: true })).toHaveCount(1);
+    await expect(page.getByText('viaje-4', { exact: true })).toHaveCount(1);
+  });
+
+  test('filtrar por un estado de solicitud trae solo esas solicitudes', async ({ page }) => {
+    await login(page);
+    await page.goto('/viajes?estado=COTIZADO');
+    const tabla = page.getByRole('table');
+    await expect(tabla.locator('tbody tr')).toHaveCount(1);
+    await expect(tabla.getByText('solicitud-2')).toBeVisible();
+    await expect(tabla.getByText('En tránsito')).toHaveCount(0);
   });
 });
 

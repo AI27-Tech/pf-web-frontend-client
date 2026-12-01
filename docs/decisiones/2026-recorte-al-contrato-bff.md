@@ -1,5 +1,13 @@
 # Recorte del portal cliente al contrato `bff` (E8-T3, ampliación de alcance)
 
+> **Actualización 2026-12-01 (tracer.49).** Este documento describe el contrato `tracer.11`. Desde
+> `tracer.45` (ADR 38 y 39, DEC-148) el cliente ya no crea viajes: crea una **solicitud**
+> (`POST /solicitudes`, `lib/api/solicitudes.ts`) y el viaje nace al aprobarse, con el mismo id.
+> `EstadoViaje` tiene 10 valores (salen `SOLICITADO`, `RECHAZADO_POR_AI27` y `RECHAZADO_POR_CLIENTE`;
+> `CANCELADO` pasa a `CANCELADO_POR_CLIENTE`) y el cliente solo puede cancelar su viaje: ya no
+> rechaza el servicio asignado (DEC-148 #14). Donde abajo dice `crearViaje`, `CrearViajeEntrada`
+> o 13 estados, es la foto de `tracer.11`.
+
 **Fecha:** 2026-10-20
 **Repo:** `pf-web-frontend-client`
 **Origen:** ampliación de alcance de E8-T3 — "el sistema debe crecer conforme al contrato, no al revés".

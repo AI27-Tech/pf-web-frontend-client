@@ -88,7 +88,7 @@ test.describe('viajes', () => {
 
     /*
      * Recorte al contrato: el alta es un formulario mínimo con los campos de
-     * `CrearViajeEntrada` (origen, destino, tipo de servicio, fecha). El asistente
+     * `CrearSolicitudEntrada` (origen, destino, tipo de servicio, fecha). El asistente
      * rico se conservó desconectado; su recorrido vive en pruebas unitarias.
      */
     await expect(

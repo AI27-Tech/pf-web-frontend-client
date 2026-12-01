@@ -1,6 +1,11 @@
 /*
  * HistorialViajesTable: la tabla del Historial de Viajes.
  *
+ * Lista SOLICITUDES y VIAJES en un solo listado (E2-HU-011 V2, DEC-148 #32). Una solicitud
+ * que aún no se aprueba no tiene viaje: se pinta con su propio chip y su ID no es enlace
+ * (todavía no hay detalle de solicitud). Al aprobarse, la misma fila pasa a ser el viaje.
+ * La prop se sigue llamando `viajes` por compatibilidad, pero acepta las dos clases de fila.
+ *
  * Presentacional: recibe las filas por props y no llama a la API. Usa `FilterTable` de
  * `@ai27-tech/ui`, que compone la barra de filtros (`FilterBar` con su `Select`) y la
  * `Table` en un solo bloque, y `Pagination` debajo. No se les cambia el aspecto desde aquí.
@@ -8,7 +13,8 @@
  * FILTRO POR ESTADO: cableado (E9-T3 / AI27-22). El select de estado navega con un
  * search param de la ruta; el `loader` lo lee con `loaderDeps` y bff devuelve la
  * pagina ya filtrada. El filtrado es del SERVIDOR: la lista completa no vive en el
- * navegador. `estado` es el UNICO filtro que el contrato `listarViajes` soporta hoy.
+ * navegador. `estado` es el UNICO filtro que el contrato `listarViajes` y `listarSolicitudes`
+ * soportan hoy.
  *
  * TODO(contracts): la PAGINACION sigue siendo estado de UI que recorta en cliente
  * sobre la pagina que bff devolvio. El contrato expone `cursor`, pero mover la
@@ -28,11 +34,9 @@ import {
   type FilterDefinition,
   type SelectOption,
 } from '@ai27-tech/ui';
-import {
-  EstadoViaje,
-  type EstadoViaje as EstadoViajeTipo,
-  type ViajeResumen,
-} from '@/lib/contracts';
+import { EstadoSolicitud, EstadoViaje, type FiltroEstado } from '@/lib/contracts';
+import { esSolicitud, type FilaHistorial } from '@/lib/api/historial';
+import { EstadoSolicitudChip } from '@/features/viajes/EstadoSolicitudChip';
 import { EstadoViajeChip } from '@/features/viajes/EstadoViajeChip';
 import { conservarFiltro } from '@/features/viajes/filtroEstado';
 
@@ -40,11 +44,20 @@ import { conservarFiltro } from '@/features/viajes/filtroEstado';
  * Registros por página del historial.
  */
 export const HISTORIAL_PAGE_SIZE = 10;
+/*
+ * Opciones del filtro. Mezclan estados de la solicitud (Solicitado, Cotizado, Pagado, Vencida)
+ * y del viaje (Aprobado, En tránsito, Cerrado). `Cancelado` existe en los dos y trae ambos.
+ * Los textos son una propuesta pendiente de validar con producto (ver `EstadoSolicitudChip`).
+ */
 const OPCIONES_ESTADO: SelectOption[] = [
-  { value: EstadoViaje.Solicitado, label: 'Solicitado' },
+  { value: EstadoSolicitud.Solicitado, label: 'Solicitado' },
+  { value: EstadoSolicitud.Cotizado, label: 'Cotizado' },
+  { value: EstadoSolicitud.Pagado, label: 'Pagado' },
+  { value: EstadoViaje.Aprobado, label: 'Aprobado' },
   { value: EstadoViaje.EnTransito, label: 'En tránsito' },
   { value: EstadoViaje.Cerrado, label: 'Cerrado' },
-  { value: EstadoViaje.Cancelado, label: 'Cancelado' },
+  { value: EstadoViaje.CanceladoPorCliente, label: 'Cancelado' },
+  { value: EstadoSolicitud.Vencida, label: 'Vencida' },
 ];
 
 const FILTROS: FilterDefinition[] = [
@@ -65,28 +78,38 @@ const FILTROS: FilterDefinition[] = [
  * Es función del filtro activo: el enlace al detalle lleva el `estado` del historial para
  * que volver al historial regrese al mismo listado filtrado.
  */
-function crearColumnas(estado: EstadoViajeTipo | undefined): Column<ViajeResumen>[] {
+function crearColumnas(estado: FiltroEstado | undefined): Column<FilaHistorial>[] {
   return [
     {
       key: 'id',
       header: 'ID',
-      cell: (viaje) => (
-        <Link
-          to="/viajes/$viajeId"
-          params={{ viajeId: viaje.id }}
-          search={conservarFiltro(estado)}
-          onClick={(evento) => evento.stopPropagation()}
-          className="text-primary font-semibold hover:underline"
-        >
-          {viaje.id}
-        </Link>
-      ),
+      cell: (fila) =>
+        // Una solicitud aún no tiene detalle: se muestra el ID como texto, no como enlace a
+        // `/viajes/{id}`, que respondería 404 mientras no exista el viaje.
+        esSolicitud(fila) ? (
+          <span className="font-semibold">{fila.id}</span>
+        ) : (
+          <Link
+            to="/viajes/$viajeId"
+            params={{ viajeId: fila.id }}
+            search={conservarFiltro(estado)}
+            onClick={(evento) => evento.stopPropagation()}
+            className="text-primary font-semibold hover:underline"
+          >
+            {fila.id}
+          </Link>
+        ),
     },
     { key: 'origen', header: 'Origen', accessor: 'origen' },
     {
       key: 'estado',
       header: 'Estado',
-      cell: (viaje) => <EstadoViajeChip estado={viaje.estado} />,
+      cell: (fila) =>
+        esSolicitud(fila) ? (
+          <EstadoSolicitudChip estado={fila.estado} />
+        ) : (
+          <EstadoViajeChip estado={fila.estado} />
+        ),
     },
   ];
 }
@@ -96,9 +119,9 @@ export function HistorialViajesTable({
   estado,
   cargando = false,
 }: {
-  readonly viajes: readonly ViajeResumen[];
+  readonly viajes: readonly FilaHistorial[];
   /** Estado seleccionado hoy (viene del search param de la ruta). Vacio = todos. */
-  readonly estado?: EstadoViajeTipo | undefined;
+  readonly estado?: FiltroEstado | undefined;
   readonly cargando?: boolean;
 }) {
   const [page, setPage] = useState(1);
@@ -112,7 +135,7 @@ export function HistorialViajesTable({
   function onEstadoChange(_clave: string, valor: string) {
     void navigate({
       to: '/viajes',
-      search: valor === '' ? {} : { estado: valor as EstadoViajeTipo },
+      search: valor === '' ? {} : conservarFiltro(valor),
     });
     // Al cambiar el filtro, volver a la primera pagina del nuevo resultado.
     setPage(1);
@@ -130,7 +153,7 @@ export function HistorialViajesTable({
       <EmptyState
         icon={<Truck />}
         title="No hay viajes en el historial"
-        description="Cuando se registren viajes aparecerán aquí."
+        description="Cuando se registren solicitudes o viajes aparecerán aquí."
       />
     );
   }
@@ -148,16 +171,18 @@ export function HistorialViajesTable({
         aria-label="Historial de viajes de tu cuenta, con su origen y estado"
         columns={crearColumnas(estado)}
         data={[...visibleRows]}
-        rowKey={(viaje) => viaje.id}
+        rowKey={(fila) => fila.id}
         loading={cargando}
         loadingRows={HISTORIAL_PAGE_SIZE}
-        onRowClick={(viaje) =>
+        onRowClick={(fila) => {
+          // Una solicitud todavía no tiene detalle al que ir.
+          if (esSolicitud(fila)) return;
           void navigate({
             to: '/viajes/$viajeId',
-            params: { viajeId: viaje.id },
+            params: { viajeId: fila.id },
             search: conservarFiltro(estado),
-          })
-        }
+          });
+        }}
         filters={FILTROS}
         filterValues={{ estado: estado ?? '' }}
         onFilterChange={onEstadoChange}
@@ -170,7 +195,7 @@ export function HistorialViajesTable({
           <EmptyState
             size="sm"
             title="Sin resultados"
-            description="Ningún viaje coincide con el estado seleccionado."
+            description="Ningún viaje ni solicitud coincide con el estado seleccionado."
           />
         }
       />

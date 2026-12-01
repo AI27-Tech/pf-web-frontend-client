@@ -1,9 +1,12 @@
 /*
  * NuevaSolicitudForm — alta de servicio del portal del cliente (E1-HU-001, E9-T4).
  *
- * Captura EXACTAMENTE la forma del contrato `CrearViajeEntrada`:
- *   { origen, destinos:[{nombre, numero_envio?}], tipo_servicio?, fecha_hora_servicio?,
- *     cliente_id? }
+ * Crea una SOLICITUD, no un viaje (tracer.45, ADR 38, DEC-148): el viaje nace después, al
+ * aprobarse la solicitud ya cotizada y pagada, con el mismo id. Captura la forma del
+ * contrato `CrearSolicitudEntrada`:
+ *   { origen, destinos:[{nombre, numero_envio?, ...}], tipo_servicio?,
+ *     fecha_hora_servicio?, tracto? }
+ * La organización no se envía: la fija el token (el contrato rechaza un `cliente_id`).
  * El `numero_envio` de cada destino es opcional en el contrato y esta pantalla NO lo
  * captura (instrucción de Product Management): ningún destino lo lleva.
  *
@@ -38,15 +41,17 @@
  *   - Fecha y hora del servicio: OBLIGATORIAS. Se capturan en dos campos, Fecha y Hora, y
  *     se envían como UNO solo: `fecha_hora_servicio`, un instante en UTC (RFC 3339). Si
  *     falta cualquiera, o la fecha no es real, el envío queda bloqueado y el motivo se ve
- *     junto al campo (ver `fechaHora.ts`). No se rechazan fechas pasadas: ninguna HU lo
- *     define. OJO: E1-HU-001 y DEC-010 #2 siguen diciendo que son opcionales para el
- *     cliente (operación las fija antes de aprobar); esta obligatoriedad es una
- *     instrucción nueva de Product Management, pendiente de registrarse como DEC.
+ *     junto al campo (ver `fechaHora.ts`). El portal no valida fechas pasadas: eso lo
+ *     decide el servidor, que responde `400` si el servicio queda en el pasado, medido en
+ *     `America/Mexico_City` (DEC-148 #66). OJO: E1-HU-001 y DEC-010 #2 siguen diciendo
+ *     que son opcionales para el cliente (cotización las fija al cotizar, DEC-148 #38 y
+ *     #39); esta obligatoriedad es una instrucción nueva de Product Management,
+ *     pendiente de registrarse como DEC.
  *   - El cliente/tenant NO se captura: lo deriva la identidad en el `bff` (DEC-010 #5).
  *
  * BRECHA CONTRACTUAL — escolta: el formulario captura el tipo de escolta (Patrulla o Moto)
  * y, con el interruptor "Agregar sobreescolta", el tipo de la sobreescolta. Hoy
- * `CrearViajeEntrada` NO tiene campos para esto, así que se muestran en la vista previa
+ * `CrearSolicitudEntrada` NO tiene campos para esto, así que se muestran en la vista previa
  * pero NO se envían (no se inventa wire). Cuando el contrato los publique, se agregan a
  * `entrada` en `onSubmit`. Los valores `patrulla`/`moto` coinciden con `tipo` de la unidad
  * del roster (ADR 31). El tipo de escolta es OBLIGATORIO (instrucción de Product
@@ -55,10 +60,10 @@
  * que un destino abierto exige su nombre) para no enviar un interruptor encendido sin
  * contenido.
  *
- * Fuera del contrato (NO se capturan aquí): operador y tracto son opcionales según
- * DEC-010 #4, pero `CrearViajeEntrada` no los modela; capturarlos sería inventar una
- * superficie que el contrato no acepta, así que se omiten (los completa el operador
- * interno en la bitácora). Documentos adjuntos: fuera de alcance de esta pantalla.
+ * No se capturan aquí: el operador (`CrearSolicitudEntrada` no lo modela, hueco heredado de
+ * E1-HU-001; lo completa el operador interno en la ficha técnica) y el tracto (el contrato
+ * ya lo acepta, opcional, pero esta pantalla no lo pide todavía). Documentos adjuntos:
+ * fuera de alcance de esta pantalla.
  *
  * El asistente rico de 4 pasos sigue desconectado en src/_desconectado/solicitud/.
  * Ver docs/decisiones/2026-recorte-al-contrato-bff.md.
@@ -86,8 +91,8 @@ import {
   TimePicker,
 } from '@ai27-tech/ui';
 import { CircleCheck, MapPin } from 'lucide-react';
-import { crearViaje } from '@/lib/api/viajes';
-import type { CrearViajeEntrada } from '@/lib/contracts';
+import { crearSolicitud } from '@/lib/api/solicitudes';
+import type { CrearSolicitudEntrada } from '@/lib/contracts';
 import { isApiError } from '@/lib/api/errors';
 import { onCut } from '@/lib/api/sessionCut';
 import { DestinosIntermedios } from './DestinosIntermedios';
@@ -229,7 +234,7 @@ export function NuevaSolicitudForm() {
       // La escolta no se envía: el contrato aún no la modela (ver cabecera).
       // `fecha_hora_servicio` es el instante en UTC (RFC 3339) que arma `resolverFechaHora`.
       // Todo el armado vive dentro del `try` para que ningún fallo deje `pending` activo.
-      const entrada: CrearViajeEntrada = {
+      const entrada: CrearSolicitudEntrada = {
         origen: origen.trim(),
         destinos: [...paradas.map((p) => p.nombre), destino].map((nombre) => ({
           nombre: nombre.trim(),
@@ -238,8 +243,8 @@ export function NuevaSolicitudForm() {
         ...(fechaHora.estado === 'valido' ? { fecha_hora_servicio: fechaHora.iso } : {}),
       };
 
-      const viaje = await crearViaje(entrada);
-      setCreado({ id: viaje.id });
+      const solicitud = await crearSolicitud(entrada);
+      setCreado({ id: solicitud.id });
     } catch (cause) {
       if (isApiError(cause) && cause.esDegradacion) {
         setError('El servicio no responde. Intenta de nuevo en un momento.');
@@ -274,8 +279,8 @@ export function NuevaSolicitudForm() {
             title="Solicitud enviada"
             description={
               <>
-                ID del viaje: <Badge variant="info">{creado.id}</Badge>. El viaje entra en estado
-                Solicitado. AI27 revisará los detalles para asignar los recursos necesarios.
+                ID de la solicitud: <Badge variant="info">{creado.id}</Badge>. La solicitud entra en
+                estado Solicitado. AI27 la revisará y te enviará una cotización.
               </>
             }
             action={

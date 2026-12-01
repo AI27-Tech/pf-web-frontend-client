@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { EstadoViaje, type ViajeResumen } from '@/lib/contracts';
+import type { SolicitudResumen } from '@/lib/api/historial';
 import {
   HISTORIAL_PAGE_SIZE,
   HistorialViajesTable,
@@ -51,11 +52,11 @@ function viaje(indice: number, estado: EstadoViaje): ViajeResumen {
 }
 const viajes: readonly ViajeResumen[] = [
   viaje(1, EstadoViaje.EnTransito),
-  viaje(2, EstadoViaje.Cancelado),
+  viaje(2, EstadoViaje.CanceladoPorCliente),
   viaje(3, EstadoViaje.Cerrado),
   viaje(4, EstadoViaje.EnTransito),
   viaje(5, EstadoViaje.Cerrado),
-  viaje(6, EstadoViaje.Solicitado),
+  viaje(6, EstadoViaje.Aprobado),
 ];
 
 describe('HistorialViajesTable', () => {
@@ -117,7 +118,7 @@ describe('HistorialViajesTable', () => {
   });
 
   it('con un filtro sin resultados no hay nada que contar: se oculta la paginacion', async () => {
-    renderConRouter(<HistorialViajesTable viajes={[]} estado={EstadoViaje.Cancelado} />);
+    renderConRouter(<HistorialViajesTable viajes={[]} estado={EstadoViaje.CanceladoPorCliente} />);
     await screen.findByText('Sin resultados');
 
     expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument();
@@ -263,7 +264,7 @@ describe('HistorialViajesTable · filtro por estado (cableado al servidor)', () 
 
   it('un filtro sin coincidencias conserva la toolbar para poder volver a "todos"', async () => {
     // Lista vacia PERO con filtro activo: no es "cuenta sin viajes", es "sin resultados".
-    renderConRouter(<HistorialViajesTable viajes={[]} estado={EstadoViaje.Cancelado} />);
+    renderConRouter(<HistorialViajesTable viajes={[]} estado={EstadoViaje.CanceladoPorCliente} />);
 
     expect(await screen.findByText('Sin resultados')).toBeInTheDocument();
     // La toolbar sigue ahi: el usuario puede cambiar el filtro.
@@ -296,5 +297,78 @@ describe('HistorialViajesTable · controles sin contrato (deshabilitados y hones
 
     expect(screen.queryByRole('button', { name: 'Filtrar' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Exportar CSV' })).not.toBeInTheDocument();
+  });
+});
+
+/*
+ * Solicitudes en el mismo listado (E2-HU-011 V2, DEC-148 #32). Una solicitud que aún no se
+ * aprueba no tiene viaje: se pinta con el chip de su propio estado y su ID NO es enlace, porque
+ * `/viajes/{id}` respondería 404 mientras no exista el viaje.
+ */
+function solicitud(indice: number, estado: SolicitudResumen['estado']): SolicitudResumen {
+  return { tipo: 'solicitud', id: `solicitud-${indice}`, estado, origen: `Origen S${indice}` };
+}
+
+describe('HistorialViajesTable · solicitudes y viajes juntos', () => {
+  const mezcla = [solicitud(1, 'SOLICITADO'), solicitud(2, 'COTIZADO'), ...viajes];
+
+  it('pinta las solicitudes junto a los viajes, cada una con el chip de su estado', async () => {
+    renderConRouter(<HistorialViajesTable viajes={mezcla} />);
+    await screen.findByRole('table');
+
+    expect(screen.getByText('solicitud-1')).toBeInTheDocument();
+    expect(screen.getByText('solicitud-2')).toBeInTheDocument();
+    expect(screen.getByText('Cotizado')).toBeInTheDocument();
+    // Los viajes siguen ahí con su chip.
+    expect(screen.getAllByText('En tránsito').length).toBeGreaterThan(0);
+    expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveTextContent('1–8 of 8');
+  });
+
+  it('el ID de una solicitud no es enlace; el de un viaje sí', async () => {
+    renderConRouter(<HistorialViajesTable viajes={mezcla} />);
+    await screen.findByRole('table');
+
+    expect(screen.queryByRole('link', { name: 'solicitud-1' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'viaje-1' })).toBeInTheDocument();
+    // 6 viajes enlazados; las 2 solicitudes no.
+    expect(screen.getAllByRole('link', { name: /^viaje-/ })).toHaveLength(6);
+  });
+
+  it('pulsar la fila de una solicitud no navega; la de un viaje sí', async () => {
+    navigateMock.mockReset();
+    renderConRouter(<HistorialViajesTable viajes={mezcla} />);
+    await screen.findByRole('table');
+
+    await userEvent.click(screen.getByText('Origen S1'));
+    expect(navigateMock).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByText('Origen 1'));
+    expect(navigateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ to: '/viajes/$viajeId', params: { viajeId: 'viaje-1' } }),
+    );
+  });
+
+  it('el filtro ofrece estados de la solicitud y navega con ellos', async () => {
+    navigateMock.mockReset();
+    renderConRouter(<HistorialViajesTable viajes={mezcla} />);
+    await screen.findByRole('table');
+
+    await elegirEnFiltro('Cotizado');
+
+    expect(navigateMock).toHaveBeenCalledWith({ to: '/viajes', search: { estado: 'COTIZADO' } });
+  });
+
+  it('con un estado de solicitud activo, el select lo refleja', async () => {
+    renderConRouter(<HistorialViajesTable viajes={[solicitud(2, 'COTIZADO')]} estado="COTIZADO" />);
+    await screen.findByRole('table');
+
+    expect(disparadorDeFiltro('Cotizado')).toBeInTheDocument();
+  });
+
+  it('solo solicitudes, sin viajes, no es un historial vacío', async () => {
+    renderConRouter(<HistorialViajesTable viajes={[solicitud(1, 'SOLICITADO')]} />);
+
+    await screen.findByRole('table');
+    expect(screen.queryByText('No hay viajes en el historial')).not.toBeInTheDocument();
   });
 });

@@ -7,12 +7,12 @@
  *     numeran, y el último punto de la ruta es el "Destino final".
  *   - Los destinos se reordenan con el teclado (flechas) y arrastrando; se renumeran.
  *   - Tipo de escolta (Patrulla o Moto) y sobreescolta opcional: hoy no viajan en el envío
- *     porque `CrearViajeEntrada` no los modela.
- *   - Un envío arma la forma de contrato `CrearViajeEntrada`: los destinos en orden y el
+ *     porque `CrearSolicitudEntrada` no los modela.
+ *   - Un envío arma la forma de contrato `CrearSolicitudEntrada`: los destinos en orden y el
  *     destino final al último.
  *   - Un segundo clic mientras el envío está en vuelo no reenvía (anti-doble-clic).
  *
- * `crearViaje` se sustituye por un doble: aquí se prueba el formulario, no la red.
+ * `crearSolicitud` se sustituye por un doble: aquí se prueba el formulario, no la red.
  *
  * Los campos se consultan por su ROL y nombre accesible (`textbox`/`checkbox`), no por
  * `getByLabelText`: el `FormField` de `@ai27-tech/ui` añade un asterisco de requerido
@@ -23,17 +23,25 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ViajeResumen } from '@/lib/contracts';
+import type { Solicitud } from '@/lib/contracts';
 import { NuevaSolicitudForm } from '@/features/viajes/NuevaSolicitudForm';
 import { renderConRouter } from '../support/router';
 
-const crearViajeMock = vi.fn<(entrada: unknown) => Promise<ViajeResumen>>();
-vi.mock('@/lib/api/viajes', () => ({
-  crearViaje: (entrada: unknown) => crearViajeMock(entrada),
+const crearSolicitudMock = vi.fn<(entrada: unknown) => Promise<Solicitud>>();
+vi.mock('@/lib/api/solicitudes', () => ({
+  crearSolicitud: (entrada: unknown) => crearSolicitudMock(entrada),
 }));
 
-function viajeCreado(): ViajeResumen {
-  return { id: 'viaje-nuevo', estado: 'SOLICITADO' as ViajeResumen['estado'], origen: 'CDMX' };
+function solicitudCreada(): Solicitud {
+  return {
+    id: 'solicitud-nueva',
+    estado: 'SOLICITADO',
+    origen: 'CDMX',
+    destinos: [{ nombre: 'Monterrey' }],
+    marca_penalizacion: false,
+    avisos: [],
+    creado_en: '2026-12-01T12:00:00Z',
+  };
 }
 
 const campo = (nombre: string | RegExp): HTMLInputElement =>
@@ -85,8 +93,8 @@ async function montar(): Promise<void> {
 }
 
 beforeEach(() => {
-  crearViajeMock.mockReset();
-  crearViajeMock.mockResolvedValue(viajeCreado());
+  crearSolicitudMock.mockReset();
+  crearSolicitudMock.mockResolvedValue(solicitudCreada());
 });
 
 describe('NuevaSolicitudForm · envío deshabilitado', () => {
@@ -238,8 +246,8 @@ describe('NuevaSolicitudForm · paradas múltiples', () => {
 
     await user.click(botonEnviar());
 
-    await waitFor(() => expect(crearViajeMock).toHaveBeenCalledTimes(1));
-    expect(crearViajeMock).toHaveBeenCalledWith({
+    await waitFor(() => expect(crearSolicitudMock).toHaveBeenCalledTimes(1));
+    expect(crearSolicitudMock).toHaveBeenCalledWith({
       origen: 'CDMX Vallejo',
       destinos: [{ nombre: 'Monterrey' }, { nombre: 'Nuevo Laredo' }, { nombre: 'Laredo, US' }],
       fecha_hora_servicio: FECHA_HORA_UTC,
@@ -333,8 +341,8 @@ describe('NuevaSolicitudForm · reordenar destinos', () => {
     await completarObligatorios(user);
     await user.click(botonEnviar());
 
-    await waitFor(() => expect(crearViajeMock).toHaveBeenCalledTimes(1));
-    expect(crearViajeMock).toHaveBeenCalledWith({
+    await waitFor(() => expect(crearSolicitudMock).toHaveBeenCalledTimes(1));
+    expect(crearSolicitudMock).toHaveBeenCalledWith({
       origen: 'CDMX',
       destinos: [
         { nombre: 'Monterrey' },
@@ -372,8 +380,8 @@ describe('NuevaSolicitudForm · tipo de servicio', () => {
 
     await user.click(botonEnviar());
 
-    await waitFor(() => expect(crearViajeMock).toHaveBeenCalledTimes(1));
-    expect(crearViajeMock).toHaveBeenCalledWith({
+    await waitFor(() => expect(crearSolicitudMock).toHaveBeenCalledTimes(1));
+    expect(crearSolicitudMock).toHaveBeenCalledWith({
       origen: 'CDMX',
       destinos: [{ nombre: 'Monterrey' }],
       tipo_servicio: 'foraneo',
@@ -391,8 +399,8 @@ describe('NuevaSolicitudForm · tipo de servicio', () => {
     expect(botonEnviar()).toBeEnabled();
     await user.click(botonEnviar());
 
-    await waitFor(() => expect(crearViajeMock).toHaveBeenCalledTimes(1));
-    expect(crearViajeMock.mock.calls[0]?.[0]).not.toHaveProperty('tipo_servicio');
+    await waitFor(() => expect(crearSolicitudMock).toHaveBeenCalledTimes(1));
+    expect(crearSolicitudMock.mock.calls[0]?.[0]).not.toHaveProperty('tipo_servicio');
   });
 
   it('la vista previa muestra la etiqueta del tipo elegido', async () => {
@@ -485,9 +493,9 @@ describe('NuevaSolicitudForm · escolta', () => {
 
     await user.click(botonEnviar());
 
-    await waitFor(() => expect(crearViajeMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(crearSolicitudMock).toHaveBeenCalledTimes(1));
     // Solo viajan los campos del contrato: ni `escolta` ni `sobreescolta`.
-    expect(crearViajeMock).toHaveBeenCalledWith({
+    expect(crearSolicitudMock).toHaveBeenCalledWith({
       origen: 'CDMX',
       destinos: [{ nombre: 'Monterrey' }],
       fecha_hora_servicio: FECHA_HORA_UTC,
@@ -511,8 +519,8 @@ describe('NuevaSolicitudForm · fecha y hora', () => {
     await escribirHora(user, HORA_DIGITOS, 'a');
     await user.click(botonEnviar());
 
-    await waitFor(() => expect(crearViajeMock).toHaveBeenCalledTimes(1));
-    expect(crearViajeMock).toHaveBeenCalledWith({
+    await waitFor(() => expect(crearSolicitudMock).toHaveBeenCalledTimes(1));
+    expect(crearSolicitudMock).toHaveBeenCalledWith({
       origen: 'CDMX',
       destinos: [{ nombre: 'Monterrey' }],
       // Hora de pared del navegador convertida a UTC; independiente de la zona de la prueba.
@@ -528,8 +536,8 @@ describe('NuevaSolicitudForm · fecha y hora', () => {
     await escribirHora(user, HORA_DIGITOS, 'p');
     await user.click(botonEnviar());
 
-    await waitFor(() => expect(crearViajeMock).toHaveBeenCalledTimes(1));
-    expect(crearViajeMock.mock.calls[0]?.[0]).toMatchObject({
+    await waitFor(() => expect(crearSolicitudMock).toHaveBeenCalledTimes(1));
+    expect(crearSolicitudMock.mock.calls[0]?.[0]).toMatchObject({
       fecha_hora_servicio: new Date(2026, 10, 20, 21, 30, 0, 0).toISOString(),
     });
   });
@@ -550,7 +558,7 @@ describe('NuevaSolicitudForm · fecha y hora', () => {
     await montar();
     await llenarRuta(user);
     expect(botonEnviar()).toBeDisabled();
-    expect(crearViajeMock).not.toHaveBeenCalled();
+    expect(crearSolicitudMock).not.toHaveBeenCalled();
   });
 
   it('con solo la fecha bloquea el envío y pide la hora; al completarla se habilita', async () => {
@@ -592,10 +600,10 @@ describe('NuevaSolicitudForm · anti-doble-clic', () => {
   it('no reenvía con un segundo clic mientras el envío está en vuelo', async () => {
     const user = userEvent.setup();
     // Creación que no resuelve hasta que la liberamos: mantiene el estado "pending".
-    let liberar: (v: ViajeResumen) => void = () => {};
-    crearViajeMock.mockImplementation(
+    let liberar: (v: Solicitud) => void = () => {};
+    crearSolicitudMock.mockImplementation(
       () =>
-        new Promise<ViajeResumen>((resolve) => {
+        new Promise<Solicitud>((resolve) => {
           liberar = resolve;
         }),
     );
@@ -611,9 +619,9 @@ describe('NuevaSolicitudForm · anti-doble-clic', () => {
     expect(boton).toBeDisabled();
     await user.click(boton);
 
-    expect(crearViajeMock).toHaveBeenCalledTimes(1);
+    expect(crearSolicitudMock).toHaveBeenCalledTimes(1);
 
-    liberar(viajeCreado());
+    liberar(solicitudCreada());
     expect(await screen.findByRole('heading', { name: 'Solicitud enviada' })).toBeInTheDocument();
   });
 });
