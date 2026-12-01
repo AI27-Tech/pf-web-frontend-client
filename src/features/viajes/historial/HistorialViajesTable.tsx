@@ -41,10 +41,10 @@ import { conservarFiltro } from '@/features/viajes/filtroEstado';
  */
 export const HISTORIAL_PAGE_SIZE = 10;
 const OPCIONES_ESTADO: SelectOption[] = [
-  { value: EstadoViaje.Solicitado, label: 'Solicitado' },
+  { value: EstadoViaje.Aprobado, label: 'Aprobado' },
   { value: EstadoViaje.EnTransito, label: 'En tránsito' },
   { value: EstadoViaje.Cerrado, label: 'Cerrado' },
-  { value: EstadoViaje.Cancelado, label: 'Cancelado' },
+  { value: EstadoViaje.CanceladoPorCliente, label: 'Cancelado' },
 ];
 
 const FILTROS: FilterDefinition[] = [

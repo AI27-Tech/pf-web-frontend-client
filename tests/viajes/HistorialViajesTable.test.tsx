@@ -51,11 +51,11 @@ function viaje(indice: number, estado: EstadoViaje): ViajeResumen {
 }
 const viajes: readonly ViajeResumen[] = [
   viaje(1, EstadoViaje.EnTransito),
-  viaje(2, EstadoViaje.Cancelado),
+  viaje(2, EstadoViaje.CanceladoPorCliente),
   viaje(3, EstadoViaje.Cerrado),
   viaje(4, EstadoViaje.EnTransito),
   viaje(5, EstadoViaje.Cerrado),
-  viaje(6, EstadoViaje.Solicitado),
+  viaje(6, EstadoViaje.Aprobado),
 ];
 
 describe('HistorialViajesTable', () => {
@@ -117,7 +117,7 @@ describe('HistorialViajesTable', () => {
   });
 
   it('con un filtro sin resultados no hay nada que contar: se oculta la paginacion', async () => {
-    renderConRouter(<HistorialViajesTable viajes={[]} estado={EstadoViaje.Cancelado} />);
+    renderConRouter(<HistorialViajesTable viajes={[]} estado={EstadoViaje.CanceladoPorCliente} />);
     await screen.findByText('Sin resultados');
 
     expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument();
@@ -263,7 +263,7 @@ describe('HistorialViajesTable · filtro por estado (cableado al servidor)', () 
 
   it('un filtro sin coincidencias conserva la toolbar para poder volver a "todos"', async () => {
     // Lista vacia PERO con filtro activo: no es "cuenta sin viajes", es "sin resultados".
-    renderConRouter(<HistorialViajesTable viajes={[]} estado={EstadoViaje.Cancelado} />);
+    renderConRouter(<HistorialViajesTable viajes={[]} estado={EstadoViaje.CanceladoPorCliente} />);
 
     expect(await screen.findByText('Sin resultados')).toBeInTheDocument();
     // La toolbar sigue ahi: el usuario puede cambiar el filtro.

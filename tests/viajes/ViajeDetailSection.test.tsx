@@ -342,7 +342,7 @@ describe('ViajeDetailSection — recorrido del viaje', () => {
   });
 
   it('un viaje cancelado no pinta el recorrido', async () => {
-    await render(<ViajeDetailSection viaje={seguimientoEnEstado('CANCELADO')} />);
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('CANCELADO_POR_CLIENTE')} />);
     expect(screen.queryByRole('list', { name: 'Progreso del viaje' })).not.toBeInTheDocument();
   });
 
@@ -355,7 +355,7 @@ describe('ViajeDetailSection — recorrido del viaje', () => {
 
 describe('ViajeDetailSection — hito y ETA', () => {
   it('muestra el hito actual con su etiqueta', async () => {
-    await render(<ViajeDetailSection viaje={seguimientoEnEstado('SOLICITADO')} />);
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('APROBADO')} />);
 
     expect(screen.getByText('Hito actual')).toBeInTheDocument();
     expect(screen.getByText('Hito de prueba')).toBeInTheDocument();
@@ -364,7 +364,7 @@ describe('ViajeDetailSection — hito y ETA', () => {
   it('sin etiqueta de hito no inventa la tarjeta', async () => {
     const viaje: ViajeSeguimiento = {
       id: 'viaje-1',
-      hito: { estado: 'SOLICITADO' },
+      hito: { estado: 'APROBADO' },
       eta: null,
       incidencias: [],
     };

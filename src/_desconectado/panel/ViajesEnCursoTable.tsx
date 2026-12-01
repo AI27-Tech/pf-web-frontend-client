@@ -47,17 +47,17 @@ const cellPadding = {
 
 /** Etiquetas de los estados que el cliente conoce. Sin entrada por defecto. */
 const labelByEstado: Readonly<Record<string, string>> = {
-  SOLICITADO: 'Solicitado',
+  APROBADO: 'Aprobado',
   EN_RUTA: 'En Ruta',
   COMPLETADO: 'Completado',
-  CANCELADO: 'Cancelado',
+  CANCELADO_POR_CLIENTE: 'Cancelado',
 };
 
 /**
  * Estado del viaje -> senal tactica del `Badge` de la libreria:
  *   EN_RUTA               -> secure  (unidad en marcha, sin novedad)
- *   SOLICITADO/COMPLETADO -> escort  (informativo)
- *   CANCELADO             -> alert   (rojo)
+ *   APROBADO/COMPLETADO   -> escort  (informativo)
+ *   CANCELADO_POR_CLIENTE -> alert   (rojo)
  *   otro                  -> neutral
  */
 function variantForEstado(estado: EstadoViaje): BadgeVariant {
@@ -70,8 +70,8 @@ function variantForEstado(estado: EstadoViaje): BadgeVariant {
   ) {
     return 'secure';
   }
-  if (estado === 'SOLICITADO' || estado === 'APROBADO' || estado === 'CERRADO') return 'escort';
-  if (estado === 'CANCELADO') return 'alert';
+  if (estado === 'APROBADO' || estado === 'CERRADO') return 'escort';
+  if (estado === 'CANCELADO_POR_CLIENTE') return 'alert';
   return 'neutral';
 }
 

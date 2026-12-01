@@ -12,7 +12,6 @@ export {
   ESTADOS_VIAJE,
   esTerminal,
   puedeTransicionar,
-  ESTADO_INICIAL,
   esEstadoViaje,
 } from './estados';
 
@@ -49,7 +48,9 @@ export type {
   ViajeSeguimiento,
   HitoCliente,
   IncidenciaCurada,
-  CrearViajeEntrada,
+  CrearSolicitudEntrada,
+  Solicitud,
+  EstadoSolicitud,
   TipoServicioCliente,
   PaginaTiposServicio,
   TransicionEntrada,

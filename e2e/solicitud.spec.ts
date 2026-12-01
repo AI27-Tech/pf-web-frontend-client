@@ -1,9 +1,10 @@
 /*
  * "Solicitar nuevo servicio" — alta de servicio del portal (E1-HU-001, E9-T4).
  *
- * El formulario captura la forma del contrato `CrearViajeEntrada`
+ * El formulario captura la forma del contrato `CrearSolicitudEntrada`
  * ({ origen, destinos:[{nombre, numero_envio?}], tipo_servicio?, fecha_hora_servicio? })
- * y crea un viaje real (POST /viajes), que entra en `Solicitado`. Reglas cubiertas:
+ * y crea una solicitud real (POST /solicitudes), que entra en `Solicitado`; el viaje nace
+ * después, al aprobarse (ADR 38). Reglas cubiertas:
  *   - Origen y destino son obligatorios: el envío está deshabilitado hasta tenerlos.
  *   - Múltiples destinos: el interruptor "Seguimiento con múltiples destinos" permite añadir y quitar destinos
  *     1..N entre el origen y el destino final. Solo ellos se numeran y se pueden reordenar
@@ -204,7 +205,7 @@ test.describe('solicitud · formulario mínimo', () => {
     await expect(page.getByRole('textbox', { name: 'AM/PM' })).toHaveValue('AM');
   });
 
-  test('crea un viaje con origen, varias paradas y tipo de servicio hasta Solicitado', async ({
+  test('crea una solicitud con origen, varias paradas y tipo de servicio hasta Solicitado', async ({
     page,
   }) => {
     await login(page);
@@ -224,10 +225,10 @@ test.describe('solicitud · formulario mínimo', () => {
 
     await page.getByRole('button', { name: /Solicitar servicio/ }).click();
 
-    // El mock devuelve la forma de contrato ViajeResumen con el id del viaje creado,
+    // El mock devuelve la forma de contrato Solicitud con el id de la solicitud creada,
     // en estado SOLICITADO (el estado inicial lo fija el servidor, no el cliente).
     await expect(page.getByRole('heading', { name: 'Solicitud enviada' })).toBeVisible();
-    await expect(page.getByText('viaje-nuevo')).toBeVisible();
+    await expect(page.getByText('solicitud-nueva')).toBeVisible();
     await expect(page.getByText(/estado Solicitado/i)).toBeVisible();
 
     // "Ver mis viajes" lleva al historial.

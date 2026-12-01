@@ -6,8 +6,10 @@
  * archivo solo reexporta el enum del contrato para que el resto de la app lo use
  * a través del barrel, sin importar directamente del paquete generado.
  *
- * `EstadoViaje` es ahora una unión CERRADA de los 13 estados canónicos. Un estado
- * inventado deja de compilar — que es justo la señal que antes faltaba.
+ * `EstadoViaje` es una unión CERRADA de los 10 estados canónicos del viaje (tracer.45+,
+ * ADR 38 y 39). Un estado inventado deja de compilar — que es justo la señal que antes
+ * faltaba. Los estados previos a la aprobación (`SOLICITADO`, `COTIZADO`, `PAGADO`,
+ * rechazos y vencimiento) ya no son del viaje: son de la solicitud (`EstadoSolicitud`).
  */
 
 export {
@@ -18,9 +20,6 @@ export {
 } from '@ai27-tech/contracts/estados';
 
 import { ESTADOS_VIAJE, type EstadoViaje } from '@ai27-tech/contracts/estados';
-
-/** Estado inicial de una solicitud de servicio (§C.1, ADR 19). */
-export const ESTADO_INICIAL = 'SOLICITADO' as const;
 
 export function esEstadoViaje(value: unknown): value is EstadoViaje {
   return typeof value === 'string' && (ESTADOS_VIAJE as readonly string[]).includes(value);

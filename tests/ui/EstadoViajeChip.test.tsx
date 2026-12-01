@@ -2,7 +2,7 @@
  * El chip de estado, probado por su mapeo estado -> señal táctica del `Badge`.
  *
  * Los estados son los del contrato generado (`@ai27-tech/contracts/estados`, ADR 19):
- * unión cerrada. Ya no hay caso de "estado desconocido" porque el compilador lo impide
+ * unión cerrada de 10 valores (tracer.45+). Ya no hay caso de "estado desconocido" porque el compilador lo impide
  * — un valor fuera del enum no compila. Las condiciones superpuestas se retiraron del
  * chip con el recorte al contrato (viajan en el detalle, no en el resumen).
  *
@@ -31,10 +31,10 @@ describe('EstadoViajeChip', () => {
     expect(badgeDe('En tránsito').className).toContain('secure');
   });
 
-  it('SOLICITADO se presenta con la senal "escort"', () => {
-    render(<EstadoViajeChip estado={EstadoViaje.Solicitado} />);
+  it('APROBADO se presenta con la senal "escort"', () => {
+    render(<EstadoViajeChip estado={EstadoViaje.Aprobado} />);
 
-    expect(badgeDe('Solicitado').className).toContain('escort');
+    expect(badgeDe('Aprobado').className).toContain('escort');
   });
 
   it('CERRADO se presenta con la senal "escort"', () => {
@@ -43,8 +43,8 @@ describe('EstadoViajeChip', () => {
     expect(badgeDe('Cerrado').className).toContain('escort');
   });
 
-  it('CANCELADO se presenta con la senal "alert"', () => {
-    render(<EstadoViajeChip estado={EstadoViaje.Cancelado} />);
+  it('CANCELADO_POR_CLIENTE se presenta con la senal "alert"', () => {
+    render(<EstadoViajeChip estado={EstadoViaje.CanceladoPorCliente} />);
 
     expect(badgeDe('Cancelado').className).toContain('alert');
   });
