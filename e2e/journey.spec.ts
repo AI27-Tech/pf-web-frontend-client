@@ -82,6 +82,116 @@ test.describe('viajes', () => {
     await expect(page.getByText('Obsoleto')).toBeVisible();
   });
 
+  test('el esqueleto del detalle ocupa el mismo lugar que la pantalla ya cargada', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await login(page);
+    // La lectura del viaje tarda 900 ms en el mock: el esqueleto se ve a partir de los 150 ms.
+    await page.goto('/viajes/viaje-9');
+    const esqueleto = page.getByRole('status', { name: 'Cargando el detalle del viaje' });
+    await expect(esqueleto).toBeVisible();
+
+    // Las tarjetas de la columna de «Seguimiento» y el panel de la conversación, medidos antes y
+    // después. Si el esqueleto no reservara el panel, el contenido se encogería al cargar.
+    const medir = (): Promise<Record<string, [number, number, number]>> =>
+      page.evaluate(() => {
+        const caja = (e: Element | null): [number, number, number] => {
+          const b = e!.getBoundingClientRect();
+          return [Math.round(b.x), Math.round(b.y), Math.round(b.width)];
+        };
+        const tarjetas = [...document.querySelectorAll('main [data-variant="outlined"]')];
+        return {
+          recorrido: caja(tarjetas[0] ?? null),
+          detalles: caja(tarjetas.find((t) => /Detalles/.test(t.textContent ?? '')) ?? null),
+          panel: caja(document.querySelector('aside')),
+        };
+      });
+    const antes = await medir();
+
+    await expect(page.getByRole('region', { name: 'Seguimiento' })).toBeVisible();
+    await expect(esqueleto).toHaveCount(0);
+    // Se espera a que terminen las entradas (suben unos píxeles) antes de medir.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            document
+              .getAnimations()
+              .filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations === 1)
+              .length,
+        ),
+      )
+      .toBe(0);
+    const despues = await medir();
+
+    // Mismo x, mismo ancho y misma posición vertical, tarjeta por tarjeta y el panel.
+    for (const clave of ['recorrido', 'detalles', 'panel']) {
+      const [ax, ay, aw] = antes[clave]!;
+      const [dx, dy, dw] = despues[clave]!;
+      expect(Math.abs(ax - dx), `${clave}: x`).toBeLessThanOrEqual(1);
+      expect(Math.abs(aw - dw), `${clave}: ancho`).toBeLessThanOrEqual(1);
+      expect(Math.abs(ay - dy), `${clave}: y`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('un viaje con emergencia y sin incidencias nunca dice «Sin incidencias reportadas»', async ({
+    page,
+  }) => {
+    await login(page);
+    // viaje-13 tiene una emergencia recién abierta. Mientras la lista de emergencias llega no se
+    // sabe que existe, y antes de arreglarlo la sección afirmaba «Sin incidencias reportadas.».
+    await page.goto('/viajes/viaje-13');
+    const seccion = page.getByRole('region', { name: 'Incidencias' });
+    await expect(seccion).toBeVisible();
+
+    // Se observa la sección durante toda la carga: el texto falso no debe verse ni un instante.
+    const vistoFalso = await page.evaluate(
+      () =>
+        new Promise<boolean>((resolver) => {
+          const buscar = (): boolean =>
+            document.body.textContent?.includes('Sin incidencias reportadas.') ?? false;
+          let visto = buscar();
+          const observador = new MutationObserver(() => {
+            if (buscar()) visto = true;
+          });
+          observador.observe(document.body, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+          });
+          const fin = (): void => {
+            if (document.body.textContent?.includes('Emergencia')) {
+              observador.disconnect();
+              resolver(visto);
+            } else setTimeout(fin, 100);
+          };
+          fin();
+        }),
+    );
+    expect(vistoFalso).toBe(false);
+    await expect(seccion.getByText('Emergencia', { exact: true })).toBeVisible();
+  });
+
+  test('«Detalles» muestra origen, destino, tracto y fecha del servicio, junto al hito y al ETA', async ({
+    page,
+  }) => {
+    await login(page);
+    await page.goto('/viajes/viaje-1');
+    const seguimiento = page.getByRole('region', { name: 'Seguimiento' });
+    await expect(seguimiento.getByRole('heading', { name: 'Detalles' })).toBeVisible();
+
+    // Origen, destino, tracto y fecha salen del listado: en el mock tarda unos segundos, porque
+    // lo recorre página por página. Mientras tanto se ven barras, no «—».
+    await expect(seguimiento.getByText('CDMX · Vallejo')).toBeVisible({ timeout: 20_000 });
+    await expect(seguimiento.getByText('Monterrey · Apodaca')).toBeVisible();
+    await expect(seguimiento.getByText('T-1021 · 84-AF-2K')).toBeVisible();
+    await expect(seguimiento.getByText(/7 sep 2026, 2:30/)).toBeVisible();
+    // Y lo del seguimiento sigue ahí.
+    await expect(seguimiento.getByText('Hito actual')).toBeVisible();
+    await expect(seguimiento.getByText('ETA estimado')).toBeVisible();
+  });
+
   test('solicitar un servicio abre el formulario mínimo de alta', async ({ page }) => {
     await login(page);
     await page.goto('/viajes/new');

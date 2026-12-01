@@ -65,8 +65,17 @@
  * pixeles mientras aparece. `fade-in` es la de detalles pequenos (iconos de una celda).
  * `both` mantiene el primer fotograma (invisible) durante el `animation-delay`, asi el
  * escalonado no deja ver el elemento antes de su turno.
+ *
+ * `emergencia` es el parpadeo de una emergencia EN ATENCIÓN (detalle del viaje): el fondo y el
+ * borde de la alerta suben hacia el rojo y vuelven, con un halo. NO toca la opacidad: el texto
+ * se mantiene al 100 % y legible en todo el ciclo. Solo declara el fotograma del 50 %, así que
+ * el 0 % y el 100 % son el estilo de reposo que la librería le da a la alerta, sin copiar su
+ * color aquí. Dura 1.4 s por ciclo (≈0.7 Hz), muy por debajo de los 3 destellos por segundo que
+ * fija WCAG 2.3.1. Se apaga con `motion-reduce`: el estado se sigue leyendo por el color y la
+ * etiqueta «En atención».
  */
 @theme {
+  --animate-emergencia: emergencia-parpadeo 1.4s ease-in-out infinite;
   --animate-reveal: reveal 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-fade-in: fade-in 300ms ease-out both;
   --animate-shimmer: shimmer 1.8s linear infinite;
@@ -94,6 +103,13 @@
     }
     to {
       opacity: 1;
+    }
+  }
+  @keyframes emergencia-parpadeo {
+    50% {
+      background-color: color-mix(in oklab, var(--ui-color-danger) 42%, transparent);
+      border-color: var(--ui-color-danger);
+      box-shadow: 0 0 0 4px color-mix(in oklab, var(--ui-color-danger) 38%, transparent);
     }
   }
 }

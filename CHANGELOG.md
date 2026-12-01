@@ -1,5 +1,200 @@
 # CHANGELOG
 
+## 2026:11:30 20:15
+
+**Resumen:** Al cambiar el tamaño de la ventana, el detalle del viaje se reordena mucho menos: pasa de dos columnas a una solo una vez (cerca de los 700 px) y el recorrido casi siempre va en vertical.
+**Cambios:**
+
+- Causa: el ancho del contenido no bajaba parejo con la ventana, porque la barra lateral y el panel de la conversación cambian de modo (1280 y 1024 px) y el detalle se acomodaba según ese ancho. Entre 1700 y 375 px la rejilla pasaba de dos columnas a una y de vuelta cuatro veces, y el recorrido cambiaba seis veces entre horizontal y vertical (p. ej. con 1280 px iba en una columna con recorrido horizontal y con 1440 px en dos columnas con recorrido vertical).
+- El panel de la conversación arranca abierto solo desde 1280 px (antes, desde 1024 px). Entre 1024 y 1279 px arranca contraído a su franja de 4.5 rem; el usuario lo abre a mano y al cruzar 1280 px se abre o se contrae solo, como ya hacía al cruzar 1024 px. Así el contenido mide al menos 592 px de 704 px de ventana para arriba. Cambia `useExpandidoSegunPantalla` (`lib/pantallaAngosta.ts`, nueva constante `PANEL_ARRANCA_CONTRAIDO`); la barra lateral no cambia.
+- La rejilla de dos columnas arranca en 36 rem de contenido (antes 46 rem), es decir, desde ventanas de ~704 px. La columna de «Incidencias» pasa de 22 rem fijos a un ancho fluido entre 15 y 22 rem (36 % del contenido), para que la columna del recorrido y «Detalles» no quede angosta en el corte.
+- El recorrido va en vertical salvo que su tarjeta mida 560 px o más (ventanas de ~1670 px o más con el panel abierto); antes el umbral era 480 px. Resultado al achicar de 1800 a 375 px: un solo cambio de columnas (de dos a una) y un solo cambio de orientación (de horizontal a vertical). La constante vive en `features/viajes/detalleLayout.ts`, junto con la tabla de anchos que explica los cortes; el esqueleto de carga usa las mismas.
+- Pruebas: e2e nuevo que recorre 23 anchos entre 1800 y 375 px y exige a lo más un cambio de columnas y uno de orientación, dos columnas de 704 px para arriba y recorrido vertical hasta 1600 px (con los valores anteriores marcó 5 cambios y falla); e2e del panel (franja a 1100 px y apertura al llegar a 1280 px). Se ajustó el e2e del panel en pantalla angosta: a 800 px ahora el detalle va en dos columnas.
+  **Archivos modificados:**
+- `src/lib/pantallaAngosta.ts`
+- `src/features/viajes/detalleLayout.ts`
+- `src/features/viajes/ViajeDetailSection.tsx`
+- `src/features/viajes/ViajeDetailPendiente.tsx`
+- `e2e/journey.spec.ts`
+- `e2e/conversacion.spec.ts`
+- `CHANGELOG.md`
+
+## 2026:11:30 19:30
+
+**Resumen:** El detalle del viaje se pinta entero o no se pinta: hasta que llegan todas sus lecturas se ve el esqueleto completo, y entonces aparece toda la pantalla a la vez. Antes el título y el recorrido salían primero, «Detalles» e «Incidencias» después y la conversación al final.
+**Cambios:**
+
+- Nuevo `ViajeDetalle` (usado por la ruta) que espera la PRIMERA lectura de cada fuente: el listado (origen, destino, tracto y fecha), las emergencias y, si el panel de la conversación arranca abierto, la conversación y sus mensajes. Mientras falte alguna pinta `ViajeDetailPendiente` y, cuando llegan todas, `ViajeDetailSection`. Un error en una lectura no deja la pantalla cargando: cada bloque muestra su propio estado de fallo («—» en «Detalles», sin casos en «Incidencias»).
+- No se espera lo que no se va a pintar: con el panel cerrado (pantalla angosta) o sin conversación en la ruta no se espera la conversación.
+- Las lecturas ya arrancan mientras el `loader` trae el seguimiento (`useDetalleListo` también se llama desde el componente de espera de la ruta), así que la espera total es la de la más lenta y no la suma de todas.
+- Una vez pintada, la pantalla no vuelve al esqueleto. Hacía falta: cuando una lectura falla y un bloque nuevo la vuelve a pedir, TanStack Query la regresa a «pendiente»; sin este seguro la pantalla parpadeaba en un ciclo (se pinta, pide la lectura, vuelve el esqueleto, los bloques se desmontan, se pinta…) y repetía la petición sin fin.
+- `ViajeDetailSection` ya no tiene estados a medias: se quitaron las barras de «Detalles» mientras llega el listado y el hueco de «Incidencias» mientras llegan las emergencias, porque la sección solo se pinta con todo leído. La corrección de «Sin incidencias reportadas.» falso se mantiene: ahora la garantiza la espera.
+- Pruebas: nuevas unitarias en `ViajeDetalle.test.tsx` (con cada una de las cuatro lecturas sin terminar sigue el esqueleto aunque las otras ya llegaron; al llegar la última aparece todo; un error no deja cargando; no se espera la conversación con el panel cerrado ni sin conversación; sin ciclo de peticiones ante un error) y un e2e que observa cada cambio del DOM durante la carga de `viaje-9` y comprueba que nunca hay esqueleto junto a contenido real, ni barras con la pantalla real, ni vuelta al esqueleto. Se quitaron de `ViajeDetailSection.test.tsx` las pruebas de los estados a medias. Se comprobó que quitar cada espera (listado, emergencias, conversación, seguro anti-ciclo, excepción de pantalla angosta) hace fallar la prueba correspondiente, y que dejar pasar siempre hace fallar el e2e. Los e2e del ancho de las incidencias y de la palabra larga en la conversación ahora esperan a que terminen las animaciones antes de medir: con todo leído de antemano, el contenido ya está en pantalla mientras todavía entra.
+  **Archivos modificados:**
+- `src/features/viajes/ViajeDetalle.tsx`
+- `src/features/viajes/useDetalleListo.ts`
+- `src/features/viajes/ViajeDetailSection.tsx`
+- `src/features/viajes/ActivarEmergenciaAccion.tsx`
+- `src/routes/_private/viajes/$viajeId/index.tsx`
+- `tests/viajes/ViajeDetalle.test.tsx`
+- `tests/viajes/ViajeDetailSection.test.tsx`
+- `e2e/journey.spec.ts`
+- `CHANGELOG.md`
+
+## 2026:11:30 19:00
+
+**Resumen:** El detalle del viaje tiene un esqueleto de carga con la forma de la pantalla actual y una entrada escalonada de sus bloques. Se corrigió un aviso falso de «Sin incidencias reportadas.» que aparecía mientras llegaban los casos de emergencia.
+**Cambios:**
+
+- Esqueleto de carga (`ViajeDetailPendiente`) rehecho para el diseño actual. Muestra el texto que ya se conoce (ruta de navegación, título «Viaje», títulos de sección y las seis etiquetas de «Detalles») y barras solo donde irá un dato. La etiqueta de estado es una píldora, el recorrido es el `Timeline` real con cuatro pasos pendientes (el `loading` de la librería medía 40 px más) y no hay marcadores de botones, porque un viaje terminado no los tiene.
+- En pantallas anchas el esqueleto reserva el panel de conversación (título «Cargando mensajes del viaje», sin botones). Medido en el navegador a 1440 px: el panel, la tarjeta del recorrido y «Detalles» quedan en el mismo lugar que cuando llegan los datos (la altura de «Detalles» difiere 2 px). También se comprobó a 900 px.
+- Accesibilidad: el esqueleto va en una región `role="status"` con la etiqueta «Cargando el detalle del viaje» y su contenido es `aria-hidden`, para que un lector de pantalla no lea secciones falsas.
+- Entrada escalonada: cada bloque entra con un fundido y un pequeño desplazamiento, con 90 ms entre uno y otro y un máximo de 5 escalones. El recorrido entra primero y «Detalles» después; las emergencias y las incidencias cuentan sus turnos desde cero cada grupo. `Reveal` admite ahora `as="li"` para animar el `li` completo sin cambiar su primer hijo. La etiqueta de estado y los botones de acción entran con un fundido.
+- Con movimiento reducido (`prefers-reduced-motion`) no hay animación de entrada.
+- Corrección: mientras se leían los casos de emergencia, «Incidencias» mostraba «Sin incidencias reportadas.» aunque el viaje sí tuviera casos (p. ej. `viaje-13`). Ahora muestra una barra de carga y el estado vacío solo aparece cuando ya terminó la lectura. Si la lectura falla, no queda cargando para siempre.
+- Pruebas: unitarias nuevas para el esqueleto (`ViajeDetailPendiente.test.tsx`), para la entrada escalonada y para «Incidencias» mientras llega la lista (`ViajeDetailSection.test.tsx`); cuatro e2e en `journey.spec.ts` (el esqueleto ocupa el mismo lugar que el contenido, no hay estado vacío falso en `viaje-13`, retrasos escalonados `[0, 90, 0, 90, 180]` ms en `viaje-9` y movimiento reducido sin animación). Se comprobó que romper cada comportamiento hace fallar la prueba correspondiente.
+  **Archivos modificados:**
+- `src/features/viajes/ViajeDetailSection.tsx`
+- `src/features/viajes/ViajeDetailPendiente.tsx`
+- `src/components/ui/Reveal.tsx`
+- `src/features/viajes/ActivarEmergenciaAccion.tsx`
+- `src/features/viajes/CancelarServicioAccion.tsx`
+- `tests/viajes/ViajeDetailSection.test.tsx`
+- `tests/viajes/ViajeDetailPendiente.test.tsx`
+- `e2e/journey.spec.ts`
+- `CHANGELOG.md`
+
+## 2026:11:30 18:00
+
+**Resumen:** Los casos de emergencia se ven en «Incidencias», tanto los que siguen en atención como los resueltos, cada uno con su fecha y hora. El que sigue en atención va en rojo y parpadea.
+
+**Cambios:**
+
+- Cada caso de emergencia es una entrada de «Incidencias», como una incidencia: título «Emergencia», etiqueta de estado («En atención» o «Resuelta») y fecha y hora de activación. Sustituye al único aviso «Hay una emergencia activa en este viaje.». Orden: las emergencias arriba de las incidencias, las que siguen en atención primero y las resueltas después, cada grupo con la más reciente arriba.
+- Lo que el cliente ve de un caso es solo estado y fecha (ADR 21 §6): ni id, ni notas, ni responsable. `abierta` y `en_atencion` se muestran ambas como «En atención». Siguen sin existir las notas de emergencia ni el registro «Casos» como sección aparte.
+- En atención: alerta roja que parpadea (`animate-emergencia`, nueva en `globals.css`). El parpadeo anima el fondo, el borde y un halo; el texto se mantiene al 100 % de opacidad y legible. Un ciclo dura 1.4 s (≈0.7 Hz), muy por debajo de los 3 destellos por segundo de WCAG 2.3.1. Medido en el navegador: el fondo toma decenas de valores distintos en 3 s. Resuelta: en calma, verde, como una incidencia resuelta.
+- Con movimiento reducido (`prefers-reduced-motion`) no parpadea, pero sigue en rojo y con su etiqueta: el estado no depende de la animación.
+- Una vista sin incidencias ni casos de emergencia sigue mostrando «Sin incidencias reportadas.».
+- Comentarios al día: el seed de `viaje-9` ya no habla de un selector de caso, y el encabezado de `ActivarEmergenciaAccion` dice dónde se ven ahora los casos.
+- Pruebas: unitarias para una emergencia en atención, una resuelta, las dos juntas (orden y fecha), `abierta` como «En atención», qué entrada parpadea, emergencias antes que incidencias y que no se exponga el id; e2e que verifica en el navegador que ambos casos de `viaje-9` se ven con su fecha y hora, que el de atención cambia de color con el tiempo y el resuelto no, y que con movimiento reducido no parpadea. Se comprobó que romper cada comportamiento (quitar la clase, invertir el orden, tratar `abierta` como resuelta, quitar la animación del CSS) hace fallar la prueba correspondiente.
+
+**Archivos modificados:**
+
+- `src/features/viajes/ViajeDetailSection.tsx`
+- `src/styles/globals.css`
+- `src/features/viajes/ActivarEmergenciaAccion.tsx`
+- `src/mocks/data.ts`
+- `tests/viajes/ViajeDetailSection.test.tsx`
+- `e2e/emergencia.spec.ts`
+- `e2e/journey.spec.ts`
+- `CHANGELOG.md`
+
+## 2026:11:30 17:10
+
+**Resumen:** Las incidencias del detalle del viaje dejan de ir dentro de otra tarjeta y ocupan todo el ancho de su columna.
+
+**Cambios:**
+
+- La sección «Incidencias» ya no envuelve su lista en una `Card`: cada entrada (incidencia o aviso de emergencia) ya es su propia caja, así que la tarjeta de fuera era una caja dentro de otra, con su borde y su relleno de más. Las entradas llegan de lado a lado de la columna (antes quedaban 50 px más angostas). El estado vacío («Sin incidencias reportadas.») tampoco va en tarjeta.
+- Separación entre entradas de 16 px (antes 8 px, dentro de la tarjeta), la misma que hay entre las tarjetas de la columna de «Seguimiento».
+- El esqueleto de carga de esa columna deja de ser una tarjeta y pasa a dos bloques con forma de entrada, para que no cambie de forma al llegar los datos.
+- Pruebas: dos unitarias (con entradas y con el estado vacío: ninguna `Card` envuelve la sección) y un e2e que mide en el navegador que cada entrada mide lo mismo que la columna. Se comprobó que devolver la tarjeta hace fallar las tres (el e2e marca las entradas 50 px más angostas).
+
+**Archivos modificados:**
+
+- `src/features/viajes/ViajeDetailSection.tsx`
+- `src/features/viajes/ViajeDetailPendiente.tsx`
+- `tests/viajes/ViajeDetailSection.test.tsx`
+- `e2e/journey.spec.ts`
+- `CHANGELOG.md`
+
+## 2026:11:30 16:30
+
+**Resumen:** Se corrige el recorrido del viaje, que se desbordaba y recortaba un extremo, y ahora ocupa todo el ancho de su tarjeta con cada paso centrado. La tarjeta «Hito y ETA» pasa a llamarse «Detalles» y suma los datos de la tabla del Historial.
+
+**Cambios:**
+
+- **Causa del recorrido roto.** Entre `@ai27-tech/ui` 0.3.0-beta.1 y 0.3.0-beta.2 (la versión a la que se subió para tener `SortableFieldList`) la lista del `Timeline` horizontal ganó un relleno lateral de `50% - ancho-mínimo-de-paso / 2`, pensado para llevar cualquier paso al centro de una línea LARGA con desplazamiento. Con cuatro pasos solo estorba: en una tarjeta de 614 px la lista medía 998 px (243 px de relleno por lado y 512 px de pasos), los pasos se corrían a la derecha y, al centrar el paso actual con `scrollIntoView`, la fila se desplazaba y se recortaba un extremo («Solicitado» o «Entregado»). Solo se ve en horizontal, es decir con la tarjeta ancha (panel de la conversación contraído o pantalla grande); con el panel abierto el recorrido se apila en vertical.
+- **Arreglo.** Nuevo `ViajeDetailSection.css`: quita ese relleno y centra cada paso (marcador y etiqueta al centro de su celda, conector de marcador a marcador). Los pasos se reparten todo el ancho por igual y la fila queda simétrica; medido en navegador: sin desborde, mismo margen a izquierda y derecha, marcador centrado con 0 px de diferencia en los cuatro pasos. `minItemWidth="6rem"` evita un tramo de anchos en que la fila deba desplazarse. Es CSS sin capa (el de la librería tampoco la usa) y selecciona por estructura y por los atributos `data-*` de la raíz del `Timeline`, no por clases con hash.
+- **«Detalles».** La tarjeta «Hito actual / ETA estimado» se titula «Detalles» y suma Origen, Destino, Tracto y Fecha del servicio (lo que la tabla del Historial muestra y la página aún no). El id y el estado ya van en el encabezado y las incidencias en su sección, así que no se repiten.
+- **Origen de los datos.** El detalle del contrato (`ViajeSeguimiento`) no trae esos cuatro campos y `/detalle` y `/ficha` son de la audiencia interna (403 para el cliente), así que salen del listado: nuevo `useViajeResumen` lee `GET /viajes` y busca el viaje por id. **Costo:** igual que el Historial (todas las páginas; con el mock, unos 4–5 s). Mientras llegan se ven barras; si la lectura falla o el viaje no aparece, «—» y el resto de la página sigue en pie. **Brecha contractual:** hoy el listado del cliente solo publica `{id, estado, origen}`; destino, tracto y fecha son provisionales y contra un `bff` real se verán «—», igual que en la tabla. Cuando el contrato los publique en el detalle (o haya un resumen por id) el hook desaparece.
+- Pruebas: `ViajeDetailSection.test.tsx` ahora sustituye `listViajes` (antes el detalle hacía una petición real en jsdom sin que ninguna prueba lo notara) y cubre «Detalles» (título, datos del listado, orden de las etiquetas, barras mientras carga, «—» si falta el dato, si el listado falla o si el viaje no aparece) y el marcado del que depende el CSS. Dos e2e nuevos en `journey.spec.ts`: uno mide en el navegador que el recorrido no desborde, quede simétrico y con cada marcador centrado (se comprobó que SIN el CSS falla con «la fila no debe desbordar la tarjeta ni desplazarse», 288 px de desborde), y otro verifica los datos de «Detalles». También se comprobó que romper el mapeo de un campo o quitar la clase del contenedor hace fallar las pruebas correspondientes.
+
+**Archivos modificados:**
+
+- `src/features/viajes/ViajeDetailSection.tsx`
+- `src/features/viajes/ViajeDetailSection.css` (nuevo)
+- `src/features/viajes/ViajeDetailPendiente.tsx`
+- `src/features/viajes/useViajeResumen.ts` (nuevo)
+- `tests/viajes/ViajeDetailSection.test.tsx`
+- `e2e/journey.spec.ts`
+- `CHANGELOG.md`
+
+## 2026:11:30 15:00
+
+**Resumen:** Los botones del encabezado del detalle del viaje se ocultan cuando no están disponibles, y «Cancelar viaje» y «Rechazar servicio» pasan a ser un solo botón, «Cancelar servicio».
+
+**Cambios:**
+
+- «Activar emergencia» ya no se muestra deshabilitado: no se pinta fuera del recorrido (en tránsito, en destino o en descarga) ni mientras haya una emergencia sin resolver (el aviso de que la hay está en «Incidencias»). Se quitan el `title` y la descripción accesible que explicaban por qué estaba deshabilitado.
+- Mientras se lee por primera vez la lista de casos de emergencia el botón tampoco se pinta, para que no aparezca y desaparezca en un viaje que ya tiene una emergencia activa. Si esa lectura FALLA sí se ofrece: activar una emergencia no puede depender de que la lista cargue (el `bff` rechaza con 409 lo que no procede).
+- Si el estado cambia con el diálogo abierto (p. ej. al activarse, la lista pasa a «activa»), el diálogo se sigue pintando hasta cerrarse; el botón sí desaparece.
+- «Cancelar viaje» y «Rechazar servicio» se fusionan en un solo botón, «Cancelar servicio». Se pinta solo cuando alguna de las dos acciones aplica (SOLICITADO, APROBADO, ASIGNADO o APTO_PARA_SALIDA).
+- Los dos desenlaces se conservan dentro del diálogo: el contrato y la ficha E9-T7 siguen distinguiendo `CANCELADO` de `RECHAZADO_POR_CLIENTE` (estados terminales distintos). Donde aplican las dos (ASIGNADO, APTO_PARA_SALIDA) el diálogo pide elegir con dos opciones («Cancelar el viaje» por defecto y «Rechazar el servicio asignado»); donde solo aplica cancelar no hay nada que elegir. Cada opción trae su texto, la etiqueta de su motivo y su botón de confirmar. El motivo escrito se conserva al cambiar de opción. **Pendiente de registrarse como DEC:** el botón único es una instrucción de Product Management; la ficha pide «dos acciones distintas con dos desenlaces distintos, no una sola con variantes».
+- `PageHeader`: el contenedor de acciones colapsa cuando no pinta nada (viaje terminal), para no dejar un hueco en la fila.
+- Renombre: `CancelarRechazarAcciones` → `CancelarServicioAccion`, en paralelo con `ActivarEmergenciaAccion`.
+- Pruebas: se actualizan las del componente de cancelar (botón único, elección dentro del diálogo, motivo que se conserva, reinicio al reabrir) y las de emergencia (no se pinta fuera del recorrido ni con un caso activo, ni durante la primera lectura; sí si la lectura falla). Se comprobó que romper cualquiera de las dos reglas de disponibilidad hace fallar las pruebas correspondientes. Los e2e de emergencia, cancelar y rechazar siguen la nueva estructura.
+
+**Archivos modificados:**
+
+- `src/features/viajes/ActivarEmergenciaAccion.tsx`
+- `src/features/viajes/CancelarServicioAccion.tsx` (nuevo; sustituye a `CancelarRechazarAcciones.tsx`)
+- `src/features/viajes/CancelarRechazarAcciones.tsx` (eliminado)
+- `src/features/viajes/ViajeDetailSection.tsx`
+- `src/components/ui/PageHeader.tsx`
+- `tests/viajes/ActivarEmergenciaAccion.test.tsx`
+- `tests/viajes/CancelarServicioAccion.test.tsx` (nuevo; sustituye a `CancelarRechazarAcciones.test.tsx`)
+- `tests/viajes/CancelarRechazarAcciones.test.tsx` (eliminado)
+- `tests/viajes/ViajeDetailSection.test.tsx`
+- `e2e/emergencia.spec.ts`
+- `e2e/cancelar-rechazar.spec.ts`
+- `CHANGELOG.md`
+
+## 2026:11:30 14:00
+
+**Resumen:** Se reestructura el detalle del viaje: el chip de estado va junto al título, las acciones del cliente suben al encabezado (arriba a la derecha), desaparece la sección «Acciones» y «Incidencias» ocupa su columna. La emergencia activa se avisa dentro de «Incidencias», sin «Notas de emergencia» ni «Casos».
+
+**Cambios:**
+
+- Encabezado: el chip de estado queda pegado a la derecha del título (fuera del `<h1>`, para no cargar su nombre accesible). Arriba a la derecha, donde estaba el chip, van los botones «Cancelar viaje», «Rechazar servicio» y «Activar emergencia». Cada uno conserva sus reglas de disponibilidad y su diálogo de confirmación. Cancelar y rechazar pasan de `danger` a `secondary` para que el único botón rojo sea la emergencia.
+- `PageHeader` (local) gana `titleAdornment`, el hueco a la derecha del título. El detalle y su esqueleto de carga pasan a usar este encabezado en vez del de `@ai27-tech/ui`, como el Historial.
+- Se elimina la sección «Acciones». «Incidencias» pasa a su columna (la de la derecha), como sección propia con su título, alineada con «Seguimiento».
+- La emergencia activa se avisa como primera entrada de «Incidencias», con el mismo texto de antes («Hay una emergencia activa en este viaje.»). Ya no hay aviso suelto arriba de la página. Sin incidencias ni emergencia activa se ve el estado vacío.
+- Se quitan las «Notas de emergencia» (formulario y selector de caso) y el registro de «Casos» (lista de fecha y estado) de la pantalla. **Pendiente de registrarse como DEC:** E9-T9 / E7-HU-029 todavía listan las notas y el selector de caso como parte del alcance; el contrato las sigue admitiendo (`agregarNotaEmergencia` en `lib/api/emergencias.ts` se conserva, sin uso en la pantalla).
+- «Activar emergencia» sigue visible pero deshabilitado fuera del recorrido o con un caso sin resolver; sin tarjeta donde explicarlo, el motivo va en su `title` y como descripción accesible. La guía «actívala solo en caso real» pasa al diálogo de confirmación.
+- Si la activación falla, el diálogo se queda abierto y explica el motivo dentro de él (antes el aviso salía en la tarjeta, que ya no existe). Se limpia al volver a abrirlo.
+- Renombres: `EmergenciaPanel` → `ActivarEmergenciaAccion` y `CancelarRechazarPanel` → `CancelarRechazarAcciones` (ya no son paneles). `useEmergencias` deja de exponer `agregarNota`.
+- El esqueleto de carga del detalle sigue la nueva disposición (recorrido y hito a la izquierda, incidencias a la derecha).
+- Pruebas: `ActivarEmergenciaAccion.test.tsx` y `CancelarRechazarAcciones.test.tsx` reemplazan a las anteriores; `ViajeDetailSection.test.tsx` cubre el chip junto al título, los botones del encabezado, la ausencia de «Acciones», el aviso dentro de «Incidencias» y que no haya notas ni casos; los e2e de emergencia, cancelar y conversación se ajustan a la nueva estructura.
+
+**Archivos modificados:**
+
+- `src/components/ui/PageHeader.tsx`
+- `src/features/viajes/ViajeDetailSection.tsx`
+- `src/features/viajes/ViajeDetailPendiente.tsx`
+- `src/features/viajes/ActivarEmergenciaAccion.tsx` (nuevo; sustituye a `EmergenciaPanel.tsx`)
+- `src/features/viajes/CancelarRechazarAcciones.tsx` (nuevo; sustituye a `CancelarRechazarPanel.tsx`)
+- `src/features/viajes/EmergenciaPanel.tsx` (eliminado)
+- `src/features/viajes/CancelarRechazarPanel.tsx` (eliminado)
+- `src/features/viajes/useEmergencias.ts`
+- `tests/viajes/ActivarEmergenciaAccion.test.tsx` (nuevo; sustituye a `EmergenciaPanel.test.tsx`)
+- `tests/viajes/CancelarRechazarAcciones.test.tsx` (nuevo; sustituye a `CancelarRechazarPanel.test.tsx`)
+- `tests/viajes/ViajeDetailSection.test.tsx`
+- `e2e/emergencia.spec.ts`
+- `e2e/cancelar-rechazar.spec.ts`
+- `e2e/conversacion.spec.ts`
+- `CHANGELOG.md`
+
 ## 2026:11:30 13:15
 
 **Resumen:** La cabecera de la barra lateral cambia de estructura: la marca va en el extremo izquierdo y, a su derecha, un icono para contraer; contraída queda solo el icono para expandir.

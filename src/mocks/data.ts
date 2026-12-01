@@ -753,7 +753,7 @@ export function panelWire(): Json {
  *
  * viaje-2 arranca con un caso `en_atencion` para cubrir "emergencia activa" y "un solo
  * caso" por URL directa. Otros tres cubren más situaciones:
- *   viaje-9   dos casos (uno resuelto y otro en atención): aparece el selector de caso
+ *   viaje-9   dos casos (uno resuelto y otro en atención): el detalle muestra los dos en «Incidencias»
  *   viaje-10  un caso ya resuelto: hay historia pero NO hay emergencia activa
  *   viaje-13  un caso recién `abierta`, todavía sin atender
  * El resto de viajes arranca sin emergencias.

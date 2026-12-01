@@ -1,0 +1,132 @@
+/*
+ * Ritmo y tipografía de `NuevaSolicitudForm`.
+ *
+ * Los componentes de formulario de `@ai27-tech/ui` traen sus espacios fijos (4 px entre
+ * etiqueta y control, 16 px entre filas) y su CSS NO va en una capa, así que una utilidad de
+ * Tailwind de `@layer` no lo vence. Por eso este archivo es CSS normal, sin capa, y todo
+ * cuelga de `.solicitud-form` para que no salga del formulario. Se selecciona por ESTRUCTURA
+ * (`fieldset`, `legend`, `label`), nunca por las clases con hash de la librería, que cambian
+ * en cada versión.
+ *
+ * La escala es la de la propia librería (múltiplos de 4 px) y la tipografía copia la de la
+ * tarjeta "Resumen de tu solicitud", para que las dos columnas se lean como una sola pantalla:
+ *   - Título de sección  = título de la tarjeta (`--ui-font-size-lg`, 600).
+ *   - Etiqueta de campo  = etiqueta de la lista de datos (`--ui-text-label-md-*`: mayúsculas,
+ *                          espaciado y color tenue).
+ *
+ *   etiqueta -> control .......... 8 px
+ *   fila -> fila / columna ....... 24 px
+ *   título -> primera fila ....... 16 px
+ *   sección -> sección ........... 40 px (sin divisor: el espacio y el título las separan)
+ */
+
+form.solicitud-form {
+  /* Mismo radio que las tarjetas (8 px): los controles leen su `--ui-radius`. */
+  --ui-radius: var(--ui-radius-lg);
+  gap: 2.5rem;
+}
+
+.solicitud-form fieldset {
+  gap: 1.5rem;
+}
+
+.solicitud-form legend {
+  margin-bottom: 1rem;
+  font-size: var(--ui-font-size-lg);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* Etiqueta de campo. Las etiquetas de los interruptores contienen su <input>, así que se
+ * excluyen: conservan su texto normal. */
+.solicitud-form label:not(:has(input)) {
+  font-size: var(--ui-text-label-md-size);
+  line-height: var(--ui-text-label-md-line);
+  font-weight: var(--ui-text-label-md-weight);
+  letter-spacing: var(--ui-text-label-md-tracking);
+  text-transform: uppercase;
+  color: var(--ui-color-text-muted);
+}
+
+/* Lista de destinos intermedios (`SortableFieldList`). Su etiqueta de posición ("Destino 1")
+ * hace de etiqueta de campo, así que lleva el mismo estilo y la misma distancia al control; y
+ * las posiciones se separan igual que las demás filas del formulario. */
+.solicitud-form [class*='ui-sortable-slot-label'] {
+  margin-bottom: 0.5rem;
+  font-size: var(--ui-text-label-md-size);
+  line-height: var(--ui-text-label-md-line);
+  font-weight: var(--ui-text-label-md-weight);
+  letter-spacing: var(--ui-text-label-md-tracking);
+  text-transform: uppercase;
+  color: var(--ui-color-text-muted);
+}
+
+.solicitud-form ul:has([class*='ui-sortable-slot']) {
+  gap: 1.5rem;
+}
+
+/* Y el botón de agregar queda a 16 px de la última tarjeta (de fábrica, 8 px). */
+.solicitud-form div:has(> ul > li > [class*='ui-sortable-slot-label']) {
+  gap: 1rem;
+}
+
+/* Campo = etiqueta + control (+ ayuda o error): 8 px entre ellos. OJO: `:has()` no se puede anidar
+ * dentro de `:has()`; la versión anterior de este selector lo hacía, el navegador la descartaba
+ * entera y el espacio seguía en los 4 px de la librería. Solo afecta a contenedores flex o
+ * grid, así que los `div` de bloque que casualmente traen una etiqueta no cambian. */
+.solicitud-form div:has(> label) {
+  gap: 0.5rem;
+}
+
+/* Filas de varios campos: la misma separación entre columnas que entre filas. */
+.solicitud-form [style*='--form-row-cols'] {
+  gap: 1.5rem;
+}
+
+/* Interruptores compactos. `size="sm"` de la librería no achica la pista: su regla del tamaño
+ * por defecto va declarada DESPUÉS de la de `sm` y le gana, así que la pista seguía en 40×22 px
+ * y el de "Destino final" tocaba el borde del campo. Aquí se aplican las medidas de `sm` de la
+ * propia librería: pista de 2 × 1.15 rem, bolita de 0.8 rem y recorrido de 0.8 rem. */
+.solicitud-form input[role='switch'] + span[class*='track'] {
+  width: 2rem;
+  height: 1.15rem;
+}
+
+.solicitud-form input[role='switch'] + span[class*='track'] span[class*='thumb'] {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.solicitud-form input[role='switch']:checked + span[class*='track'] span[class*='thumb'] {
+  transform: translate(0.8rem);
+}
+
+/* El `Select` declara su propio relleno y tamaño de letra DESPUÉS del tamaño `lg`, así que le
+ * gana y queda más bajo y más chico que los demás controles. Se le da la misma medida que a
+ * `Input` `lg`: 12 px × 16 px de relleno y la letra de los demás controles. */
+.solicitud-form button[class*='trigger'] {
+  padding: var(--ui-space-3) var(--ui-space-4);
+  font-size: var(--ui-font-size-lg);
+}
+
+/* El selector de hora mide lo que su contenido; en su columna debe llenar el ancho, igual que
+ * el de fecha. */
+.solicitud-form .campo-hora {
+  display: block;
+  width: 100%;
+}
+
+.solicitud-form .campo-hora > div {
+  width: 100%;
+}
+
+/* El icono del reloj va en el extremo derecho del campo, como el del calendario en el de fecha. */
+.solicitud-form .campo-hora span[class*='actions'] {
+  margin-left: auto;
+}
+
+/* El último segmento (AM/PM) mide 2.6 em de fábrica y recorta su marcador ("AM/PI"). */
+.solicitud-form .campo-hora input:last-of-type {
+  width: 3.4em;
+  min-width: 3.4em;
+}

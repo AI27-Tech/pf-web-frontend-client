@@ -14,6 +14,7 @@ import { cx } from '@/lib/utils';
 
 interface PageHeaderProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   readonly title: ReactNode;
+  readonly titleAdornment?: ReactNode;
   /** Texto breve bajo el título. */
   readonly description?: ReactNode;
   /** Ruta de navegación, arriba del título. */
@@ -28,6 +29,7 @@ interface PageHeaderProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
 
 export function PageHeader({
   title,
+  titleAdornment,
   description,
   breadcrumb,
   actions,
@@ -41,9 +43,12 @@ export function PageHeader({
       {breadcrumb !== undefined && <div className="min-w-0">{breadcrumb}</div>}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
-          <Titulo className="m-0 [font-size:var(--ui-text-headline-lg-size)] [line-height:var(--ui-text-headline-lg-line)] [font-weight:var(--ui-text-headline-lg-weight)] [letter-spacing:var(--ui-text-headline-lg-tracking)] max-sm:[font-size:var(--ui-text-headline-sm-size)] max-sm:[line-height:var(--ui-text-headline-sm-line)] max-sm:[font-weight:var(--ui-text-headline-sm-weight)] max-sm:[letter-spacing:var(--ui-text-headline-sm-tracking)]">
-            {title}
-          </Titulo>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Titulo className="m-0 [font-size:var(--ui-text-headline-lg-size)] [line-height:var(--ui-text-headline-lg-line)] [font-weight:var(--ui-text-headline-lg-weight)] [letter-spacing:var(--ui-text-headline-lg-tracking)] max-sm:[font-size:var(--ui-text-headline-sm-size)] max-sm:[line-height:var(--ui-text-headline-sm-line)] max-sm:[font-weight:var(--ui-text-headline-sm-weight)] max-sm:[letter-spacing:var(--ui-text-headline-sm-tracking)]">
+              {title}
+            </Titulo>
+            {titleAdornment}
+          </div>
           {description !== undefined && (
             <p className="text-on-surface-variant m-0 [font-size:var(--ui-text-body-md-size)] [line-height:var(--ui-text-body-md-line)]">
               {description}
@@ -51,7 +56,9 @@ export function PageHeader({
           )}
         </div>
         {actions !== undefined && (
-          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>
+          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2 empty:hidden">
+            {actions}
+          </div>
         )}
       </div>
       {children}

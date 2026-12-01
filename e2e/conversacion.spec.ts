@@ -2,7 +2,7 @@
  * Conversación del viaje como panel lateral del shell, contra el `bff` simulado
  * (E9-T8 / E3-HU-014).
  *
- * El detalle de un viaje tiene Seguimiento y Acciones, y a la derecha una tarjeta flotante a lo
+ * El detalle de un viaje tiene Seguimiento e Incidencias, y a la derecha una tarjeta flotante a lo
  * alto de la pantalla con la conversación de ese viaje (como la barra de la izquierda, pero del
  * otro lado): arranca EXPANDIDA y se contrae a una franja angosta con el icono de mensaje, que la
  * vuelve a expandir (no hay botón de ocultar o mostrar en el encabezado de la página).
@@ -87,7 +87,7 @@ test.describe('conversación · panel lateral del detalle del viaje', () => {
     expect(despues.height).toBe(900 - 24);
   });
 
-  test('con el panel abierto, Seguimiento y Acciones siguen lado a lado si caben', async ({
+  test('con el panel abierto, Seguimiento e Incidencias siguen lado a lado si caben', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -95,9 +95,9 @@ test.describe('conversación · panel lateral del detalle del viaje', () => {
     await irAlViaje(page, 'viaje-1');
 
     const seguimiento = (await page.getByRole('region', { name: 'Seguimiento' }).boundingBox())!;
-    const acciones = (await page.getByRole('region', { name: 'Acciones' }).boundingBox())!;
-    expect(acciones.x).toBeGreaterThanOrEqual(seguimiento.x + seguimiento.width - 1);
-    expect(Math.abs(acciones.y - seguimiento.y)).toBeLessThan(2);
+    const incidencias = (await page.getByRole('region', { name: 'Incidencias' }).boundingBox())!;
+    expect(incidencias.x).toBeGreaterThanOrEqual(seguimiento.x + seguimiento.width - 1);
+    expect(Math.abs(incidencias.y - seguimiento.y)).toBeLessThan(2);
   });
 
   test('arranca expandido, y el encabezado de la página no trae botón de ocultar o mostrar', async ({
@@ -183,10 +183,13 @@ test.describe('conversación · panel lateral del detalle del viaje', () => {
       .evaluate((el) => el.nextElementSibling!.getBoundingClientRect().width);
     expect(anchoRanura).toBe(0);
 
-    // Seguimiento y Acciones.
+    // El panel no ocupa lugar: Seguimiento e Incidencias siguen en dos columnas (a 800 px el
+    // contenido mide 672 px, más que el mínimo de dos columnas) y caben en la ventana.
     const seguimiento = (await page.getByRole('region', { name: 'Seguimiento' }).boundingBox())!;
-    const acciones = (await page.getByRole('region', { name: 'Acciones' }).boundingBox())!;
-    expect(acciones.y).toBeGreaterThan(seguimiento.y);
+    const incidencias = (await page.getByRole('region', { name: 'Incidencias' }).boundingBox())!;
+    expect(Math.abs(incidencias.y - seguimiento.y)).toBeLessThanOrEqual(1);
+    expect(incidencias.x).toBeGreaterThan(seguimiento.x + seguimiento.width);
+    expect(incidencias.x + incidencias.width).toBeLessThanOrEqual(800 - 16);
 
     await panel.getByRole('button', { name: 'Expandir conversación' }).click();
     await expect(panel.getByRole('textbox', { name: 'Mensaje' })).toBeVisible();
@@ -222,12 +225,12 @@ test.describe('conversación · panel lateral del detalle del viaje', () => {
     expect(cubierto).toBe(false);
 
     // Con la hoja abierta, un botón de la página se pulsa.
-    await page
-      .getByRole('button', { name: 'Activar emergencia' })
-      .click({ position: { x: 10, y: 10 } });
-    await expect(page.getByRole('button', { name: 'Activar ahora' })).toBeVisible();
+    await page.getByRole('button', { name: 'Configuración' }).click();
+    const dialogo = page.getByRole('dialog');
+    await expect(dialogo).toBeVisible();
     // Y un clic en la página no cierra la hoja.
-    await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await dialogo.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(dialogo).toHaveCount(0);
     await expect(panel.getByRole('textbox', { name: 'Mensaje' })).toBeVisible();
   });
 

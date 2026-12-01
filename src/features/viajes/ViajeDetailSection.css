@@ -1,0 +1,63 @@
+/*
+ * Recorrido del viaje: el `Timeline` horizontal de `@ai27-tech/ui`, en el detalle.
+ *
+ * Desde 0.3.0-beta.2 la lista horizontal de la librería lleva a cada lado un relleno de
+ * `50% - ancho-mínimo-de-paso / 2`. Es lo que necesita una línea del tiempo LARGA, para poder
+ * llevar cualquier paso al centro de un carrusel desplazable. Con nuestros cuatro pasos solo
+ * estorba: ese relleno (casi la mitad de la tarjeta por lado) hace la lista más ancha que la
+ * tarjeta (en una de 614 px, la lista medía 998 px: 243 px de relleno por lado y solo 512 px de
+ * pasos), los pasos se corren a la derecha y, al centrar el paso actual con `scrollIntoView`,
+ * la fila se desplaza y se recortan los extremos («Solicitado» o «Entregado» quedan fuera).
+ *
+ * Aquí se quita solo ese relleno. La lista conserva `width: max-content; min-width: 100%` y sus
+ * pasos `flex: 1 0 8rem`, así que ocupan todo el ancho de la tarjeta repartido por igual (cada
+ * etiqueta queda centrada bajo su marcador) y, si algún día no caben, la fila sigue siendo
+ * desplazable.
+ *
+ * Es CSS normal, sin capa, porque el de la librería tampoco la usa: una utilidad de Tailwind de
+ * `@layer` no lo vencería. La especificidad (0,3,1) supera a la de la regla de la librería (0,3,0)
+ * sin `!important`, y se selecciona por los atributos de la raíz del `Timeline`
+ * (`data-orientation`, `data-align`), no por las clases con hash, que cambian en cada versión.
+ */
+
+.recorrido-viaje [data-orientation='horizontal'][data-align] ol {
+  padding-inline: 0;
+}
+
+/*
+ * Centrado de cada paso.
+ *
+ * De fábrica cada paso lleva su marcador a la IZQUIERDA de su celda y un conector que va hasta
+ * el siguiente marcador; el último paso no tiene conector, así que su celda queda vacía a la
+ * derecha y toda la fila se ve cargada hacia la izquierda. Aquí cada marcador y cada etiqueta
+ * quedan al CENTRO de su celda, y el conector va de borde de marcador a borde de marcador
+ * (centro con centro). Las celdas se reparten el ancho por igual, así que la fila es simétrica.
+ *
+ * Se selecciona por estructura y no por las clases con hash de la librería: dentro del paso
+ * (`li`), el primer `div` es el carril (marcador + conector), el último es el bloque de la
+ * etiqueta, y el conector es el `span` con `aria-hidden` del carril. `--tl-marker` y `--tl-gap`
+ * son las variables de la propia librería.
+ */
+.recorrido-viaje [data-orientation='horizontal'][data-align] ol > li > div:first-child {
+  justify-content: center;
+}
+
+.recorrido-viaje
+  [data-orientation='horizontal'][data-align]
+  ol
+  > li
+  > div:first-child
+  > span[aria-hidden='true'] {
+  position: absolute;
+  top: calc(var(--tl-marker) / 2 - 1px);
+  left: calc(50% + var(--tl-marker) / 2 + var(--tl-gap));
+  width: calc(100% - var(--tl-marker) - 2 * var(--tl-gap));
+  margin-left: 0;
+  flex: none;
+}
+
+.recorrido-viaje [data-orientation='horizontal'][data-align] ol > li > div:last-child,
+.recorrido-viaje [data-orientation='horizontal'][data-align] ol > li > div:last-child > span {
+  justify-content: center;
+  text-align: center;
+}

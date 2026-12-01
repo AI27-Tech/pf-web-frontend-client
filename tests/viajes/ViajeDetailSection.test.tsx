@@ -18,8 +18,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { IncidenciaCurada, ViajeSeguimiento } from '@/lib/contracts';
+import type {
+  EmergenciaCliente,
+  IncidenciaCurada,
+  ViajeResumen,
+  ViajeSeguimiento,
+} from '@/lib/contracts';
 import { listEmergencias } from '@/lib/api/emergencias';
+import { listViajes } from '@/lib/api/viajes';
 import { ViajeDetailSection } from '@/features/viajes/ViajeDetailSection';
 import { renderConRouter } from '../support/router';
 import { makeTestQueryClient } from '../support/query';
@@ -31,22 +37,31 @@ async function render(ui: React.ReactElement): Promise<void> {
   await screen.findByRole('heading', { level: 1 });
 }
 
-/** La tarjeta de incidencias: el recorrido también es una lista, así que se acota. */
+/** La sección de incidencias: el recorrido también es una lista, así que se acota. */
 function tarjetaIncidencias(): HTMLElement {
-  return screen
-    .getByRole('heading', { name: 'Incidencias' })
-    .closest('[data-variant]') as HTMLElement;
+  return screen.getByRole('region', { name: 'Incidencias' });
 }
 
 /*
- * El detalle ahora monta `EmergenciaPanel` (E9-T9), que pide sus casos al `bff`. Estas
- * pruebas son sobre incidencias/ETA, no sobre emergencia.
+ * El detalle monta `ActivarEmergenciaAccion` (E9-T9), que pide los casos al `bff`. Estas
+ * pruebas son sobre incidencias/ETA y la estructura de la página; la activación en sí se
+ * prueba en `ActivarEmergenciaAccion.test.tsx`.
  */
 vi.mock('@/lib/api/emergencias', () => ({
   listEmergencias: vi.fn().mockResolvedValue({ emergencia_activa: false, casos: [] }),
   activarEmergencia: vi.fn(),
   agregarNotaEmergencia: vi.fn(),
 }));
+
+/*
+ * «Detalles» lee origen, destino, tracto y fecha del LISTADO (el detalle no los trae; ver
+ * `useViajeResumen`). Se sustituye `listViajes` para que ninguna prueba haga una petición real.
+ * Por defecto el listado no incluye el viaje de las pruebas: «Detalles» muestra «—».
+ */
+vi.mock('@/lib/api/viajes', async () => {
+  const real = await vi.importActual<typeof import('@/lib/api/viajes')>('@/lib/api/viajes');
+  return { ...real, listViajes: vi.fn().mockResolvedValue([]) };
+});
 
 const mensajes = vi.hoisted(() => ({ lista: [] as unknown[] }));
 vi.mock('@/lib/api/conversacion', async () => {
@@ -118,8 +133,38 @@ describe('ViajeDetailSection — incidencias curadas (E9-T6)', () => {
   it('sin incidencias: muestra el estado vacío y ninguna entrada', async () => {
     await render(<ViajeDetailSection viaje={seguimiento([])} />);
 
-    expect(screen.getByText('Sin incidencias reportadas.')).toBeInTheDocument();
+    // Se espera a la lista de emergencias: hasta que llega no se sabe si hay alguna.
+    expect(await screen.findByText('Sin incidencias reportadas.')).toBeInTheDocument();
     expect(within(tarjetaIncidencias()).queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('las entradas no van dentro de otra tarjeta: cada una es su propia caja', async () => {
+    await render(
+      <ViajeDetailSection
+        viaje={seguimiento([
+          {
+            categoria: CATEGORIAS_CURADAS.seguridad,
+            estado: 'en_atencion',
+            marca_tiempo: '2026-10-23T15:30:00Z',
+          },
+        ])}
+      />,
+    );
+
+    const seccion = tarjetaIncidencias();
+    // Ninguna `Card` (la caja con borde de «Seguimiento» y «Detalles») envuelve la lista.
+    expect(seccion.querySelector('[data-variant="outlined"]')).toBeNull();
+    // La lista cuelga directamente de la sección, y la entrada es una alerta.
+    expect(within(seccion).getByRole('list').closest('[data-variant]')).toBeNull();
+    expect(within(seccion).getByRole('alert')).toHaveTextContent(CATEGORIAS_CURADAS.seguridad);
+  });
+
+  it('el estado vacío tampoco va dentro de una tarjeta', async () => {
+    await render(<ViajeDetailSection viaje={seguimiento([])} />);
+
+    const seccion = tarjetaIncidencias();
+    expect(await within(seccion).findByText('Sin incidencias reportadas.')).toBeVisible();
+    expect(seccion.querySelector('[data-variant="outlined"]')).toBeNull();
   });
 
   it('una incidencia en atención: muestra categoría, estado "En atención" y fecha', async () => {
@@ -390,42 +435,447 @@ describe('ViajeDetailSection — hito y ETA', () => {
   });
 });
 
-describe('ViajeDetailSection — aviso de emergencia activa', () => {
-  it('sin emergencia activa no hay aviso', async () => {
+/** El resumen que el listado trae del viaje de las pruebas (`viaje-1`). */
+const RESUMEN_COMPLETO: ViajeResumen = {
+  id: 'viaje-1',
+  estado: 'EN_TRANSITO' as ViajeResumen['estado'],
+  origen: 'CDMX · Vallejo',
+  destino: 'Monterrey · Apodaca',
+  tracto: { economico: 'T-1021', placas: '84-AF-2K' },
+  fecha_hora_servicio: '2026-09-07T08:30:00Z',
+};
+
+describe('ViajeDetailSection — Detalles', () => {
+  const tarjetaDetalles = (): HTMLElement =>
+    screen.getByRole('heading', { name: 'Detalles' }).closest('[data-variant]') as HTMLElement;
+
+  it('la tarjeta se llama «Detalles» y ya no «Hito y ETA»', async () => {
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    expect(screen.getByRole('heading', { name: 'Detalles' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /hito/i })).not.toBeInTheDocument();
+  });
+
+  it('muestra los datos de la tabla del Historial, tomados del listado, junto al hito y al ETA', async () => {
+    vi.mocked(listViajes).mockResolvedValueOnce([
+      { ...RESUMEN_COMPLETO, id: 'viaje-otro', origen: 'Otro origen' },
+      RESUMEN_COMPLETO,
+    ]);
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    const tarjeta = tarjetaDetalles();
+    // Espera a que llegue el listado.
+    expect(await within(tarjeta).findByText('CDMX · Vallejo')).toBeInTheDocument();
+    expect(within(tarjeta).getByText('Monterrey · Apodaca')).toBeInTheDocument();
+    // El tracto se compone como en la tabla: económico · placas.
+    expect(within(tarjeta).getByText('T-1021 · 84-AF-2K')).toBeInTheDocument();
+    expect(within(tarjeta).getByText(/7 sep 2026/)).toBeInTheDocument();
+    // Lo del seguimiento sigue ahí.
+    expect(within(tarjeta).getByText('Hito actual')).toBeInTheDocument();
+    expect(within(tarjeta).getByText('ETA estimado')).toBeInTheDocument();
+    // Y toma el viaje correcto: el de otro id no se mezcla.
+    expect(within(tarjeta).queryByText('Otro origen')).not.toBeInTheDocument();
+  });
+
+  it('pinta las seis etiquetas en el orden de la ruta: origen, destino, tracto, fecha, hito y ETA', async () => {
+    vi.mocked(listViajes).mockResolvedValueOnce([RESUMEN_COMPLETO]);
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+    await within(tarjetaDetalles()).findByText('CDMX · Vallejo');
+
+    const etiquetas = within(tarjetaDetalles())
+      .getAllByRole('term')
+      .map((t) => t.textContent);
+    expect(etiquetas).toEqual([
+      'Origen',
+      'Destino',
+      'Tracto',
+      'Fecha del servicio',
+      'Hito actual',
+      'ETA estimado',
+    ]);
+  });
+
+  it('el id y el estado no se repiten dentro de Detalles: ya van en el encabezado', async () => {
+    vi.mocked(listViajes).mockResolvedValueOnce([RESUMEN_COMPLETO]);
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+    await within(tarjetaDetalles()).findByText('CDMX · Vallejo');
+
+    const etiquetas = within(tarjetaDetalles())
+      .getAllByRole('term')
+      .map((t) => t.textContent);
+    expect(etiquetas).not.toContain('ID');
+    expect(etiquetas).not.toContain('Estado');
+    expect(etiquetas).not.toContain('Incidencias');
+  });
+
+  it('un dato que el listado no trae (destino, tracto, fecha) muestra «—», como la tabla', async () => {
+    // Lo que publica hoy el `bff` para el cliente: solo {id, estado, origen}.
+    vi.mocked(listViajes).mockResolvedValueOnce([
+      { id: 'viaje-1', estado: 'EN_TRANSITO' as ViajeResumen['estado'], origen: 'CDMX · Vallejo' },
+    ]);
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    const tarjeta = tarjetaDetalles();
+    expect(await within(tarjeta).findByText('CDMX · Vallejo')).toBeInTheDocument();
+    // Destino, tracto y fecha: tres «Sin dato» para lectores de pantalla.
+    expect(within(tarjeta).getAllByText('Sin dato')).toHaveLength(3);
+  });
+
+  it('si el listado falla, la pantalla sigue en pie y los cuatro datos muestran «—»', async () => {
+    vi.mocked(listViajes).mockRejectedValueOnce(new Error('sin red'));
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    const tarjeta = tarjetaDetalles();
+    await waitFor(() => expect(within(tarjeta).getAllByText('Sin dato')).toHaveLength(4));
+    // El resto de la página no se cae por un dato secundario.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Viaje viaje-1');
+    expect(within(tarjeta).getByText('Hito de prueba')).toBeInTheDocument();
+  });
+
+  it('si el viaje no aparece en el listado, los cuatro datos muestran «—»', async () => {
+    vi.mocked(listViajes).mockResolvedValueOnce([{ ...RESUMEN_COMPLETO, id: 'viaje-99' }]);
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    await waitFor(() => expect(within(tarjetaDetalles()).getAllByText('Sin dato')).toHaveLength(4));
+  });
+});
+
+describe('ViajeDetailSection — recorrido: marcado del que depende el CSS', () => {
+  // jsdom no calcula diseño, así que el CENTRADO se verifica en el navegador. Aquí se protege lo
+  // que `ViajeDetailSection.css` necesita para aplicarse: la clase del contenedor y la estructura
+  // que la librería pinta (cada paso es un `li` con el carril y el bloque de la etiqueta).
+  it('el recorrido va dentro de un contenedor con la clase que activa el ajuste', async () => {
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    const lista = screen.getByRole('list', { name: 'Progreso del viaje' });
+    expect(lista.closest('.recorrido-viaje')).not.toBeNull();
+  });
+
+  it('cada paso tiene el carril (marcador) y el bloque de la etiqueta que el CSS centra', async () => {
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    const pasos = within(screen.getByRole('list', { name: 'Progreso del viaje' })).getAllByRole(
+      'listitem',
+    );
+    expect(pasos).toHaveLength(4);
+    for (const paso of pasos) {
+      expect(paso.children).toHaveLength(2);
+      // El conector (`aria-hidden`) existe en todos menos en el último.
+      const conector = paso.children[0]?.querySelector(':scope > span[aria-hidden="true"]');
+      if (paso === pasos[3]) expect(conector).toBeNull();
+      else expect(conector).not.toBeNull();
+    }
+  });
+});
+
+describe('ViajeDetailSection — emergencias en Incidencias', () => {
+  const EN_ATENCION: EmergenciaCliente = {
+    id: 'caso-uno',
+    activada_en: '2026-11-09T15:10:00Z',
+    estado: 'en_atencion',
+  };
+  const RESUELTA: EmergenciaCliente = {
+    id: 'caso-dos',
+    activada_en: '2026-11-09T12:40:00Z',
+    estado: 'resuelta',
+  };
+
+  /** Las entradas de emergencia de la sección: las que titulan «Emergencia». */
+  const entradasEmergencia = (): HTMLElement[] =>
+    within(tarjetaIncidencias())
+      .getAllByRole('listitem')
+      .filter((li) => within(li).queryByText('Emergencia', { exact: true }) !== null);
+
+  it('sin emergencias no hay entradas y se ve el estado vacío', async () => {
     await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
 
     // Espera a que la consulta de emergencias resuelva antes de afirmar la ausencia.
-    await screen.findByText('Sin emergencias en este viaje.');
+    await waitFor(() => expect(listEmergencias).toHaveBeenCalled());
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(tarjetaIncidencias()).getByText('Sin incidencias reportadas.')).toBeVisible();
   });
 
-  it('con emergencia activa muestra el aviso, sin botón "Ver casos"', async () => {
+  it('una emergencia en atención se ve en Incidencias con su estado y su fecha y hora', async () => {
     vi.mocked(listEmergencias).mockResolvedValueOnce({
       emergencia_activa: true,
-      casos: [{ id: 'e-1', activada_en: '2026-10-23T14:05:00Z', estado: 'en_atencion' }],
+      casos: [EN_ATENCION],
     });
     await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
 
-    const aviso = await screen.findByRole('alert');
-    expect(aviso).toHaveTextContent('Hay una emergencia activa en este viaje.');
-    // El aviso es solo informativo: ya no ofrece un botón que lleve a los casos.
+    const aviso = await within(tarjetaIncidencias()).findByRole('alert');
+    expect(aviso).toHaveTextContent('Emergencia');
+    expect(aviso).toHaveTextContent('En atención');
+    expect(aviso).toHaveTextContent(/9 nov 2026/);
+    expect(aviso).not.toHaveTextContent('Resuelta');
+    // Solo informativa: no ofrece un botón que lleve a los casos.
     expect(within(aviso).queryByRole('button')).not.toBeInTheDocument();
+    // Ya no se muestra el estado vacío: hay algo que reportar.
+    expect(screen.queryByText('Sin incidencias reportadas.')).not.toBeInTheDocument();
+  });
+
+  it('una emergencia resuelta también se ve, con su estado y su fecha y hora, y sin alerta roja', async () => {
+    vi.mocked(listEmergencias).mockResolvedValueOnce({
+      emergencia_activa: false,
+      casos: [RESUELTA],
+    });
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    await within(tarjetaIncidencias()).findByText('Emergencia', { exact: true });
+    const [entrada] = entradasEmergencia();
+    expect(entrada).toHaveTextContent('Resuelta');
+    expect(entrada).toHaveTextContent(/9 nov 2026/);
+    expect(entrada).not.toHaveTextContent('En atención');
+    // Resuelta no es una alerta que haya que anunciar de inmediato.
+    expect(within(tarjetaIncidencias()).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('con dos casos se ven los dos: el que sigue en atención primero y el resuelto después', async () => {
+    // El `bff` los entrega en cualquier orden: la pantalla decide el suyo.
+    vi.mocked(listEmergencias).mockResolvedValueOnce({
+      emergencia_activa: true,
+      casos: [RESUELTA, EN_ATENCION],
+    });
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    await within(tarjetaIncidencias()).findAllByText('Emergencia', { exact: true });
+    const entradas = entradasEmergencia();
+    expect(entradas).toHaveLength(2);
+    expect(entradas[0]).toHaveTextContent('En atención');
+    expect(entradas[1]).toHaveTextContent('Resuelta');
+  });
+
+  it('abierta y en atención son lo mismo para el cliente: «En atención»', async () => {
+    vi.mocked(listEmergencias).mockResolvedValueOnce({
+      emergencia_activa: true,
+      casos: [{ ...EN_ATENCION, id: 'caso-abierto', estado: 'abierta' }],
+    });
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    const aviso = await within(tarjetaIncidencias()).findByRole('alert');
+    expect(aviso).toHaveTextContent('En atención');
+    expect(aviso).not.toHaveTextContent(/abierta/i);
+  });
+
+  it('solo la que sigue en atención parpadea; la resuelta no, y el parpadeo se apaga con movimiento reducido', async () => {
+    vi.mocked(listEmergencias).mockResolvedValueOnce({
+      emergencia_activa: true,
+      casos: [EN_ATENCION, RESUELTA],
+    });
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    await within(tarjetaIncidencias()).findAllByText('Emergencia', { exact: true });
+    const [activa, resuelta] = entradasEmergencia() as [HTMLElement, HTMLElement];
+    const alertaActiva = activa.firstElementChild as HTMLElement;
+    const alertaResuelta = resuelta.firstElementChild as HTMLElement;
+    expect(alertaActiva).toHaveClass('animate-emergencia');
+    // `motion-reduce:animate-none`: con movimiento reducido no parpadea y queda en rojo.
+    expect(alertaActiva).toHaveClass('motion-reduce:animate-none');
+    expect(alertaResuelta).not.toHaveClass('animate-emergencia');
+  });
+
+  it('las emergencias van antes que las incidencias', async () => {
+    vi.mocked(listEmergencias).mockResolvedValueOnce({
+      emergencia_activa: true,
+      casos: [{ ...EN_ATENCION, estado: 'abierta' }],
+    });
+    await render(
+      <ViajeDetailSection
+        viaje={seguimiento([
+          {
+            categoria: CATEGORIAS_CURADAS.retraso,
+            estado: 'en_atencion',
+            marca_tiempo: '2026-10-23T15:30:00Z',
+          },
+        ])}
+      />,
+    );
+
+    await within(tarjetaIncidencias()).findByText('Emergencia', { exact: true });
+    const items = within(tarjetaIncidencias()).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('Emergencia');
+    expect(items[1]).toHaveTextContent(CATEGORIAS_CURADAS.retraso);
+  });
+
+  it('no ofrece notas de emergencia ni expone nada interno del caso', async () => {
+    vi.mocked(listEmergencias).mockResolvedValueOnce({
+      emergencia_activa: true,
+      casos: [
+        { ...EN_ATENCION, id: 'caso-secreto-uno' },
+        { ...RESUELTA, id: 'caso-secreto-dos' },
+      ],
+    });
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+    await screen.findByRole('alert');
+
+    expect(screen.queryByRole('region', { name: 'Casos' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Nota de emergencia/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Agregar nota' })).not.toBeInTheDocument();
+    // Del caso el cliente solo ve estado y fecha (ADR 21 §6): el id no se pinta.
+    expect(document.body.textContent).not.toContain('caso-secreto-uno');
+    expect(document.body.textContent).not.toContain('caso-secreto-dos');
+  });
+});
+
+describe('ViajeDetailSection — entrada escalonada', () => {
+  const retraso = (n: number): IncidenciaCurada => ({
+    categoria: `${CATEGORIAS_CURADAS.retraso} ${n}`,
+    estado: 'en_atencion',
+    marca_tiempo: '2026-10-23T15:30:00Z',
+  });
+  const retrasoDe = (li: HTMLElement): string => li.style.animationDelay;
+
+  it('cada entrada de Incidencias entra a su turno, de 90 en 90 ms', async () => {
+    await render(<ViajeDetailSection viaje={seguimiento([retraso(1), retraso(2), retraso(3)])} />);
+
+    await waitFor(() => expect(listEmergencias).toHaveBeenCalled());
+    const items = await within(tarjetaIncidencias()).findAllByRole('listitem');
+    expect(items.map(retrasoDe)).toEqual(['', '90ms', '180ms']);
+    for (const li of items) expect(li).toHaveClass('animate-reveal', 'motion-reduce:animate-none');
+  });
+
+  it('el turno tiene tope: una lista larga no tarda en terminar de entrar', async () => {
+    const muchas = Array.from({ length: 9 }, (_, i) => retraso(i + 1));
+    await render(<ViajeDetailSection viaje={seguimiento(muchas)} />);
+
+    const items = await within(tarjetaIncidencias()).findAllByRole('listitem');
+    expect(items).toHaveLength(9);
+    // Del sexto en adelante, todas esperan lo mismo (5 × 90 ms).
+    expect(items.slice(5).map(retrasoDe)).toEqual(Array(4).fill('450ms'));
+  });
+
+  it('las emergencias cuentan su turno desde cero, sin esperar a las incidencias', async () => {
+    vi.mocked(listEmergencias).mockResolvedValueOnce({
+      emergencia_activa: true,
+      casos: [
+        { id: 'a', activada_en: '2026-11-09T15:10:00Z', estado: 'en_atencion' },
+        { id: 'b', activada_en: '2026-11-09T12:40:00Z', estado: 'resuelta' },
+      ],
+    });
+    await render(<ViajeDetailSection viaje={seguimiento([retraso(1), retraso(2)])} />);
+
+    await within(tarjetaIncidencias()).findAllByText('Emergencia', { exact: true });
+    const items = within(tarjetaIncidencias()).getAllByRole('listitem');
+    // Dos emergencias (0 y 90 ms) y dos incidencias (0 y 90 ms): cada grupo empieza en cero.
+    expect(items.map(retrasoDe)).toEqual(['', '90ms', '', '90ms']);
+  });
+
+  it('la alerta que parpadea es la primera hija de su entrada: la entrada anima y la alerta parpadea', async () => {
+    vi.mocked(listEmergencias).mockResolvedValueOnce({
+      emergencia_activa: true,
+      casos: [{ id: 'a', activada_en: '2026-11-09T15:10:00Z', estado: 'en_atencion' }],
+    });
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    const entrada = (await within(tarjetaIncidencias()).findByRole('alert')).closest('li')!;
+    // Dos elementos distintos, dos animaciones que no se pisan.
+    expect(entrada).toHaveClass('animate-reveal');
+    expect(entrada.firstElementChild).toHaveClass('animate-emergencia');
+    expect(entrada.firstElementChild).not.toHaveClass('animate-reveal');
+  });
+
+  it('el recorrido y «Detalles» entran escalonados', async () => {
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    const recorrido = screen.getByRole('list', { name: 'Progreso del viaje' });
+    const detalles = screen.getByRole('heading', { name: 'Detalles' });
+    const entradaRecorrido = recorrido.closest('.animate-reveal') as HTMLElement;
+    const entradaDetalles = detalles.closest('.animate-reveal') as HTMLElement;
+    expect(entradaRecorrido.style.animationDelay).toBe('');
+    expect(entradaDetalles.style.animationDelay).toBe('90ms');
+  });
+
+  it('el chip de estado aparece con un fundido, que se apaga con movimiento reducido', async () => {
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    const titulo = screen.getByRole('heading', { level: 1 });
+    const envoltorio = titulo.nextElementSibling as HTMLElement;
+    expect(envoltorio).toHaveClass('animate-fade-in', 'motion-reduce:animate-none');
+    expect(envoltorio).toHaveTextContent('En tránsito');
+  });
+});
+
+describe('ViajeDetailSection — encabezado y acciones', () => {
+  it('el chip de estado va pegado al título, fuera del <h1>', async () => {
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    const titulo = screen.getByRole('heading', { level: 1 });
+    expect(titulo).toHaveTextContent(/^Viaje viaje-1$/);
+    // El chip es el hermano siguiente del título y no forma parte de su nombre accesible.
+    const chip = titulo.nextElementSibling as HTMLElement;
+    expect(chip).toHaveTextContent('En tránsito');
+  });
+
+  it('ya no hay sección "Acciones": los botones viven en el encabezado', async () => {
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    expect(screen.queryByRole('region', { name: 'Acciones' })).not.toBeInTheDocument();
+    const encabezado = screen.getByRole('heading', { level: 1 }).closest('header') as HTMLElement;
+    // El botón llega cuando se lee la lista de casos de emergencia.
+    expect(
+      await within(encabezado).findByRole('button', { name: 'Activar emergencia' }),
+    ).toBeVisible();
+  });
+
+  it('en SOLICITADO ofrece «Cancelar servicio» en el encabezado y ninguna otra acción', async () => {
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('SOLICITADO')} />);
+    await waitFor(() => expect(listEmergencias).toHaveBeenCalled());
+
+    const encabezado = screen.getByRole('heading', { level: 1 }).closest('header') as HTMLElement;
+    expect(within(encabezado).getByRole('button', { name: 'Cancelar servicio' })).toBeVisible();
+    // Un solo botón: ya no hay uno aparte para rechazar, ni uno de emergencia fuera del recorrido.
+    expect(within(encabezado).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('en ASIGNADO hay un solo botón, «Cancelar servicio»; la emergencia no se ofrece', async () => {
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('ASIGNADO')} />);
+    await waitFor(() => expect(listEmergencias).toHaveBeenCalled());
+
+    expect(screen.getByRole('button', { name: 'Cancelar servicio' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Rechazar servicio' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Activar emergencia' })).not.toBeInTheDocument();
+  });
+
+  it('en tránsito solo se ofrece la emergencia (la ventana de cancelar se cerró)', async () => {
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    expect(await screen.findByRole('button', { name: 'Activar emergencia' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Cancelar servicio' })).not.toBeInTheDocument();
+  });
+
+  it('un viaje terminal no ofrece ninguna acción y el contenedor no ocupa lugar', async () => {
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('CERRADO')} />);
+    await waitFor(() => expect(listEmergencias).toHaveBeenCalled());
+
+    const encabezado = screen.getByRole('heading', { level: 1 }).closest('header') as HTMLElement;
+    expect(within(encabezado).queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('con una emergencia activa la emergencia no se ofrece y el aviso está en Incidencias', async () => {
+    vi.mocked(listEmergencias).mockResolvedValueOnce({
+      emergencia_activa: true,
+      casos: [{ id: 'caso-uno', activada_en: '2026-10-23T14:05:00Z', estado: 'en_atencion' }],
+    });
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    await within(tarjetaIncidencias()).findByText('Emergencia', { exact: true });
+    expect(screen.queryByRole('button', { name: 'Activar emergencia' })).not.toBeInTheDocument();
   });
 });
 
 describe('ViajeDetailSection — activación de emergencia según el hito', () => {
   it.each(['EN_TRANSITO', 'EN_DESTINO', 'EN_DESCARGA'])(
-    '%s habilita "Activar emergencia"',
+    '%s ofrece "Activar emergencia"',
     async (estado) => {
       await render(<ViajeDetailSection viaje={seguimientoEnEstado(estado)} />);
       expect(await screen.findByRole('button', { name: 'Activar emergencia' })).toBeEnabled();
     },
   );
 
-  it.each(['ASIGNADO', 'EN_EMBARQUE'])('%s la muestra deshabilitada', async (estado) => {
+  it.each(['ASIGNADO', 'EN_EMBARQUE'])('%s no la ofrece', async (estado) => {
     await render(<ViajeDetailSection viaje={seguimientoEnEstado(estado)} />);
-    await screen.findByText('Sin emergencias en este viaje.');
-    expect(screen.getByRole('button', { name: 'Activar emergencia' })).toBeDisabled();
+    await waitFor(() => expect(listEmergencias).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Activar emergencia' })).not.toBeInTheDocument();
   });
 });
 
@@ -468,7 +918,7 @@ describe('ViajeDetailSection — panel lateral de la conversación (expandido y 
     await renderConPanel();
 
     expect(screen.getByRole('region', { name: 'Seguimiento' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Acciones' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Incidencias' })).toBeInTheDocument();
     expect(screen.queryByRole('complementary', { name: 'Conversación' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /conversación/i })).not.toBeInTheDocument();
   });
@@ -528,14 +978,14 @@ describe('ViajeDetailSection — panel lateral de la conversación (expandido y 
     expect(screen.getByRole('button', { name: 'Contraer conversación' })).toBeInTheDocument();
   });
 
-  it('contraer el panel no toca Seguimiento ni Acciones', async () => {
+  it('contraer el panel no toca Seguimiento ni Incidencias', async () => {
     const user = userEvent.setup();
     await renderConPanel(<p>conversación</p>);
 
     await user.click(screen.getByRole('button', { name: 'Contraer conversación' }));
 
     expect(screen.getByRole('region', { name: 'Seguimiento' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Acciones' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Incidencias' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Activar emergencia' })).toBeInTheDocument();
   });
 

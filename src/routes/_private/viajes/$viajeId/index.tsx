@@ -2,7 +2,8 @@ import { createFileRoute } from '@tanstack/react-router';
 import { getViaje } from '@/lib/api/viajes';
 import { ConversacionPanel } from '@/features/conversacion/ConversacionPanel';
 import { ViajeDetailPendiente } from '@/features/viajes/ViajeDetailPendiente';
-import { ViajeDetailSection } from '@/features/viajes/ViajeDetailSection';
+import { ViajeDetalle } from '@/features/viajes/ViajeDetalle';
+import { useDetalleListo } from '@/features/viajes/useDetalleListo';
 import { useViajeSeguimiento } from '@/features/viajes/useViajeSeguimiento';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { validarFiltroEstado } from '@/features/viajes/filtroEstado';
@@ -28,7 +29,7 @@ function ViajeDetailPage() {
   const { data: viaje } = useViajeSeguimiento(viajeId, Route.useLoaderData());
 
   return (
-    <ViajeDetailSection
+    <ViajeDetalle
       viaje={viaje}
       estadoHistorial={estado}
       conversacion={<ConversacionPanel key={viajeId} viajeId={viajeId} />}
@@ -39,5 +40,9 @@ function ViajeDetailPage() {
 function ViajeDetailCargando() {
   const { viajeId } = Route.useParams();
   const { estado } = Route.useSearch();
+  // Mientras el `loader` trae el seguimiento ya se lanzan las demás lecturas (listado, emergencias
+  // y conversación): así la pantalla no espera una tras otra. Son las mismas consultas que
+  // espera `ViajeDetalle`, que las encuentra en caché.
+  useDetalleListo(viajeId, true);
   return <ViajeDetailPendiente viajeId={viajeId} estadoHistorial={estado} />;
 }
