@@ -23,7 +23,7 @@ import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ViajeSeguimiento } from '@/lib/contracts';
 import { ApiError } from '@/lib/api/errors';
-import { VIAJE_POLLING_INTERVAL_MS } from '@/lib/constants';
+import { POSICIONES_POLLING_MS, VIAJE_POLLING_INTERVAL_MS } from '@/lib/constants';
 import { getViaje } from '@/lib/api/viajes';
 import { useViajeSeguimiento, viajeQueryKey } from '@/features/viajes/useViajeSeguimiento';
 
@@ -31,10 +31,11 @@ import { useViajeSeguimiento, viajeQueryKey } from '@/features/viajes/useViajeSe
 vi.mock('@/lib/api/viajes', () => ({ getViaje: vi.fn() }));
 const getViajeMock = vi.mocked(getViaje);
 
-function viajeFixture(etiqueta: string): ViajeSeguimiento {
+function viajeFixture(etiqueta: string, estado = 'ASIGNADO'): ViajeSeguimiento {
+  // ASIGNADO: no es En camino, así que corre la cadencia general (15 s).
   return {
     id: 'viaje-1',
-    hito: { estado: 'EN_TRANSITO', etiqueta },
+    hito: { estado, etiqueta },
     eta: { valor: '2026-10-23T18:00:00Z', obsoleto: false },
     incidencias: [],
   };
@@ -115,6 +116,23 @@ describe('useViajeSeguimiento — polling (E9-T5)', () => {
 
     // La queryFn recibe la clave de dominio correcta.
     expect(getViajeMock).toHaveBeenLastCalledWith('viaje-1', expect.anything());
+  });
+
+  it('En camino el polling usa la cadencia de posiciones, no la general', async () => {
+    getViajeMock.mockResolvedValue(viajeFixture('En tránsito (refrescado)', 'EN_TRANSITO'));
+    const client = makeClient();
+    renderHook(
+      () => useViajeSeguimiento('viaje-1', viajeFixture('En tránsito (inicial)', 'EN_TRANSITO')),
+      { wrapper: wrapperCon(client) },
+    );
+
+    await avanzarUnIntervalo();
+    expect(getViajeMock).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(POSICIONES_POLLING_MS - VIAJE_POLLING_INTERVAL_MS);
+    });
+    expect(getViajeMock).toHaveBeenCalledTimes(1);
   });
 
   it('un refetch de fondo que falla conserva el último dato bueno y marca el fallo aparte', async () => {
