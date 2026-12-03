@@ -5,8 +5,8 @@
  * «Sin actualizar · hace N min» y el mensaje sin posiciones. Leaflet no se renderiza en jsdom:
  * el mapa se sustituye y se afirman las marcas que recibe. Los fixtures tienen forma de contrato.
  */
-import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen, within } from '@testing-library/react';
 import type { ViajeSeguimiento } from '@/lib/contracts';
 import { estaEnCamino } from '@/features/viajes/posiciones/enCamino';
 import { SeguimientoPosiciones } from '@/features/viajes/posiciones/SeguimientoPosiciones';
@@ -20,16 +20,18 @@ import {
 import { ATRIBUCION_INEGI, configMapaBase } from '@/features/viajes/posiciones/configMapaBase';
 import { leerCadenciaPolling, POSICIONES_POLLING_MS_DEFECTO } from '@/lib/constants';
 
+const falla = vi.hoisted(() => ({ mapa: false }));
 vi.mock('@/features/viajes/posiciones/MapaPosiciones', () => ({
-  default: ({ marcas }: { marcas: { etiqueta: string }[] }) => (
-    <div data-testid="mapa">{marcas.map((m) => m.etiqueta).join('|')}</div>
-  ),
+  default: ({ marcas }: { marcas: { etiqueta: string }[] }) => {
+    if (falla.mapa) throw new Error('chunk del mapa');
+    return <div data-testid="mapa">{marcas.map((m) => m.etiqueta).join('|')}</div>;
+  },
 }));
 
 type Posiciones = NonNullable<ViajeSeguimiento['posiciones']>;
 const haceMin = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
-const DOS: Posiciones = [
+const DOS: [Posiciones[number], Posiciones[number]] = [
   {
     orden: 2,
     lat: 19.4,
@@ -49,6 +51,11 @@ const DOS: Posiciones = [
     frescura: 'en_vivo',
   },
 ];
+
+afterEach(() => {
+  falla.mapa = false;
+  vi.useRealTimers();
+});
 
 describe('SeguimientoPosiciones', () => {
   it('dos escoltas: marcas «Escolta 1» y «Escolta 2», sin placas ni ids', async () => {
@@ -77,6 +84,40 @@ describe('SeguimientoPosiciones', () => {
     render(<SeguimientoPosiciones estado="EN_TRANSITO" posiciones={posiciones} />);
     expect(screen.getByText('Ubicación no disponible por el momento')).toBeInTheDocument();
     expect(screen.queryByTestId('mapa')).not.toBeInTheDocument();
+  });
+
+  it('la antigüedad avanza sola con el reloj, sin nuevas posiciones', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    const stale = [{ ...DOS[0], located_at: new Date(Date.now() - 12 * 60_000).toISOString() }];
+    render(<SeguimientoPosiciones estado="EN_TRANSITO" posiciones={stale} />);
+    expect(await screen.findByRole('listitem')).toHaveTextContent('hace 12 min');
+    act(() => {
+      vi.advanceTimersByTime(5 * 60_000);
+    });
+    expect(screen.getByRole('listitem')).toHaveTextContent('hace 17 min');
+  });
+
+  it('descarta coordenadas no finitas; si no queda ninguna, «no disponible»', async () => {
+    const malas: Posiciones = [
+      { ...DOS[0], lat: NaN },
+      { ...DOS[1], lon: Infinity },
+    ];
+    const { rerender } = render(<SeguimientoPosiciones estado="EN_TRANSITO" posiciones={malas} />);
+    expect(screen.getByText('Ubicación no disponible por el momento')).toBeInTheDocument();
+    expect(screen.queryByTestId('mapa')).not.toBeInTheDocument();
+    rerender(
+      <SeguimientoPosiciones estado="EN_TRANSITO" posiciones={[{ ...DOS[0], lat: NaN }, DOS[1]]} />,
+    );
+    expect((await screen.findByTestId('mapa')).textContent).toBe('Escolta 1');
+  });
+
+  it('si el mapa falla, muestra «no disponible» y el resto de la tarjeta sigue', async () => {
+    falla.mapa = true;
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<SeguimientoPosiciones estado="EN_TRANSITO" posiciones={DOS} />);
+    expect(await screen.findByText('Ubicación no disponible por el momento')).toBeInTheDocument();
+    expect(screen.getByText('Ubicación de la escolta')).toBeInTheDocument();
+    log.mockRestore();
   });
 
   it('un viaje que no está en camino no pinta nada', () => {

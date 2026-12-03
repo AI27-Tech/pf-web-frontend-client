@@ -11,7 +11,7 @@
  * para que se distinga de la stale sin leer la hora. TODO(Lead/Gonzalo): texto final.
  */
 
-import { lazy, Suspense, useMemo } from 'react';
+import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { MapPinOff } from 'lucide-react';
 import { Badge, Card, CardBody, CardHeader, EmptyState, Inline, Stack } from '@ai27-tech/ui';
 import type { ViajeSeguimiento } from '@/lib/contracts';
@@ -27,6 +27,23 @@ import type { MarcaUnidad } from './MapaPosiciones';
 
 const MapaPosiciones = lazy(() => import('./MapaPosiciones'));
 
+const NO_DISPONIBLE = 'Ubicación no disponible por el momento';
+
+/** Si el chunk del mapa o Leaflet fallan, solo cae la tarjeta; el resto del seguimiento sigue. */
+class LimiteMapa extends Component<{ children: ReactNode }, { fallo: boolean }> {
+  override state = { fallo: false };
+  static getDerivedStateFromError() {
+    return { fallo: true };
+  }
+  override render() {
+    return this.state.fallo ? (
+      <EmptyState size="sm" icon={<MapPinOff />} title={NO_DISPONIBLE} />
+    ) : (
+      this.props.children
+    );
+  }
+}
+
 type Posicion = NonNullable<ViajeSeguimiento['posiciones']>[number];
 
 export function SeguimientoPosiciones({
@@ -37,40 +54,48 @@ export function SeguimientoPosiciones({
   readonly posiciones: ViajeSeguimiento['posiciones'];
 }) {
   const ordenadas = useMemo(
-    () => [...(posiciones ?? [])].sort((a, b) => a.orden - b.orden),
+    () =>
+      (posiciones ?? [])
+        .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon))
+        .sort((a, b) => a.orden - b.orden),
     [posiciones],
   );
-  // Se recalcula con cada respuesta del polling; entre respuestas la edad no avanza sola.
-  const ahora = useMemo(() => new Date(), [posiciones]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Reloj propio: una posición stale no cambia entre respuestas y la edad debe avanzar sola.
+  const [ahora, setAhora] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setAhora(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  const marcas = useMemo<MarcaUnidad[]>(
+    () =>
+      ordenadas.map((p) => ({
+        orden: p.orden,
+        lat: p.lat,
+        lon: p.lon,
+        stale: p.frescura === 'stale',
+        etiqueta:
+          p.frescura === 'stale'
+            ? `Escolta ${p.orden} · ${etiquetaSinActualizar(p.located_at, ahora)}`
+            : `Escolta ${p.orden}`,
+      })),
+    [ordenadas, ahora],
+  );
 
   if (!estaEnCamino(estado)) return null;
-
-  const marcas: MarcaUnidad[] = ordenadas.map((p) => ({
-    orden: p.orden,
-    lat: p.lat,
-    lon: p.lon,
-    stale: p.frescura === 'stale',
-    etiqueta:
-      p.frescura === 'stale'
-        ? `Escolta ${p.orden} · ${etiquetaSinActualizar(p.located_at, ahora)}`
-        : `Escolta ${p.orden}`,
-  }));
 
   return (
     <Card variant="outlined" padding="lg">
       <CardHeader title="Ubicación de la escolta" />
       <CardBody>
         {ordenadas.length === 0 ? (
-          <EmptyState
-            size="sm"
-            icon={<MapPinOff />}
-            title="Ubicación no disponible por el momento"
-          />
+          <EmptyState size="sm" icon={<MapPinOff />} title={NO_DISPONIBLE} />
         ) : (
           <Stack gap={4}>
-            <Suspense fallback={<p>Cargando mapa…</p>}>
-              <MapaPosiciones marcas={marcas} />
-            </Suspense>
+            <LimiteMapa>
+              <Suspense fallback={<p>Cargando mapa…</p>}>
+                <MapaPosiciones marcas={marcas} />
+              </Suspense>
+            </LimiteMapa>
             <Stack as="ul" gap={2} aria-label="Posición de cada escolta">
               {ordenadas.map((p) => (
                 <FilaEscolta key={p.orden} posicion={p} ahora={ahora} />

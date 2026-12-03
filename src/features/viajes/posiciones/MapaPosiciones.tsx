@@ -87,10 +87,22 @@ export default function MapaPosiciones({ marcas }: { readonly marcas: readonly M
         });
       }),
     ).addTo(instancia);
-    const limites = L.latLngBounds(marcas.map((m) => [m.lat, m.lon] as [number, number]));
+    return () => {
+      capa.remove();
+    };
+  }, [marcas]);
+
+  // El encuadre depende solo de las coordenadas: un cambio de etiqueta (reloj) no quita el zoom.
+  const coordenadas = marcas.map((m) => `${m.lat},${m.lon}`).join(';');
+  useEffect(() => {
+    const instancia = mapa.current;
+    if (!instancia || coordenadas === '') return;
+    const limites = L.latLngBounds(
+      coordenadas.split(';').map((c) => c.split(',').map(Number) as [number, number]),
+    );
     // Margen amplio, sobre todo a la derecha, para que ninguna etiqueta quede cortada.
     // maxZoom 17: el INEGI no sirve más cerca (verificado). Una sola unidad: zoom fijo.
-    if (marcas.length === 1) instancia.setView(limites.getCenter(), 15, { animate: false });
+    if (!coordenadas.includes(';')) instancia.setView(limites.getCenter(), 15, { animate: false });
     else
       instancia.fitBounds(limites, {
         paddingTopLeft: [60, 60],
@@ -98,10 +110,7 @@ export default function MapaPosiciones({ marcas }: { readonly marcas: readonly M
         maxZoom: 17,
         animate: false,
       });
-    return () => {
-      capa.remove();
-    };
-  }, [marcas]);
+  }, [coordenadas]);
 
   return (
     <div
