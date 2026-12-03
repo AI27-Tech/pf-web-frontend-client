@@ -55,6 +55,7 @@ import { CLASE_CONTENEDOR_DETALLE, CLASE_REJILLA_DETALLE } from './detalleLayout
 import { EmergenciaPanel } from './EmergenciaPanel';
 import { EstadoViajeChip } from './EstadoViajeChip';
 import { recorridoDelViaje } from './pasosViaje';
+import { SeguimientoPosiciones } from './posiciones/SeguimientoPosiciones';
 import { useEmergencias } from './useEmergencias';
 
 /** Id del panel de la conversación: lo referencian sus botones de contraer y expandir. */
@@ -158,6 +159,9 @@ export function ViajeDetailSection({
                 />
               </CardBody>
             </Card>
+
+            {/* ETA arriba, estimado y sin recalcular; la ubicación va aparte (DEC-159 #16.12). */}
+            <SeguimientoPosiciones estado={hito.estado} posiciones={viaje.posiciones} />
 
             <Card variant="outlined" padding="lg">
               <CardHeader title="Incidencias" />

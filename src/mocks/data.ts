@@ -147,6 +147,9 @@ export const viajesWire = [
   { id: 'viaje-15', estado: 'CANCELADO_POR_CLIENTE', origen: 'Cancún · Zona Hotelera' },
 ] as const;
 
+/** Instante relativo a la carga del mock, para que la frescura se vea real (datos sintéticos). */
+const haceMin = (min: number): string => new Date(Date.now() - min * 60_000).toISOString();
+
 export const viajeDetalleWire: Record<string, Json> = {
   // Forma de contrato `ViajeSeguimiento`: {id, hito, eta, incidencias}. Vista curada
   // del cliente (DEC-006): sin folio/origen/destino ni tipo interno de incidencia.
@@ -155,6 +158,28 @@ export const viajeDetalleWire: Record<string, Json> = {
     hito: { estado: 'EN_TRANSITO', etiqueta: 'En tránsito a destino' },
     eta: { valor: '2026-09-07T18:30:00Z', obsoleto: false },
     incidencias: [],
+    // En camino con dos escoltas: la 1 en vivo (velocidad 0 es valor real) y la 2 stale, sin rumbo.
+    // Sintéticos; el contrato no trae placas, número ni ids.
+    posiciones: [
+      {
+        orden: 1,
+        lat: 19.5043,
+        lon: -99.1469,
+        located_at: haceMin(0.3),
+        velocidad: 62,
+        rumbo: 45,
+        frescura: 'en_vivo',
+      },
+      {
+        orden: 2,
+        lat: 19.4326,
+        lon: -99.1332,
+        located_at: haceMin(12),
+        velocidad: 0,
+        rumbo: -1,
+        frescura: 'stale',
+      },
+    ],
   },
   'viaje-2': {
     id: 'viaje-2',
@@ -184,6 +209,8 @@ export const viajeDetalleWire: Record<string, Json> = {
   'viaje-9': {
     id: 'viaje-9',
     hito: { estado: 'EN_TRANSITO', etiqueta: 'En tránsito a destino' },
+    // En camino SIN posiciones: el portal muestra «Ubicación no disponible por el momento».
+    posiciones: [],
     eta: { valor: '2026-10-23T20:00:00Z', obsoleto: false },
     incidencias: [
       {
