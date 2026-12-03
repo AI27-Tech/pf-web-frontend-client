@@ -16,8 +16,6 @@ interface ImportMetaEnv {
   readonly VITE_API_BASE_URL?: string;
   /** `'true'` activa el bff simulado de src/mocks/. */
   readonly VITE_ENABLE_MOCKS?: string;
-  /** Cadencia (ms) del polling del seguimiento En camino. Defecto 30000. */
-  readonly VITE_POSICIONES_POLLING_MS?: string;
   /** Mapa base del mapa de la escolta (DEC-159 #16.10.1); ver `configMapaBase.ts`. */
   readonly VITE_MAPA_BASE_TIPO?: string;
   readonly VITE_MAPA_BASE_URL?: string;

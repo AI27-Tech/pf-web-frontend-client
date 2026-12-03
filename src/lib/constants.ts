@@ -41,19 +41,3 @@ export const ETA_MAX_CHARS = 18;
  * Límite del cuerpo de una nota de emergencia (E9-T9, ADR 21 §6).
  */
 export const NOTA_EMERGENCIA_MAX_CHARS = 1000;
-
-/*
- * Cadencia del polling del seguimiento mientras el viaje está En camino (posiciones de la
- * escolta, DEC-159 #16.12). Configurable con `VITE_POSICIONES_POLLING_MS`; 30 s por defecto.
- * Un valor ausente o inválido (no numérico o menor a 5 s) cae al defecto.
- */
-export const POSICIONES_POLLING_MS_DEFECTO = 30_000;
-
-export function leerCadenciaPolling(valor: string | undefined): number {
-  const ms = Number(valor);
-  return Number.isFinite(ms) && ms >= 5_000 ? ms : POSICIONES_POLLING_MS_DEFECTO;
-}
-
-export const POSICIONES_POLLING_MS = leerCadenciaPolling(
-  import.meta.env.VITE_POSICIONES_POLLING_MS,
-);

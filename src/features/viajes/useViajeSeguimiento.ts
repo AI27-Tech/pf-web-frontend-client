@@ -24,8 +24,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { getViaje } from '@/lib/api/viajes';
-import { POSICIONES_POLLING_MS, VIAJE_POLLING_INTERVAL_MS } from '@/lib/constants';
-import { estaEnCamino } from './posiciones/enCamino';
+import { VIAJE_POLLING_INTERVAL_MS } from '@/lib/constants';
 import type { ViajeSeguimiento } from '@/lib/contracts';
 
 /** Clave de cache del seguimiento de un viaje. Fuente unica para ruta y componente. */
@@ -45,11 +44,6 @@ export function useViajeSeguimiento(viajeId: string, initialData: ViajeSeguimien
     queryFn: ({ signal }) => getViaje(viajeId, signal),
     initialData,
     initialDataUpdatedAt: () => Date.now(),
-    // En camino el seguimiento trae las posiciones de la escolta: cadencia propia
-    // (`VITE_POSICIONES_POLLING_MS`, 30 s). En los demás hitos, la cadencia de siempre.
-    refetchInterval: (consulta) =>
-      estaEnCamino(consulta.state.data?.hito.estado)
-        ? POSICIONES_POLLING_MS
-        : VIAJE_POLLING_INTERVAL_MS,
+    refetchInterval: VIAJE_POLLING_INTERVAL_MS,
   });
 }

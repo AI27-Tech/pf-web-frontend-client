@@ -9,10 +9,11 @@
 - `@ai27-tech/contracts` sube a `0.1.0-tracer.52` (trae `posiciones` y `PosicionEscoltaCliente` en `ViajeSeguimiento`). Nuevas dependencias `leaflet` 1.9.4 y `@types/leaflet`.
 - Nuevo `src/features/viajes/posiciones/` (copiado y adaptado del panel interno, sin importar entre repos): `configMapaBase.ts` (mapa base WMS del INEGI configurable con `VITE_MAPA_BASE_*`, atribución «Fuente: INEGI, Mapa Digital de México v6.1» enlazada a los Términos de Libre Uso), `MapaPosiciones.tsx` (Leaflet, carga perezosa, pin con etiqueta, `fitBounds` con margen y `maxZoom` 17), `formatoPosicion.ts`, `enCamino.ts` y `SeguimientoPosiciones.tsx`.
 - Etiquetas «Escolta {orden}»; nunca placas, número ni ids. Posición `stale`: «Sin actualizar · hace N min» en la marca y en la lista (pin gris). Posición `en_vivo`: insignia «En vivo» en la lista (texto por decidir). Sin posiciones o ausentes: «Ubicación no disponible por el momento», sin mapa. El ETA no se recalcula.
-- «En camino» = `hito.estado` en EN_EMBARQUE, EN_TRANSITO, EN_DESTINO o EN_DESCARGA (los estados en que el backend entrega posiciones); por confirmar con Product Management.
-- `useViajeSeguimiento`: En camino el polling usa `VITE_POSICIONES_POLLING_MS` (30 s por defecto, mínimo 5 s); en los demás hitos sigue en 15 s.
+- «En camino» = `hito.estado` en EN_TRANSITO, EN_DESTINO o EN_DESCARGA, los mismos estados del hito «En camino» del `bff`. EN_EMBARQUE es «En preparación» y no muestra mapa.
+- El polling del seguimiento sigue en 15 s también En camino: la misma llamada trae hito, ETA e incidencias.
+- Robustez: la antigüedad «hace N min» avanza con un reloj local de 60 s; el encuadre no se repite por el tic ni por un re-render; posiciones con lat/lon no finitos se descartan; un error boundary local muestra «Ubicación no disponible por el momento» si el mapa falla, sin tirar el seguimiento.
 - Mocks: `viaje-1` En camino con dos escoltas (una en vivo, una stale), `viaje-9` En camino sin posiciones; `viaje-3` sirve como no en curso.
-- Pruebas: `SeguimientoPosiciones.test.tsx` (escoltas, stale, sin posiciones, formatos, `configMapaBase`, cadencia) y cadencia En camino en `useViajeSeguimiento.test.tsx`. Leaflet se sustituye en jsdom.
+- Pruebas: `SeguimientoPosiciones.test.tsx` (escoltas, stale, sin posiciones, formatos, `configMapaBase`, reloj, coordenadas inválidas y fallo del mapa). Leaflet se sustituye en jsdom.
 
 **Pendiente:** proveedor de tiles para producción (DT-34); texto final de «En vivo»; tracto/RPA fuera de alcance.
 

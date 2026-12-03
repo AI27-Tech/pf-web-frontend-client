@@ -18,7 +18,6 @@ import {
   textoVelocidad,
 } from '@/features/viajes/posiciones/formatoPosicion';
 import { ATRIBUCION_INEGI, configMapaBase } from '@/features/viajes/posiciones/configMapaBase';
-import { leerCadenciaPolling, POSICIONES_POLLING_MS_DEFECTO } from '@/lib/constants';
 
 const falla = vi.hoisted(() => ({ mapa: false }));
 vi.mock('@/features/viajes/posiciones/MapaPosiciones', () => ({
@@ -127,8 +126,11 @@ describe('SeguimientoPosiciones', () => {
 });
 
 describe('estaEnCamino', () => {
-  it('solo los estados en curso con posiciones', () => {
+  it('los estados del hito «En camino» del bff', () => {
     expect(estaEnCamino('EN_TRANSITO')).toBe(true);
+    expect(estaEnCamino('EN_DESTINO')).toBe(true);
+    expect(estaEnCamino('EN_DESCARGA')).toBe(true);
+    expect(estaEnCamino('EN_EMBARQUE')).toBe(false);
     expect(estaEnCamino('PATRULLA_EN_CAMINO')).toBe(false);
     expect(estaEnCamino('CERRADO')).toBe(false);
     expect(estaEnCamino(undefined)).toBe(false);
@@ -172,12 +174,5 @@ describe('configuración', () => {
     const osm = configMapaBase({ VITE_MAPA_BASE_TIPO: 'xyz' });
     expect(osm.tipo).toBe('xyz');
     expect(osm.atribucion).toContain('OpenStreetMap');
-  });
-  it('cadencia del polling: defecto 30 s; env válida; inválida cae al defecto', () => {
-    expect(POSICIONES_POLLING_MS_DEFECTO).toBe(30_000);
-    expect(leerCadenciaPolling(undefined)).toBe(30_000);
-    expect(leerCadenciaPolling('10000')).toBe(10_000);
-    expect(leerCadenciaPolling('abc')).toBe(30_000);
-    expect(leerCadenciaPolling('100')).toBe(30_000);
   });
 });
