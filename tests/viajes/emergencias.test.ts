@@ -6,7 +6,6 @@
  *     contractual y viaja en el payload, no en un header). Dos reentregas del MISMO id
  *     producen el mismo caso; dos ids distintos, dos casos. Se verifica contra un `bff`
  *     de mentira CON ESTADO que imita la idempotencia por `activacion_id`.
- *   - `agregarNotaEmergencia` pega a la ruta del caso con `{ cuerpo }`.
  *   - `listEmergencias` lee la vista mínima del cliente.
  *
  * El `api` se sustituye por un doble: estas pruebas fijan QUÉ se envía y cómo se
@@ -20,8 +19,7 @@ const post = vi.fn();
 const get = vi.fn();
 vi.mock('@/lib/api/client', () => ({ api: { get, post } }));
 
-const { activarEmergencia, agregarNotaEmergencia, listEmergencias } =
-  await import('@/lib/api/emergencias');
+const { activarEmergencia, listEmergencias } = await import('@/lib/api/emergencias');
 
 beforeEach(() => {
   post.mockReset();
@@ -67,18 +65,6 @@ describe('activarEmergencia — idempotencia por activacion_id (E9-T9)', () => {
     const b1 = await activarEmergencia('viaje-1', { activacion_id: 'press-B' });
     expect(b1.id).not.toBe(a1.id);
     expect(creados.size).toBe(2);
-  });
-});
-
-describe('agregarNotaEmergencia (E9-T9)', () => {
-  it('pega a la ruta del caso con el cuerpo de la nota', async () => {
-    post.mockResolvedValueOnce(undefined);
-
-    await agregarNotaEmergencia('viaje-1', 'emg-1', { cuerpo: 'unidad detenida' });
-
-    expect(post).toHaveBeenCalledWith('/viajes/viaje-1/emergencias/emg-1/notas', {
-      cuerpo: 'unidad detenida',
-    });
   });
 });
 

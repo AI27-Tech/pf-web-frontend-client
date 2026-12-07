@@ -23,7 +23,6 @@ import { HttpResponse, delay, http } from 'msw';
 import { EstadoViaje, puedeTransicionar } from '@/lib/contracts';
 import {
   DEV_USER,
-  tiposServicioWire,
   conversacionesWire,
   emergenciasWire,
   mensajesWire,
@@ -31,6 +30,7 @@ import {
   solicitudCreadaWire,
   solicitudesWire,
   viajeDetalleWire,
+  viajesProvisionalWire,
   viajesWire,
   type MensajeClienteWireMock,
 } from './data';
@@ -137,7 +137,7 @@ export const handlers = [
     const desde = Number(url.searchParams.get('cursor') ?? '0');
     const hasta = desde + 4;
     return HttpResponse.json({
-      items: todos.slice(desde, hasta),
+      items: todos.slice(desde, hasta).map((v) => ({ ...v, ...viajesProvisionalWire[v.id] })),
       cursor_siguiente: hasta < todos.length ? String(hasta) : null,
     });
   }),
@@ -310,37 +310,6 @@ export const handlers = [
       { id: nuevo.id, estado: nuevo.estado, activada_en: nuevo.activada_en },
       { status: 201 },
     );
-  }),
-
-  http.post('*/api/v1/viajes/:viajeId/emergencias/:eid/notas', async ({ params, request }) => {
-    await delay(LATENCY_MS);
-    const casos = emergenciasWire[String(params.viajeId)] ?? [];
-    const caso = casos.find((c) => c.id === String(params.eid));
-    if (caso === undefined) {
-      return HttpResponse.json(
-        { codigo: 'no_encontrado', mensaje: 'no encontrado' },
-        { status: 404 },
-      );
-    }
-    const body = (await request.json().catch(() => ({}))) as { cuerpo?: string };
-    const cuerpo = (body.cuerpo ?? '').trim();
-    // El contrato recorta y no guarda si queda vacío; el mock imita el no-guardado.
-    if (cuerpo !== '') caso.notas.push(cuerpo);
-    // 201 sin cuerpo, como el contrato.
-    return new HttpResponse(null, { status: 201 });
-  }),
-
-  // --- Catalogos ----------------------------------------------------------------
-  // `listarTiposServicio`: página por cursor (`items` + `cursor_siguiente`). El cursor del
-  // mock es el desplazamiento; el real es opaco, el portal solo lo reenvía.
-  http.get('*/api/v1/catalogos/tipos-servicio', async ({ request }) => {
-    await delay(LATENCY_MS);
-    const desde = Number(new URL(request.url).searchParams.get('cursor') ?? '0');
-    const hasta = desde + 2;
-    return HttpResponse.json({
-      items: tiposServicioWire.slice(desde, hasta),
-      cursor_siguiente: hasta < tiposServicioWire.length ? String(hasta) : null,
-    });
   }),
 
   // --- Conversación del viaje (E9-T8 / E3-HU-014, audiencia Cliente) ------------

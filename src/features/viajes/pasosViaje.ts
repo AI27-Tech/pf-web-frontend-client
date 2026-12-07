@@ -23,6 +23,35 @@ import type { TimelineItemData, TimelineStatus } from '@ai27-tech/ui';
 
 export const PASOS_VIAJE = ['Solicitado', 'Confirmado', 'En tránsito', 'Entregado'] as const;
 
+export const CLAVES_PASO = [
+  'solicitado',
+  'confirmado',
+  'en-transito',
+  'entregado',
+] as const satisfies { readonly length: typeof PASOS_VIAJE.length };
+
+export type ClavePaso = (typeof CLAVES_PASO)[number];
+
+export function esClavePaso(valor: unknown): valor is ClavePaso {
+  return typeof valor === 'string' && (CLAVES_PASO as readonly string[]).includes(valor);
+}
+
+export function pasoDeClave(clave: ClavePaso): number {
+  return CLAVES_PASO.indexOf(clave);
+}
+
+/** Misma propuesta pendiente de validar que `pasoDelViaje`. */
+export function pasoDeSolicitud(estado: string): number | null {
+  switch (estado) {
+    case 'SOLICITADO':
+    case 'COTIZADO':
+    case 'PAGADO':
+      return 0;
+    default:
+      return null;
+  }
+}
+
 /** Índice (en `PASOS_VIAJE`) del paso actual del viaje, o `null` si no está en el recorrido. */
 export function pasoDelViaje(estado: string): number | null {
   switch (estado) {
