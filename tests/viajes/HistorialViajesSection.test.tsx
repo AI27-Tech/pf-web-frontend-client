@@ -23,6 +23,10 @@ vi.mock('@/lib/api/emergencias', () => ({
   listEmergencias: vi.fn(() => Promise.resolve({ emergencia_activa: false, casos: [] })),
 }));
 
+vi.mock('@/lib/api/solicitudes', () => ({
+  listSolicitudes: vi.fn(() => Promise.resolve([])),
+}));
+
 const viajes: readonly ViajeResumen[] = [
   {
     id: 'viaje-1',

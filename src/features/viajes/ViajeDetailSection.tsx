@@ -23,12 +23,11 @@
  *     atención, primero y en rojo con un parpadeo; las resueltas, en calma. El cliente solo ve
  *     eso de cada caso (ADR 21 §6): ni id, ni notas, ni responsable. No hay notas de emergencia.
  *
- * La conversación del viaje va en el PANEL LATERAL del shell: una tarjeta flotante a lo alto de la
- * pantalla, a la derecha, que arranca expandida y se contrae a una franja con el icono de mensaje (que la vuelve a
- * expandir; en pantallas angostas es un botón flotante y una hoja superpuesta). Si hay mensajes sin
- * leer, el icono lo indica. La conversación llega como ranura (`conversacion`) desde la ruta: esta
- * sección no sabe cómo se pinta ni de dónde carga. Ver `detalleLayout.ts`, `app/shell/PanelLateral.tsx`
- * y `features/conversacion/ConversacionLateral.tsx`.
+ * La conversación del viaje va en el panel de mensajes flotante de la librería (`ConversacionLateral`):
+ * una BURBUJA que no ocupa lugar, arriba a la derecha en pantalla ancha y abajo en las demás, que
+ * abre el panel como una hoja superpuesta. Si hay mensajes sin leer, la burbuja lo indica. La
+ * conversación llega como ranura (`conversacion`) desde la ruta: esta sección no sabe cómo se pinta
+ * ni de dónde carga. Ver `features/conversacion/ConversacionLateral.tsx`.
  *
  * Lo que el contrato NO expone en el detalle y por eso no se pinta de él: tipo de servicio, unidad
  * y operador, además de folio, fecha de solicitud y "condiciones activas". Origen, destino, tracto y
@@ -74,7 +73,7 @@ import {
   RECORRIDO_VERTICAL_BAJO_PX,
 } from './detalleLayout';
 import { EstadoViajeChip } from './EstadoViajeChip';
-import { recorridoDelViaje, type ClavePaso } from './pasosViaje';
+import { PASOS_VIAJE, recorridoDelViaje, type ClavePaso } from './pasosViaje';
 import { textoOSinDato, textoTracto } from './historial/formatoCeldas';
 import { useEmergencias } from './useEmergencias';
 import { useViajeResumen } from './useViajeResumen';
@@ -125,11 +124,7 @@ function IncidenciaItem({ incidencia }: { readonly incidencia: IncidenciaCurada 
 function EmergenciaItem({ caso }: { readonly caso: EmergenciaCliente }) {
   const enAtencion = caso.estado !== 'resuelta';
   return (
-    <Alert
-      variant={enAtencion ? 'danger' : 'success'}
-      title="Emergencia"
-      {...(enAtencion ? { className: 'animate-emergencia motion-reduce:animate-none' } : {})}
-    >
+    <Alert variant={enAtencion ? 'danger' : 'success'} title="Emergencia" blink={enAtencion}>
       <Inline gap={2} align="center">
         <Badge variant={enAtencion ? 'alert' : 'secure'} pill>
           {enAtencion ? 'En atención' : 'Resuelta'}
@@ -145,31 +140,43 @@ function masRecientePrimero(a: EmergenciaCliente, b: EmergenciaCliente): number 
   return Date.parse(b.activada_en) - Date.parse(a.activada_en);
 }
 
-export function ViajeDetailSection({
-  viaje,
-  estadoHistorial,
-  conversacion,
-}: {
-  readonly viaje: ViajeSeguimiento;
+type ViajeDetailSectionProps = {
   readonly estadoHistorial?: ClavePaso | undefined;
   readonly conversacion?: ReactNode;
-}) {
-  const { hito, eta, incidencias } = viaje;
+} & (
+  | { readonly viaje: ViajeSeguimiento; readonly cargando?: false }
+  | {
+      readonly viajeId: string;
+      readonly cargando: true;
+    }
+);
+
+export function ViajeDetailSection({
+  estadoHistorial,
+  conversacion,
+  ...origen
+}: ViajeDetailSectionProps) {
+  const viaje = origen.cargando === true ? undefined : origen.viaje;
+  const cargando = viaje === undefined;
+  const viajeId = origen.cargando === true ? origen.viajeId : origen.viaje.id;
+  const hito = viaje?.hito;
+  const eta = viaje?.eta;
+  const incidencias = viaje?.incidencias ?? [];
   const { historial } = useBreadcrumbLinks();
   // Misma clave de caché que usa `ActivarEmergenciaAccion`: no es una segunda petición.
-  const { consulta: emergencias } = useEmergencias(viaje.id);
+  const { consulta: emergencias } = useEmergencias(viajeId);
   // Casos de emergencia: en atención primero y, después, resueltos; cada grupo, el más reciente
   // arriba. `abierta` y `en_atencion` son lo mismo de cara al cliente.
   const casos = emergencias.data?.casos ?? [];
   const casosEnAtencion = casos.filter((c) => c.estado !== 'resuelta').sort(masRecientePrimero);
   const casosResueltos = casos.filter((c) => c.estado === 'resuelta').sort(masRecientePrimero);
 
-  const recorrido = recorridoDelViaje(hito.estado);
+  const recorrido = hito === undefined ? null : recorridoDelViaje(hito.estado);
 
   // Origen, destino, tracto y fecha: del listado (el detalle no los trae). Si la lectura falla (o
   // el viaje no aparece), «—», como en la tabla. Aquí ya se leyó: `ViajeDetalle` no pinta esta
   // sección hasta que llegan todas las lecturas.
-  const resumen = useViajeResumen(viaje.id);
+  const resumen = useViajeResumen(viajeId);
   const dato = resumen.data ?? undefined;
 
   const datos: DescriptionListItem[] = [
@@ -185,7 +192,9 @@ export function ViajeDetailSection({
       ),
     },
     // Hito (solo si el contrato trae su etiqueta) y ETA.
-    ...(hito.etiqueta !== undefined ? [{ label: 'Hito actual', value: hito.etiqueta }] : []),
+    ...(cargando || hito?.etiqueta !== undefined
+      ? [{ label: 'Hito actual', value: hito?.etiqueta ?? null }]
+      : []),
     {
       label: 'ETA estimado',
       value:
@@ -204,7 +213,7 @@ export function ViajeDetailSection({
 
   // Sin incidencias ni emergencias (activas o resueltas) no hay nada que listar. Solo es cierto si
   // la lista de emergencias ya se leyó (con una emergencia abierta, «Sin incidencias» sería
-  // falso): por eso `ViajeDetalle` no pinta esta sección antes de que llegue.
+  // falso): por eso `ViajeDetalle` no pinta esta sección cargada antes de que llegue.
   const sinNovedades = incidencias.length === 0 && casos.length === 0;
   const entradasEmergencia = [...casosEnAtencion, ...casosResueltos];
 
@@ -212,30 +221,40 @@ export function ViajeDetailSection({
     <Stack gap={4} className={CLASE_CONTENEDOR_DETALLE}>
       <PageHeader
         breadcrumb={
-          <Breadcrumb items={[historial(estadoHistorial), { label: `Viaje ${viaje.id}` }]} />
+          <Breadcrumb items={[historial(estadoHistorial), { label: `Viaje ${viajeId}` }]} />
         }
-        title={`Viaje ${viaje.id}`}
-        // El estado del hito es un token del enum del contrato (ADR 19).
-        // Aparece junto con el resto de la pantalla, con un fundido (el esqueleto reserva su lugar).
+        title={`Viaje ${viajeId}`}
+        // El estado del hito es un token del enum del contrato (ADR 19) junto con el resto de la pantalla, con un fundido.
         titleAdornment={
-          <span className="animate-fade-in motion-reduce:animate-none">
-            <EstadoViajeChip estado={hito.estado as EstadoViaje} />
-          </span>
+          hito === undefined ? (
+            <Badge dot pill loading loadingWidth="7.2rem" />
+          ) : (
+            <span className="animate-fade-in motion-reduce:animate-none">
+              <EstadoViajeChip estado={hito.estado as EstadoViaje} />
+            </span>
+          )
         }
         // Cada acción trae su propio diálogo y sus reglas de disponibilidad (estado del viaje).
-        actions={
-          <>
-            <CancelarServicioAccion viaje={viaje} />
-            <ActivarEmergenciaAccion viajeId={viaje.id} estadoViaje={hito.estado} />
-          </>
-        }
+        {...(viaje !== undefined && hito !== undefined
+          ? {
+              actions: (
+                <>
+                  <CancelarServicioAccion viaje={viaje} />
+                  <ActivarEmergenciaAccion viajeId={viaje.id} estadoViaje={hito.estado} />
+                </>
+              ),
+            }
+          : {})}
       />
 
-      <div className={CLASE_REJILLA_DETALLE}>
+      <div
+        className={CLASE_REJILLA_DETALLE}
+        {...(cargando ? { role: 'status', 'aria-label': 'Cargando el detalle del viaje' } : {})}
+      >
         <Section title="Seguimiento">
           <Stack gap={4}>
-            {recorrido !== null && (
-              <Reveal>
+            {(cargando || recorrido !== null) && (
+              <Reveal inactive={cargando}>
                 <Card variant="outlined" padding="lg">
                   <CardBody className="recorrido-viaje">
                     <Timeline
@@ -245,18 +264,21 @@ export function ViajeDetailSection({
                       // `RECORRIDO_VERTICAL_BAJO_PX` (que no cambie de orientación al mover la ventana).
                       minItemWidth="6rem"
                       stackBelow={RECORRIDO_VERTICAL_BAJO_PX}
-                      items={recorrido}
+                      items={recorrido ?? []}
+                      loading={cargando}
+                      loadingItems={PASOS_VIAJE.length}
                     />
                   </CardBody>
                 </Card>
               </Reveal>
             )}
-            <Reveal delay={ESCALON_MS}>
+            <Reveal inactive={cargando} delay={ESCALON_MS}>
               <Card variant="outlined" padding="lg">
                 <CardHeader title="Detalles" />
                 <CardBody>
                   <DescriptionList
                     items={datos}
+                    loading={cargando}
                     columns={2}
                     orientation="vertical"
                     emptyValue="Sin ETA"
@@ -269,7 +291,12 @@ export function ViajeDetailSection({
 
         <Section title="Incidencias">
           {/* Sin tarjeta alrededor: cada entrada ya es su propia caja y ocupa todo el ancho de la columna. */}
-          {sinNovedades ? (
+          {cargando ? (
+            <Stack gap={4}>
+              <Alert loading />
+              <Alert loading />
+            </Stack>
+          ) : sinNovedades ? (
             <Reveal>
               <EmptyState size="sm" icon={<CircleCheck />} title="Sin incidencias reportadas." />
             </Reveal>
@@ -292,8 +319,8 @@ export function ViajeDetailSection({
       </div>
 
       {/* `key`: al cambiar de viaje el panel reinicia su estado y cuenta sus propios sin leer. */}
-      {conversacion !== undefined && (
-        <ConversacionLateral key={viaje.id} viajeId={viaje.id}>
+      {!cargando && conversacion !== undefined && (
+        <ConversacionLateral key={viajeId} viajeId={viajeId}>
           {conversacion}
         </ConversacionLateral>
       )}

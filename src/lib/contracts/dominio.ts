@@ -25,17 +25,16 @@ export interface ViajeResumen {
   readonly estado: EstadoViaje;
   readonly origen: string;
   /*
-   * PROVISIONAL, BRECHA CONTRACTUAL (propuesta de UI). Los cuatro campos siguientes NO están
+   * PROVISIONAL, BRECHA CONTRACTUAL (propuesta de UI). Los tres campos siguientes NO están
    * en `ViajeResumen` de `bff` (tracer.46): el listado de la audiencia Cliente trae solo
    * `{ id, estado, origen }`. Son opcionales para que la UI los pinte cuando existan y muestre
    * "—" cuando no. Los nombres imitan los del contrato en otras superficies (`destinos`,
-   * `Tracto`, `fecha_hora_servicio`, `Monto`); "monto asegurado" no existe en el contrato.
+   * `Tracto`, `fecha_hora_servicio`).
    * Se eliminan o se ajustan cuando el contrato defina la forma real.
    */
   readonly destino?: string | undefined;
   readonly tracto?: TractoResumen | undefined;
   readonly fecha_hora_servicio?: string | undefined;
-  readonly monto_asegurado?: MontoAsegurado | undefined;
 }
 
 /** PROVISIONAL (ver `ViajeResumen`): subconjunto del `Tracto` del contrato. */
@@ -44,10 +43,43 @@ export interface TractoResumen {
   readonly economico?: string | undefined;
 }
 
-/** PROVISIONAL (ver `ViajeResumen`): `monto` es un decimal en texto, como `Monto` del contrato. */
-export interface MontoAsegurado {
+/*
+ * PROVISIONAL, BRECHA DE VERSIÓN: la entidad Solicitud (V2, ADR 38, DEC-148) NO existe en el
+ * contrato que el portal tiene fijado (`@ai27-tech/contracts` tracer.37); aparece en `bff` desde
+ * tracer.53 (`listarSolicitudes`, `GET /solicitudes?estado=&cursor=`). Los tipos de abajo son el
+ * SUBCONJUNTO de `Solicitud` que usa el Historial (tarjeta «Cotizaciones por revisar»), con los
+ * nombres del contrato. Se reemplazan por `components['schemas']['Solicitud']` al subir el contrato.
+ */
+
+/** Estado de la solicitud (`EstadoSolicitud`, tracer.53). */
+export type EstadoSolicitud =
+  | 'SOLICITADO'
+  | 'COTIZADO'
+  | 'PAGADO'
+  | 'APROBADO'
+  | 'RECHAZADO_POR_AI27'
+  | 'RECHAZADO_POR_CLIENTE'
+  | 'CANCELADO_POR_CLIENTE'
+  | 'VENCIDA';
+
+/** PROVISIONAL (ver arriba): subconjunto de `Cotizacion`. */
+export interface CotizacionSolicitud {
+  /** Decimal en texto (`Monto` del contrato). */
   readonly monto: string;
   readonly moneda: string;
+  /**
+   * Último día de vigencia, `YYYY-MM-DD` en `America/Mexico_City` (15 días desde la entrega). La
+   * solicitud pasa a `VENCIDA` un día después.
+   */
+  readonly vigente_hasta: string;
+}
+
+/** PROVISIONAL (ver arriba): subconjunto de `Solicitud`. */
+export interface SolicitudResumen {
+  readonly id: string;
+  readonly estado: EstadoSolicitud;
+  /** Cotización vigente; `null` mientras no se ha cotizado. */
+  readonly cotizacion: CotizacionSolicitud | null;
 }
 
 /*

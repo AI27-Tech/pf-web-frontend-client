@@ -33,6 +33,8 @@ interface SolicitudVistaPreviaProps {
   readonly sobreescolta: string;
   /** Instante ya combinado (UTC, ISO 8601); vacío si no hay fecha y hora completas. */
   readonly fechaHora: string;
+  /** Mientras carga la pantalla. */
+  readonly cargando?: boolean;
 }
 
 /** Marca de dato vacío: guion visible y "Sin definir" para lectores de pantalla. */
@@ -62,6 +64,7 @@ export function SolicitudVistaPrevia({
   tipoEscolta,
   sobreescolta,
   fechaHora,
+  cargando = false,
 }: SolicitudVistaPreviaProps) {
   // Ruta en orden: origen, destinos (los únicos numerados) y el destino final.
   const puntos = [
@@ -100,10 +103,13 @@ export function SolicitudVistaPrevia({
             <Timeline
               aria-label="Ruta de la solicitud"
               items={ruta}
+              loading={cargando}
+              loadingItems={ruta.length}
               labels={{ completed: 'Capturado', upcoming: 'Pendiente' }}
             />
             <DescriptionList
               items={datos}
+              loading={cargando}
               columns={2}
               orientation="vertical"
               emptyValue={SIN_DEFINIR}

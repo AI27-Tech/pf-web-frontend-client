@@ -79,9 +79,9 @@ export const viajesWire = [
 
 /*
  * PROVISIONAL, BRECHA CONTRACTUAL: campos que la propuesta de UI pinta en el Historial y que
- * `ViajeResumen` del contrato (tracer.46) NO publica: destino, tracto, fecha del servicio y
- * monto asegurado. Se mantienen APARTE de `viajesWire` para que éste siga siendo forma de
- * contrato pura; el handler del listado los mezcla. Los viajes sin entrada aquí (p. ej. el
+ * `ViajeResumen` del contrato (tracer.46) NO publica: destino, tracto y fecha del servicio. Se
+ * mantienen APARTE de `viajesWire` para que éste siga siendo forma de contrato pura; el handler
+ * del listado los mezcla. Los viajes sin entrada aquí (p. ej. el
  * que crea el formulario) salen sin estos campos, como saldría de un backend real hoy.
  * Ver `ViajeResumen` en `src/lib/contracts/dominio.ts`.
  */
@@ -92,7 +92,6 @@ export const viajesProvisionalWire: Readonly<
       destino: string;
       tracto: { placas: string; economico: string };
       fecha_hora_servicio: string;
-      monto_asegurado: { monto: string; moneda: string };
     }
   >
 > = {
@@ -100,93 +99,132 @@ export const viajesProvisionalWire: Readonly<
     destino: 'Monterrey · Apodaca',
     tracto: { placas: '84-AF-2K', economico: 'T-1021' },
     fecha_hora_servicio: '2026-09-07T08:30:00Z',
-    monto_asegurado: { monto: '1850000.00', moneda: 'MXN' },
   },
   'viaje-2': {
     destino: 'Ciudad de México · Vallejo',
     tracto: { placas: '71-BD-9M', economico: 'T-1034' },
     fecha_hora_servicio: '2026-09-07T06:00:00Z',
-    monto_asegurado: { monto: '920000.00', moneda: 'MXN' },
   },
   'viaje-3': {
     destino: 'Guadalajara · El Salto',
     tracto: { placas: '52-CK-1P', economico: 'T-1040' },
     fecha_hora_servicio: '2026-09-10T13:00:00Z',
-    monto_asegurado: { monto: '2400000.00', moneda: 'MXN' },
   },
   'viaje-4': {
     destino: 'Laredo · Colombia',
     tracto: { placas: '33-DL-7R', economico: 'T-1052' },
     fecha_hora_servicio: '2026-09-11T15:30:00Z',
-    monto_asegurado: { monto: '3100000.00', moneda: 'MXN' },
   },
   'viaje-5': {
     destino: 'Ciudad de México · Azcapotzalco',
     tracto: { placas: '19-EM-4T', economico: 'T-1066' },
     fecha_hora_servicio: '2026-09-12T09:00:00Z',
-    monto_asegurado: { monto: '760000.00', moneda: 'MXN' },
   },
   'viaje-6': {
     destino: 'Veracruz · Puerto de Veracruz',
     tracto: { placas: '66-FN-3V', economico: 'T-1071' },
     fecha_hora_servicio: '2026-08-28T07:15:00Z',
-    monto_asegurado: { monto: '1320000.00', moneda: 'MXN' },
   },
   'viaje-7': {
     destino: 'Ensenada · Puerto',
     tracto: { placas: '28-GP-6X', economico: 'T-1085' },
     fecha_hora_servicio: '2026-08-30T11:00:00Z',
-    monto_asegurado: { monto: '540000.00', moneda: 'MXN' },
   },
   'viaje-8': {
     destino: 'Toluca · Lerma',
     tracto: { placas: '47-HQ-8Z', economico: 'T-1090' },
     fecha_hora_servicio: '2026-08-25T05:45:00Z',
-    monto_asegurado: { monto: '610000.00', moneda: 'MXN' },
   },
   'viaje-9': {
     destino: 'Nuevo Laredo · Aduana',
     tracto: { placas: '90-IR-2B', economico: 'T-1103' },
     fecha_hora_servicio: '2026-09-07T10:20:00Z',
-    monto_asegurado: { monto: '1480000.00', moneda: 'MXN' },
   },
   'viaje-10': {
     destino: 'Cancún · Zona Industrial',
     tracto: { placas: '12-JS-5C', economico: 'T-1117' },
     fecha_hora_servicio: '2026-09-06T16:40:00Z',
-    monto_asegurado: { monto: '830000.00', moneda: 'MXN' },
   },
   'viaje-11': {
     destino: 'San Luis Potosí · Logistik',
     tracto: { placas: '38-KT-9D', economico: 'T-1124' },
     fecha_hora_servicio: '2026-09-08T04:30:00Z',
-    monto_asegurado: { monto: '1100000.00', moneda: 'MXN' },
   },
   'viaje-12': {
     destino: 'Aguascalientes · Parque Industrial',
     tracto: { placas: '75-LU-1E', economico: 'T-1138' },
     fecha_hora_servicio: '2026-09-08T08:00:00Z',
-    monto_asegurado: { monto: '970000.00', moneda: 'MXN' },
   },
   'viaje-13': {
     destino: 'Chihuahua · Nave 4',
     tracto: { placas: '61-MV-6F', economico: 'T-1142' },
     fecha_hora_servicio: '2026-09-08T12:10:00Z',
-    monto_asegurado: { monto: '2050000.00', moneda: 'MXN' },
   },
   'viaje-14': {
     destino: 'Monterrey · Santa Catarina',
     tracto: { placas: '24-NW-3G', economico: 'T-1156' },
     fecha_hora_servicio: '2026-09-06T09:25:00Z',
-    monto_asegurado: { monto: '1260000.00', moneda: 'MXN' },
   },
   'viaje-15': {
     destino: 'Mérida · Umán',
     tracto: { placas: '55-OX-7H', economico: 'T-1160' },
     fecha_hora_servicio: '2026-09-02T14:00:00Z',
-    monto_asegurado: { monto: '430000.00', moneda: 'MXN' },
   },
 };
+
+/** Día calendario (`YYYY-MM-DD`) de hoy más `dias`, en `America/Mexico_City` (la zona de la vigencia). */
+function diaMexico(dias: number): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Mexico_City',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(Date.now() + dias * 86_400_000));
+}
+
+/*
+ * Solicitudes (V2, ADR 38), en la forma `Solicitud` de tracer.53 pero SOLO con los campos que
+ * lee el portal (`SolicitudResumen`). BRECHA DE VERSIÓN: el portal tiene fijado tracer.37, que
+ * no define solicitudes; ver `src/lib/api/solicitudes.ts`.
+ *
+ * Las vigencias son RELATIVAS a hoy (en la zona de la vigencia) para que el mock nunca caduque:
+ * tres cotizaciones por revisar (`COTIZADO`) que vencen en 3, 9 y 12 días, más una solicitud en
+ * cada uno de otros tres estados, para comprobar que el filtro `?estado=COTIZADO` las excluye.
+ */
+export function solicitudesWire(): readonly {
+  id: string;
+  estado: string;
+  cotizacion: { monto: string; moneda: string; vigente_hasta: string } | null;
+}[] {
+  return [
+    { id: 'solicitud-1', estado: 'SOLICITADO', cotizacion: null },
+    {
+      id: 'solicitud-2',
+      estado: 'COTIZADO',
+      cotizacion: { monto: '18500.00', moneda: 'MXN', vigente_hasta: diaMexico(9) },
+    },
+    {
+      id: 'solicitud-3',
+      estado: 'COTIZADO',
+      cotizacion: { monto: '9200.00', moneda: 'MXN', vigente_hasta: diaMexico(3) },
+    },
+    {
+      id: 'solicitud-4',
+      estado: 'PAGADO',
+      cotizacion: { monto: '24000.00', moneda: 'MXN', vigente_hasta: diaMexico(5) },
+    },
+    {
+      id: 'solicitud-5',
+      estado: 'COTIZADO',
+      cotizacion: { monto: '31000.00', moneda: 'MXN', vigente_hasta: diaMexico(12) },
+    },
+    {
+      id: 'solicitud-6',
+      estado: 'VENCIDA',
+      cotizacion: { monto: '7600.00', moneda: 'MXN', vigente_hasta: diaMexico(-4) },
+    },
+  ];
+}
 
 export const viajeDetalleWire: Record<string, Json> = {
   // Forma de contrato `ViajeSeguimiento`: {id, hito, eta, incidencias}. Vista curada

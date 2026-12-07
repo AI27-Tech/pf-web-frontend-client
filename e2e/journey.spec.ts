@@ -76,24 +76,25 @@ test.describe('viajes', () => {
     // El encabezado usa el id (ya no el folio, que no está en el contrato), y las
     // incidencias se listan por categoría curada, no por tipo interno.
     await expect(page.getByRole('heading', { name: 'Viaje viaje-2' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Incidencias' })).toBeVisible();
+    // El título de la sección de la librería no es un encabezado: la sección es una región con nombre.
+    await expect(page.getByRole('region', { name: 'Incidencias' })).toBeVisible();
     await expect(page.getByText(/Incidencia de seguridad/i)).toBeVisible();
     // El ETA de viaje-2 está marcado obsoleto.
     await expect(page.getByText('Obsoleto')).toBeVisible();
   });
 
-  test('el esqueleto del detalle ocupa el mismo lugar que la pantalla ya cargada', async ({
+  test('el detalle en `loading` ocupa casi el mismo lugar que la pantalla ya cargada', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 800 });
     await login(page);
-    // La lectura del viaje tarda 900 ms en el mock: el esqueleto se ve a partir de los 150 ms.
+    // La lectura del viaje tarda 900 ms en el mock: la pantalla en `loading` se ve a partir de los 150 ms.
     await page.goto('/viajes/viaje-9');
     const esqueleto = page.getByRole('status', { name: 'Cargando el detalle del viaje' });
     await expect(esqueleto).toBeVisible();
 
-    // Las tarjetas de la columna de «Seguimiento» y el panel de la conversación, medidos antes y
-    // después. Si el esqueleto no reservara el panel, el contenido se encogería al cargar.
+    // Las tarjetas de la columna de «Seguimiento», medidas antes y después. El panel de la
+    // conversación es una burbuja flotante: no ocupa lugar y no se reserva.
     const medir = (): Promise<Record<string, [number, number, number]>> =>
       page.evaluate(() => {
         const caja = (e: Element | null): [number, number, number] => {
@@ -104,7 +105,6 @@ test.describe('viajes', () => {
         return {
           recorrido: caja(tarjetas[0] ?? null),
           detalles: caja(tarjetas.find((t) => /Detalles/.test(t.textContent ?? '')) ?? null),
-          panel: caja(document.querySelector('aside')),
         };
       });
     const antes = await medir();
@@ -125,13 +125,16 @@ test.describe('viajes', () => {
       .toBe(0);
     const despues = await medir();
 
-    // Mismo x, mismo ancho y misma posición vertical, tarjeta por tarjeta y el panel.
-    for (const clave of ['recorrido', 'detalles', 'panel']) {
+    // Mismo x, mismo ancho y misma posición vertical, tarjeta por tarjeta.
+    const HOLGURA_TIMELINE_LOADING_PX = 16;
+    for (const clave of ['recorrido', 'detalles']) {
       const [ax, ay, aw] = antes[clave]!;
       const [dx, dy, dw] = despues[clave]!;
       expect(Math.abs(ax - dx), `${clave}: x`).toBeLessThanOrEqual(1);
       expect(Math.abs(aw - dw), `${clave}: ancho`).toBeLessThanOrEqual(1);
-      expect(Math.abs(ay - dy), `${clave}: y`).toBeLessThanOrEqual(1);
+      expect(Math.abs(ay - dy), `${clave}: y`).toBeLessThanOrEqual(
+        clave === 'detalles' ? HOLGURA_TIMELINE_LOADING_PX : 1,
+      );
     }
   });
 

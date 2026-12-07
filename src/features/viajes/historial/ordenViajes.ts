@@ -49,14 +49,6 @@ export interface Orden {
 
 export type IndicadorDe = (viajeId: string) => IndicadorViaje | null;
 
-/**
- * Al pulsar una columna: sin orden -> ascendente -> descendente -> sin orden
- */
-export function siguienteOrden(actual: Orden | null, clave: ClaveOrden): Orden | null {
-  if (actual === null || actual.clave !== clave) return { clave, direccion: 'asc' };
-  return actual.direccion === 'asc' ? { clave, direccion: 'desc' } : null;
-}
-
 const COLACION = new Intl.Collator('es-MX', { numeric: true, sensitivity: 'base' });
 
 /** Posición de cada indicador en orden ascendente: rojo, amarillo, nada. */

@@ -11,9 +11,10 @@ import { Stack } from '@ai27-tech/ui';
 import { PageHeader } from '@/components/ui/PageHeader';
 import type { ViajeResumen } from '@/lib/contracts';
 import type { ClavePaso } from '@/features/viajes/pasosViaje';
-import { HistorialSkeleton } from './HistorialSkeleton';
 import { HistorialStats } from './HistorialStats';
 import { HistorialViajesTable } from './HistorialViajesTable';
+import { CLASE_RESUMEN } from './resumenVisible';
+import { useCotizacionesPorRevisar } from './useCotizacionesPorRevisar';
 import { useIncidenciasActuales } from './useIncidenciasActuales';
 
 export function HistorialViajesSection({
@@ -27,7 +28,10 @@ export function HistorialViajesSection({
   readonly cargando?: boolean;
 }) {
   const actuales = useIncidenciasActuales(viajes);
+  const cotizaciones = useCotizacionesPorRevisar();
   const listas = !cargando && actuales.estado === 'listo' ? actuales : null;
+
+  const enCarga = listas === null;
 
   return (
     <Stack gap={6}>
@@ -35,14 +39,22 @@ export function HistorialViajesSection({
         title="Historial de Viajes"
         description="Consulta los registros detallados de todas las operaciones logísticas y reportes de seguridad asociados."
       />
-      {listas === null ? (
-        <HistorialSkeleton />
-      ) : (
-        <>
-          {viajes.length > 0 && <HistorialStats viajes={viajes} actuales={listas} />}
-          <HistorialViajesTable viajes={viajes} estado={estado} />
-        </>
-      )}
+      <Stack
+        gap={6}
+        {...(enCarga ? { role: 'status', 'aria-label': 'Cargando historial de viajes' } : {})}
+      >
+        {(enCarga || viajes.length > 0) && (
+          <div className={CLASE_RESUMEN}>
+            <HistorialStats
+              viajes={viajes}
+              actuales={listas ?? undefined}
+              cotizaciones={cotizaciones}
+              cargando={enCarga}
+            />
+          </div>
+        )}
+        <HistorialViajesTable viajes={viajes} estado={estado} cargando={enCarga} />
+      </Stack>
     </Stack>
   );
 }

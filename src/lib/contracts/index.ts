@@ -46,6 +46,9 @@ export type { Eta } from './eta';
 
 export type {
   ViajeResumen,
+  EstadoSolicitud,
+  CotizacionSolicitud,
+  SolicitudResumen,
   ViajeSeguimiento,
   HitoCliente,
   IncidenciaCurada,

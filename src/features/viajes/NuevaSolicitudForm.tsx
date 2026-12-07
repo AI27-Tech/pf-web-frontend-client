@@ -140,7 +140,7 @@ const SIN_ELEGIR = 'Selecciona un tipo';
 const REVEAL_FORMULARIO_MS = 0;
 const REVEAL_RESUMEN_MS = 120;
 
-export function NuevaSolicitudForm() {
+export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: boolean }) {
   const navigate = useNavigate();
 
   const [origen, setOrigen] = useState('');
@@ -315,12 +315,13 @@ export function NuevaSolicitudForm() {
 
   return (
     <div className="grid w-full items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <Reveal delay={REVEAL_FORMULARIO_MS}>
+      <Reveal inactive={cargando} delay={REVEAL_FORMULARIO_MS}>
         <Card variant="outlined" padding="lg" className="w-full">
           <CardBody>
             <Form
               id={ID_FORMULARIO}
               className="solicitud-form"
+              loading={cargando}
               onSubmit={(event) => void onSubmit(event)}
               noValidate
             >
@@ -388,6 +389,7 @@ export function NuevaSolicitudForm() {
                       label="Seguimiento con múltiples destinos"
                       size="sm"
                       checked={conParadas}
+                      disabled={cargando}
                       onChange={(event) => alternarParadas(event.target.checked)}
                     />
                   </div>
@@ -420,6 +422,7 @@ export function NuevaSolicitudForm() {
                   label="Agregar sobreescolta"
                   size="sm"
                   checked={conSobreescolta}
+                  disabled={cargando}
                   onChange={(event) => alternarSobreescolta(event.target.checked)}
                 />
                 {conSobreescolta && (
@@ -469,7 +472,7 @@ export function NuevaSolicitudForm() {
         también lo dispara porque es el botón de envío asociado al formulario.
       */}
 
-      <Reveal delay={REVEAL_RESUMEN_MS} className="lg:sticky lg:top-6">
+      <Reveal inactive={cargando} delay={REVEAL_RESUMEN_MS} className="lg:sticky lg:top-6">
         <Stack gap={4}>
           <SolicitudVistaPrevia
             origen={origen}
@@ -479,6 +482,7 @@ export function NuevaSolicitudForm() {
             tipoEscolta={etiquetaEscolta(tipoEscolta)}
             sobreescolta={conSobreescolta ? etiquetaEscolta(tipoSobreescolta) : 'No'}
             fechaHora={fechaHora.estado === 'valido' ? fechaHora.iso : ''}
+            cargando={cargando}
           />
 
           {error !== null && <Alert variant="danger">{error}</Alert>}
@@ -487,7 +491,7 @@ export function NuevaSolicitudForm() {
             type="submit"
             form={ID_FORMULARIO}
             loading={pending}
-            disabled={!puedeEnviar}
+            disabled={!puedeEnviar || cargando}
             fullWidth
           >
             {pending ? 'Enviando' : 'Solicitar servicio'}

@@ -61,3 +61,8 @@
   justify-content: center;
   text-align: center;
 }
+
+.recorrido-viaje [data-orientation='horizontal'][data-align] div[aria-busy='true'] {
+  padding-inline: 0;
+  justify-content: space-around;
+}

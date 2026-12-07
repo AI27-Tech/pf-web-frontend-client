@@ -9,7 +9,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { PageHeader, Stack } from '@ai27-tech/ui';
 import { NuevaSolicitudForm } from '@/features/viajes/NuevaSolicitudForm';
-import { NuevaSolicitudSkeleton } from '@/features/viajes/NuevaSolicitudSkeleton';
 
 export const Route = createFileRoute('/_private/viajes/new')({
   /*
@@ -43,7 +42,7 @@ function NuevoViajePendiente() {
   return (
     <Stack gap={6} className="mx-auto w-full max-w-6xl">
       <PageHeader title={TITULO} description={DESCRIPCION} />
-      <NuevaSolicitudSkeleton />
+      <NuevaSolicitudForm cargando />
     </Stack>
   );
 }

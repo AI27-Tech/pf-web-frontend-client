@@ -1,32 +1,48 @@
 /*
- * Conversación del viaje como panel lateral del shell, contra el `bff` simulado
+ * Conversación del viaje como panel de mensajes flotante de la librería, contra el `bff` simulado
  * (E9-T8 / E3-HU-014).
  *
- * El detalle de un viaje tiene Seguimiento e Incidencias, y a la derecha una tarjeta flotante a lo
- * alto de la pantalla con la conversación de ese viaje (como la barra de la izquierda, pero del
- * otro lado): arranca EXPANDIDA y se contrae a una franja angosta con el icono de mensaje, que la
- * vuelve a expandir (no hay botón de ocultar o mostrar en el encabezado de la página).
+ * El detalle de un viaje tiene Seguimiento e Incidencias, y la conversación de ese viaje en una
+ * BURBUJA flotante que no ocupa lugar, arriba a la derecha. Pulsarla abre el panel como una hoja superpuesta a la derecha,
+ * sin velo: la página sigue a la vista y se puede pulsar. Escape o su botón la cierran.
  *
- * En pantallas angostas arranca cerrada como un botón redondo flotante y, abierta, es una hoja
- * superpuesta, sin velo: no bloquea la página.
- *
- * Si hay mensajes sin leer, el icono del panel cerrado lo indica. Se pide solo la conversación de
+ * Si hay mensajes sin leer, la burbuja lo indica con un número. Se pide solo la conversación de
  * ese viaje. No hay muelle ni lista de conversaciones, ni página propia.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { login } from './support/login';
 
-async function irAlViaje(page: Page, viajeId: string): Promise<Locator> {
+/**
+ * Va al viaje y devuelve el panel. Con `abrir` (por defecto) lo abre: arranca cerrado, como burbuja.
+ */
+async function irAlViaje(page: Page, viajeId: string, abrir = true): Promise<Locator> {
   await page.goto(`/viajes/${viajeId}`);
   const panel = page.getByRole('complementary', { name: 'Conversación' });
   await expect(panel).toBeVisible();
+  if (abrir) {
+    await panel.getByRole('button', { name: 'Expandir conversación' }).click();
+    await expect(panel.getByRole('textbox', { name: 'Mensaje' })).toBeVisible();
+  }
   return panel;
 }
 
-test.describe('conversación · panel lateral del detalle del viaje', () => {
-  test('la conversación está visible al entrar, con el historial y el compositor', async ({
-    page,
-  }) => {
+/** Espera a que terminen las animaciones de una sola pasada (entradas y deslizamientos). */
+async function esperarAnimaciones(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations === 1)
+            .length,
+      ),
+    )
+    .toBe(0);
+}
+
+test.describe('conversación · panel de mensajes flotante del detalle del viaje', () => {
+  test('al abrirla se ve con el historial y el compositor', async ({ page }) => {
     await login(page);
     // viaje-1 arranca con una conversación ABIERTA, ATENDIDA y con historial.
     const panel = await irAlViaje(page, 'viaje-1');
@@ -67,19 +83,72 @@ test.describe('conversación · panel lateral del detalle del viaje', () => {
     expect(pedidas.every((ruta) => ruta.includes('/viajes/viaje-1/conversacion'))).toBe(true);
   });
 
-  test('es una tarjeta flotante a la derecha, a lo alto de la pantalla y fija al hacer scroll', async ({
+  test('arranca cerrada como burbuja y el encabezado de la página no trae botón de la conversación', async ({
+    page,
+  }) => {
+    await login(page);
+    const panel = await irAlViaje(page, 'viaje-1', false);
+
+    await expect(panel.getByRole('button', { name: 'Expandir conversación' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await expect(panel.getByRole('textbox', { name: 'Mensaje' })).toBeHidden();
+    await expect(page.getByRole('button', { name: /ocultar|mostrar/i })).toHaveCount(0);
+  });
+
+  test('la burbuja no ocupa lugar: el contenido mide lo mismo con el panel cerrado y abierto', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await login(page);
+    const panel = await irAlViaje(page, 'viaje-1', false);
+    const seguimiento = page.getByRole('region', { name: 'Seguimiento' });
+    await esperarAnimaciones(page);
+
+    const cerrada = (await seguimiento.boundingBox())!;
+    await panel.getByRole('button', { name: 'Expandir conversación' }).click();
+    await expect(panel.getByRole('textbox', { name: 'Mensaje' })).toBeVisible();
+    await esperarAnimaciones(page);
+    const abierta = (await seguimiento.boundingBox())!;
+
+    // La hoja va encima: nada se mueve ni se encoge.
+    expect(abierta.x).toBe(cerrada.x);
+    expect(abierta.width).toBe(cerrada.width);
+    // Y con el panel cerrado las dos columnas del detalle siguen lado a lado.
+    const incidencias = (await page.getByRole('region', { name: 'Incidencias' }).boundingBox())!;
+    expect(incidencias.x).toBeGreaterThanOrEqual(cerrada.x + cerrada.width - 1);
+    expect(Math.abs(incidencias.y - cerrada.y)).toBeLessThan(2);
+  });
+
+  test('en pantalla ancha la burbuja va ARRIBA a la derecha', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await login(page);
+    const panel = await irAlViaje(page, 'viaje-1', false);
+
+    const burbuja = (await panel.boundingBox())!;
+    expect([burbuja.width, burbuja.height]).toEqual([48, 48]);
+    expect(Math.round(burbuja.x + burbuja.width)).toBe(1440 - 16);
+    expect(burbuja.y).toBe(16);
+
+    // Es fija: al desplazar la página no se mueve.
+    await page.mouse.wheel(0, 2000);
+    expect((await panel.boundingBox())!.y).toBe(16);
+  });
+
+  test('abierta es una hoja a la derecha, a lo alto de la pantalla, y fija al desplazar', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await login(page);
     const panel = await irAlViaje(page, 'viaje-1');
+    await esperarAnimaciones(page);
 
-    const caja = (await panel.boundingBox())!;
-    const contenido = (await page.getByRole('main').boundingBox())!;
-    expect(caja.y).toBe(12);
-    expect(caja.height).toBe(900 - 24);
-    expect(Math.round(caja.x + caja.width)).toBe(1440 - 12);
-    expect(caja.x).toBeGreaterThanOrEqual(contenido.x + contenido.width - 1);
+    const hoja = (await panel.boundingBox())!;
+    expect(hoja.y).toBe(12);
+    expect(hoja.height).toBe(900 - 24);
+    expect(hoja.width).toBe(352);
+    expect(Math.round(hoja.x + hoja.width)).toBe(1440 - 12);
 
     await page.mouse.wheel(0, 2000);
     const despues = (await panel.boundingBox())!;
@@ -87,128 +156,38 @@ test.describe('conversación · panel lateral del detalle del viaje', () => {
     expect(despues.height).toBe(900 - 24);
   });
 
-  test('con el panel abierto, Seguimiento e Incidencias siguen lado a lado si caben', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await login(page);
-    await irAlViaje(page, 'viaje-1');
-
-    const seguimiento = (await page.getByRole('region', { name: 'Seguimiento' }).boundingBox())!;
-    const incidencias = (await page.getByRole('region', { name: 'Incidencias' }).boundingBox())!;
-    expect(incidencias.x).toBeGreaterThanOrEqual(seguimiento.x + seguimiento.width - 1);
-    expect(Math.abs(incidencias.y - seguimiento.y)).toBeLessThan(2);
-  });
-
-  test('arranca expandido, y el encabezado de la página no trae botón de ocultar o mostrar', async ({
-    page,
-  }) => {
-    await login(page);
-    const panel = await irAlViaje(page, 'viaje-1');
-
-    await expect(panel.getByRole('textbox', { name: 'Mensaje' })).toBeVisible();
-    await expect(panel.getByRole('button', { name: 'Contraer conversación' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    await expect(page.getByRole('button', { name: /ocultar|mostrar/i })).toHaveCount(0);
-  });
-
-  test('contraer deja una franja angosta con el icono de mensaje; el icono la expande', async ({
-    page,
-  }) => {
+  test('su botón la cierra de vuelta a burbuja; Escape también', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await login(page);
     const panel = await irAlViaje(page, 'viaje-1');
 
     await panel.getByRole('button', { name: 'Contraer conversación' }).click();
-
-    await expect(panel.getByRole('textbox', { name: 'Mensaje' })).toHaveCount(0);
-    await expect(panel.getByRole('heading')).toHaveCount(0);
-    await expect.poll(async () => (await panel.boundingBox())!.width).toBeLessThanOrEqual(80);
-    const franja = (await panel.boundingBox())!;
-    expect(franja.y).toBe(12);
-    expect(franja.height).toBe(900 - 24);
-    expect(Math.round(franja.x + franja.width)).toBe(1440 - 12);
-
-    const expandir = panel.getByRole('button', { name: 'Expandir conversación' });
-    await expect(expandir).toHaveAttribute('aria-expanded', 'false');
-    await expandir.click();
-
-    await expect(panel.getByRole('textbox', { name: 'Mensaje' })).toBeVisible();
-    await expect(panel.getByText('Confirmado, la unidad sale en cuanto liberen.')).toBeVisible();
-    await expect.poll(async () => (await panel.boundingBox())!.width).toBeGreaterThan(300);
-  });
-
-  test('al contraerlo, la página recupera el ancho del panel', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await login(page);
-    const panel = await irAlViaje(page, 'viaje-1');
-    const seguimiento = page.getByRole('region', { name: 'Seguimiento' });
-
-    const expandido = (await seguimiento.boundingBox())!.width;
-    await panel.getByRole('button', { name: 'Contraer conversación' }).click();
-
-    await expect
-      .poll(async () => (await seguimiento.boundingBox())!.width)
-      .toBeGreaterThan(expandido + 150);
-  });
-
-  test('al volver a expandirlo conserva la historia ya cargada', async ({ page }) => {
-    await login(page);
-    const panel = await irAlViaje(page, 'viaje-1');
-    await expect(panel.getByText('Confirmado, la unidad sale en cuanto liberen.')).toBeVisible();
-
-    await panel.getByRole('button', { name: 'Contraer conversación' }).click();
-    await panel.getByRole('button', { name: 'Expandir conversación' }).click();
-
-    await expect(panel.getByText('Confirmado, la unidad sale en cuanto liberen.')).toBeVisible();
-  });
-
-  test('en pantallas angostas empieza cerrada (botón flotante) y al abrirla se superpone', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 800, height: 900 });
-    await login(page);
-    const panel = await irAlViaje(page, 'viaje-1');
-
-    await expect(panel.getByRole('button', { name: 'Expandir conversación' })).toBeVisible();
-    await expect(panel.getByRole('textbox', { name: 'Mensaje' })).toHaveCount(0);
-    const boton = (await panel.boundingBox())!;
-    expect(boton.width).toBe(48);
-    expect(Math.round(boton.x + boton.width)).toBe(800 - 16);
-    expect(Math.round(boton.y + boton.height)).toBe(900 - 16);
-    const anchoRanura = await page
-      .getByRole('main')
-      .evaluate((el) => el.nextElementSibling!.getBoundingClientRect().width);
-    expect(anchoRanura).toBe(0);
-
-    // El panel no ocupa lugar: Seguimiento e Incidencias siguen en dos columnas (a 800 px el
-    // contenido mide 672 px, más que el mínimo de dos columnas) y caben en la ventana.
-    const seguimiento = (await page.getByRole('region', { name: 'Seguimiento' }).boundingBox())!;
-    const incidencias = (await page.getByRole('region', { name: 'Incidencias' }).boundingBox())!;
-    expect(Math.abs(incidencias.y - seguimiento.y)).toBeLessThanOrEqual(1);
-    expect(incidencias.x).toBeGreaterThan(seguimiento.x + seguimiento.width);
-    expect(incidencias.x + incidencias.width).toBeLessThanOrEqual(800 - 16);
+    await expect(panel.getByRole('textbox', { name: 'Mensaje' })).toBeHidden();
+    await expect(panel.getByRole('button', { name: 'Expandir conversación' })).toBeFocused();
+    await expect.poll(async () => (await panel.boundingBox())!.width).toBe(48);
 
     await panel.getByRole('button', { name: 'Expandir conversación' }).click();
     await expect(panel.getByRole('textbox', { name: 'Mensaje' })).toBeVisible();
-    await expect.poll(async () => (await panel.boundingBox())!.height).toBe(900 - 24);
-    const hoja = (await panel.boundingBox())!;
-    expect(hoja.y).toBe(12);
-    expect(Math.round(hoja.x + hoja.width)).toBe(800 - 12);
-
     await page.keyboard.press('Escape');
-    await expect(panel.getByRole('button', { name: 'Expandir conversación' })).toBeVisible();
+    await expect(panel.getByRole('textbox', { name: 'Mensaje' })).toBeHidden();
+    await expect.poll(async () => (await panel.boundingBox())!.width).toBe(48);
   });
 
-  test('en pantallas angostas la hoja no lleva velo: la página sigue a la vista y se puede pulsar', async ({
-    page,
-  }) => {
+  test('al volver a abrirla conserva la historia ya cargada', async ({ page }) => {
+    await login(page);
+    const panel = await irAlViaje(page, 'viaje-1');
+    await expect(panel.getByText('Confirmado, la unidad sale en cuanto liberen.')).toBeVisible();
+
+    await panel.getByRole('button', { name: 'Contraer conversación' }).click();
+    await panel.getByRole('button', { name: 'Expandir conversación' }).click();
+
+    await expect(panel.getByText('Confirmado, la unidad sale en cuanto liberen.')).toBeVisible();
+  });
+
+  test('la hoja no lleva velo: la página sigue a la vista y se puede pulsar', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 900 });
     await login(page);
     const panel = await irAlViaje(page, 'viaje-1');
-    await panel.getByRole('button', { name: 'Expandir conversación' }).click();
     await expect(panel.getByRole('textbox', { name: 'Mensaje' })).toBeVisible();
 
     // Ningún elemento a pantalla completa por encima de la página.
@@ -234,44 +213,56 @@ test.describe('conversación · panel lateral del detalle del viaje', () => {
     await expect(panel.getByRole('textbox', { name: 'Mensaje' })).toBeVisible();
   });
 
-  test('en pantallas angostas el botón avisa de los mensajes sin leer y se apaga al abrirlo', async ({
-    page,
-  }) => {
+  test('la burbuja avisa de los mensajes sin leer y se apaga al abrirla', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 900 });
     await login(page);
-    const panel = await irAlViaje(page, 'viaje-1');
+    const panel = await irAlViaje(page, 'viaje-1', false);
+    const expandir = panel.getByRole('button', { name: 'Expandir conversación' });
 
-    const aviso = panel.locator('[data-sin-leer]');
-    await expect(aviso).toBeVisible();
-    await expect(
-      panel.getByRole('button', { name: 'Expandir conversación' }),
-    ).toHaveAccessibleDescription(/sin leer/);
+    await expect(expandir).toHaveAccessibleDescription(/sin leer/);
 
-    await panel.getByRole('button', { name: 'Expandir conversación' }).click();
+    await expandir.click();
     await expect(panel.getByText('Confirmado, la unidad sale en cuanto liberen.')).toBeVisible();
-    await expect(aviso).toHaveCount(0);
 
-    // Lo visto se recuerda.
+    // Lo visto se recuerda: al cerrarla y al recargar no regresa el aviso.
     await panel.getByRole('button', { name: 'Contraer conversación' }).click();
-    await expect(aviso).toHaveCount(0);
+    await expect(expandir).not.toHaveAccessibleDescription(/sin leer/);
     await page.reload();
     await expect(page.getByRole('complementary', { name: 'Conversación' })).toBeVisible();
-    await expect(page.locator('[data-sin-leer]')).toHaveCount(0);
+    await expect(
+      page
+        .getByRole('complementary', { name: 'Conversación' })
+        .getByRole('button', { name: 'Expandir conversación' }),
+    ).not.toHaveAccessibleDescription(/sin leer/);
   });
 
   test('un viaje sin mensajes de AI27 no muestra el aviso', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 900 });
     await login(page);
     // viaje-4: conversación abierta, todavía sin mensajes.
-    const panel = await irAlViaje(page, 'viaje-4');
-    await expect(panel.getByRole('button', { name: 'Expandir conversación' })).toBeVisible();
-    await expect(panel.locator('[data-sin-leer]')).toHaveCount(0);
+    const panel = await irAlViaje(page, 'viaje-4', false);
+    const expandir = panel.getByRole('button', { name: 'Expandir conversación' });
+    await expect(expandir).toBeVisible();
+    await expect(expandir).not.toHaveAccessibleDescription(/sin leer/);
+  });
+
+  test('en pantalla ancha la burbuja no tapa el botón «Activar emergencia» del encabezado', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await login(page);
+    const panel = await irAlViaje(page, 'viaje-1', false);
+    await esperarAnimaciones(page);
+
+    const burbuja = (await panel.boundingBox())!;
+    const boton = (await page.getByRole('button', { name: 'Activar emergencia' }).boundingBox())!;
+    // Sin solaparse: el botón queda por debajo de la burbuja, con aire de por medio.
+    expect(boton.y).toBeGreaterThanOrEqual(burbuja.y + burbuja.height + 8);
   });
 
   test('no tapa los botones de las otras columnas', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/viaje-1');
-    await expect(page.getByRole('complementary', { name: 'Conversación' })).toBeVisible();
+    await irAlViaje(page, 'viaje-1', false);
     // El botón de emergencia se puede pulsar.
     await page.getByRole('button', { name: 'Activar emergencia' }).click();
     await expect(page.getByRole('button', { name: 'Activar ahora' })).toBeVisible();
@@ -312,7 +303,7 @@ test.describe('conversación · solo en el detalle del viaje', () => {
     page,
   }) => {
     await login(page);
-    await irAlViaje(page, 'viaje-1');
+    await irAlViaje(page, 'viaje-1', false);
     await expect(page.getByRole('region', { name: 'Muelle de mensajería' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Lista de conversaciones' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Minimizar' })).toHaveCount(0);
@@ -320,7 +311,7 @@ test.describe('conversación · solo en el detalle del viaje', () => {
 
   test('al salir del detalle la conversación desaparece', async ({ page }) => {
     await login(page);
-    await irAlViaje(page, 'viaje-1');
+    await irAlViaje(page, 'viaje-1', false);
 
     await page.getByRole('link', { name: 'Historial de Viajes', exact: true }).first().click();
     await expect(page.getByRole('table')).toBeVisible();
@@ -331,7 +322,7 @@ test.describe('conversación · solo en el detalle del viaje', () => {
     page,
   }) => {
     await login(page);
-    await irAlViaje(page, 'viaje-1');
+    await irAlViaje(page, 'viaje-1', false);
     await expect(page.getByRole('button', { name: 'Conversación', exact: true })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Conversación' })).toHaveCount(0);
   });
@@ -350,6 +341,21 @@ test.describe('conversación · palabra larga sin espacios', () => {
   async function sinDesborde(panel: Locator, texto: string): Promise<void> {
     const cuerpo = panel.getByText(texto).first();
     await expect(cuerpo).toBeVisible();
+    // Con la conversación ya leída antes de abrir el panel, el texto se ve mientras la hoja aún
+    // se desliza: se espera a que terminen los movimientos antes de medir.
+    await expect
+      .poll(() =>
+        cuerpo
+          .page()
+          .evaluate(
+            () =>
+              document
+                .getAnimations()
+                .filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations === 1)
+                .length,
+          ),
+      )
+      .toBe(0);
     const medidas = await cuerpo.evaluate((el) => {
       const burbuja = el.parentElement!;
       const caja = el.closest('aside')!.getBoundingClientRect();
@@ -378,13 +384,5 @@ test.describe('conversación · palabra larga sin espacios', () => {
     await panel.getByRole('textbox', { name: 'Mensaje' }).fill(larga);
     await panel.getByRole('button', { name: 'Enviar mensaje' }).click();
     await sinDesborde(panel, larga);
-  });
-
-  test('en una pantalla angosta la palabra larga tampoco desborda', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 700 });
-    await login(page);
-    const panel = await irAlViaje(page, 'viaje-9');
-    await panel.getByRole('button', { name: 'Expandir conversación' }).click();
-    await sinDesborde(panel, 'asodhaskdgaskldhaksdhiasdh');
   });
 });

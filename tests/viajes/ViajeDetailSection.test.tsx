@@ -15,7 +15,7 @@
  * fabrica una forma propia del portal.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type {
@@ -30,7 +30,6 @@ import { ViajeDetailSection } from '@/features/viajes/ViajeDetailSection';
 import { renderConRouter } from '../support/router';
 import { makeTestQueryClient } from '../support/query';
 import { ETIQUETA_AI27 } from '@/features/conversacion/mensajeria';
-import { ConRanuraPanelLateral } from '../support/panelLateral';
 
 async function render(ui: React.ReactElement): Promise<void> {
   renderConRouter(ui);
@@ -656,7 +655,7 @@ describe('ViajeDetailSection — emergencias en Incidencias', () => {
     expect(aviso).not.toHaveTextContent(/abierta/i);
   });
 
-  it('solo la que sigue en atención parpadea; la resuelta no, y el parpadeo se apaga con movimiento reducido', async () => {
+  it('solo la que sigue en atención parpadea (el `blink` de la librería); la resuelta no', async () => {
     vi.mocked(listEmergencias).mockResolvedValueOnce({
       emergencia_activa: true,
       casos: [EN_ATENCION, RESUELTA],
@@ -667,10 +666,8 @@ describe('ViajeDetailSection — emergencias en Incidencias', () => {
     const [activa, resuelta] = entradasEmergencia() as [HTMLElement, HTMLElement];
     const alertaActiva = activa.firstElementChild as HTMLElement;
     const alertaResuelta = resuelta.firstElementChild as HTMLElement;
-    expect(alertaActiva).toHaveClass('animate-emergencia');
-    // `motion-reduce:animate-none`: con movimiento reducido no parpadea y queda en rojo.
-    expect(alertaActiva).toHaveClass('motion-reduce:animate-none');
-    expect(alertaResuelta).not.toHaveClass('animate-emergencia');
+    expect(alertaActiva).toHaveAttribute('data-blink');
+    expect(alertaResuelta).not.toHaveAttribute('data-blink');
   });
 
   it('las emergencias van antes que las incidencias', async () => {
@@ -770,7 +767,7 @@ describe('ViajeDetailSection — entrada escalonada', () => {
     const entrada = (await within(tarjetaIncidencias()).findByRole('alert')).closest('li')!;
     // Dos elementos distintos, dos animaciones que no se pisan.
     expect(entrada).toHaveClass('animate-reveal');
-    expect(entrada.firstElementChild).toHaveClass('animate-emergencia');
+    expect(entrada.firstElementChild).toHaveAttribute('data-blink');
     expect(entrada.firstElementChild).not.toHaveClass('animate-reveal');
   });
 
@@ -893,7 +890,7 @@ describe('ViajeDetailSection — ruta de navegación', () => {
   });
 });
 
-describe('ViajeDetailSection — panel lateral de la conversación (expandido y contraído)', () => {
+describe('ViajeDetailSection — panel de mensajes flotante (burbuja)', () => {
   const panel = (): HTMLElement => screen.getByRole('complementary', { name: 'Conversación' });
   const rejilla = (): HTMLElement | null =>
     screen.getByRole('region', { name: 'Seguimiento' }).parentElement;
@@ -905,12 +902,10 @@ describe('ViajeDetailSection — panel lateral de la conversación (expandido y 
 
   async function renderConPanel(conversacion?: React.ReactNode): Promise<void> {
     await render(
-      <ConRanuraPanelLateral>
-        <ViajeDetailSection
-          viaje={seguimientoEnEstado('EN_TRANSITO')}
-          {...(conversacion !== undefined ? { conversacion } : {})}
-        />
-      </ConRanuraPanelLateral>,
+      <ViajeDetailSection
+        viaje={seguimientoEnEstado('EN_TRANSITO')}
+        {...(conversacion !== undefined ? { conversacion } : {})}
+      />,
     );
   }
 
@@ -923,65 +918,78 @@ describe('ViajeDetailSection — panel lateral de la conversación (expandido y 
     expect(screen.queryByRole('button', { name: /conversación/i })).not.toBeInTheDocument();
   });
 
-  it('con conversación, el panel arranca EXPANDIDO y vive fuera de la rejilla del detalle', async () => {
+  it('con conversación arranca CERRADO, como burbuja, y fuera de la rejilla y de <main>', async () => {
     await renderConPanel(<p>contenido de la conversación</p>);
 
-    expect(within(panel()).getByText('contenido de la conversación')).toBeInTheDocument();
-    expect(panel()).not.toHaveAttribute('data-collapsed');
-    expect(panel()).toHaveAccessibleName('Conversación');
-    expect(within(panel()).getByRole('heading', { name: ETIQUETA_AI27 })).toBeInTheDocument();
-    expect(within(panel()).getByText('viaje-1')).toBeInTheDocument();
-    // No es una columna de la rejilla: se pinta en la ranura del shell, a un lado de <main>.
+    expect(panel()).toHaveAttribute('data-mode', 'bubble');
+    const expandir = within(panel()).getByRole('button', { name: 'Expandir conversación' });
+    expect(expandir).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('contenido de la conversación')).not.toBeVisible();
+    // Se pinta por portal en <body>: no está dentro del detalle.
     expect(rejilla()).not.toContainElement(panel());
-    expect(screen.getByRole('main')).not.toContainElement(panel());
+    expect(screen.getByRole('region', { name: 'Incidencias' })).not.toContainElement(panel());
+    expect(document.body).toContainElement(panel());
   });
 
-  it('el encabezado de la página ya no trae botón de ocultar o mostrar la conversación', async () => {
+  it('la burbuja va ARRIBA', async () => {
     await renderConPanel(<p>conversación</p>);
 
-    expect(screen.queryByRole('button', { name: /ocultar|mostrar/i })).not.toBeInTheDocument();
-    // El único control está en el propio panel.
+    expect(panel()).toHaveAttribute('data-mode', 'bubble');
+    expect(panel()).toHaveAttribute('data-anchor', 'top');
+  });
+
+  it('abrirlo lo muestra como hoja, con su título, su subtítulo y el contenido', async () => {
+    const user = userEvent.setup();
+    await renderConPanel(<p>contenido de la conversación</p>);
+
+    await user.click(screen.getByRole('button', { name: 'Expandir conversación' }));
+
+    expect(panel()).toHaveAttribute('data-mode', 'sheet');
+    expect(screen.getByText('contenido de la conversación')).toBeVisible();
+    expect(within(panel()).getByRole('heading', { name: ETIQUETA_AI27 })).toBeInTheDocument();
+    expect(within(panel()).getByText('viaje-1')).toBeInTheDocument();
     expect(within(panel()).getByRole('button', { name: 'Contraer conversación' })).toHaveAttribute(
       'aria-expanded',
       'true',
     );
   });
 
-  it('contraer deja una franja con el icono de mensaje y quita el contenido', async () => {
-    const user = userEvent.setup();
-    await renderConPanel(<p>contenido de la conversación</p>);
+  it('el encabezado de la página no trae botones de la conversación', async () => {
+    await renderConPanel(<p>conversación</p>);
 
-    await user.click(screen.getByRole('button', { name: 'Contraer conversación' }));
-
-    // La franja sigue ahí (columna fija), pero sin título ni contenido. El contenido se conserva
-    // montado lo que dura la animación de ancho (300 ms) y luego se retira.
-    expect(panel()).toHaveAttribute('data-collapsed', 'true');
-    await waitFor(() =>
-      expect(screen.queryByText('contenido de la conversación')).not.toBeInTheDocument(),
-    );
-    expect(within(panel()).queryByRole('heading')).not.toBeInTheDocument();
-    const expandir = within(panel()).getByRole('button', { name: 'Expandir conversación' });
-    expect(expandir).toHaveAttribute('aria-expanded', 'false');
-    expect(expandir).toHaveAttribute('aria-controls', panel().id);
-    expect(expandir.querySelector('svg')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: /ocultar|mostrar/i })).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('banner')).queryByRole('button', { name: /conversación/i }),
+    ).toBeNull();
   });
 
-  it('expandir desde la franja regresa el contenido', async () => {
+  it('su botón lo contrae de vuelta a burbuja', async () => {
     const user = userEvent.setup();
     await renderConPanel(<p>contenido de la conversación</p>);
 
-    await user.click(screen.getByRole('button', { name: 'Contraer conversación' }));
     await user.click(screen.getByRole('button', { name: 'Expandir conversación' }));
+    await user.click(screen.getByRole('button', { name: 'Contraer conversación' }));
 
-    expect(panel()).not.toHaveAttribute('data-collapsed');
-    expect(within(panel()).getByText('contenido de la conversación')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Contraer conversación' })).toBeInTheDocument();
+    expect(panel()).toHaveAttribute('data-mode', 'bubble');
+    expect(screen.getByRole('button', { name: 'Expandir conversación' })).toBeInTheDocument();
   });
 
-  it('contraer el panel no toca Seguimiento ni Incidencias', async () => {
+  it('Escape lo cierra mientras está abierto como hoja', async () => {
+    const user = userEvent.setup();
+    await renderConPanel(<p>contenido de la conversación</p>);
+    await user.click(screen.getByRole('button', { name: 'Expandir conversación' }));
+    expect(panel()).toHaveAttribute('data-mode', 'sheet');
+
+    await user.keyboard('{Escape}');
+
+    expect(panel()).toHaveAttribute('data-mode', 'bubble');
+  });
+
+  it('abrir o cerrar el panel no toca Seguimiento ni Incidencias', async () => {
     const user = userEvent.setup();
     await renderConPanel(<p>conversación</p>);
 
+    await user.click(screen.getByRole('button', { name: 'Expandir conversación' }));
     await user.click(screen.getByRole('button', { name: 'Contraer conversación' }));
 
     expect(screen.getByRole('region', { name: 'Seguimiento' })).toBeInTheDocument();
@@ -997,155 +1005,36 @@ describe('ViajeDetailSection — panel lateral de la conversación (expandido y 
     enviadoEn: '2026-10-23T14:00:00Z',
     deCliente,
   });
-  const indicador = (): HTMLElement | null => panel().querySelector('[data-sin-leer]');
+  const expandir = (): HTMLElement => screen.getByRole('button', { name: 'Expandir conversación' });
 
-  describe('mensajes sin leer, con el panel contraído', () => {
+  describe('mensajes sin leer, con el panel cerrado', () => {
     /** Renderiza con el cliente de consulta a la vista, para poder simular un mensaje que llega. */
     async function renderConCliente(): Promise<ReturnType<typeof makeTestQueryClient>> {
       const client = makeTestQueryClient();
       renderConRouter(
-        <ConRanuraPanelLateral>
-          <ViajeDetailSection
-            viaje={seguimientoEnEstado('EN_TRANSITO')}
-            conversacion={<p>conversación</p>}
-          />
-        </ConRanuraPanelLateral>,
+        <ViajeDetailSection
+          viaje={seguimientoEnEstado('EN_TRANSITO')}
+          conversacion={<p>conversación</p>}
+        />,
         client,
       );
       await screen.findByRole('heading', { level: 1 });
       return client;
     }
 
-    /** Hace llegar `nuevos` mientras el panel está contraído y espera a que el aviso lo refleje. */
-    async function llegan(
-      client: ReturnType<typeof makeTestQueryClient>,
-      nuevos: readonly unknown[],
-    ): Promise<void> {
-      mensajes.lista = [...mensajes.lista, ...nuevos];
-      await client.invalidateQueries({ queryKey: ['conversacion-mensajes', 'viaje-1'] });
-    }
-
-    it('abierto no hay indicador, y lo que llega mientras está abierto cuenta como visto', async () => {
-      mensajes.lista = [mensaje(1, false), mensaje(2, false)];
-      await renderConPanel(<p>conversación</p>);
-
-      expect(indicador()).toBeNull();
-      await waitFor(() =>
-        expect(window.localStorage.getItem('ai27.conversacion.visto.viaje-1')).toBe('2'),
-      );
-    });
-
-    it('al contraer sin nada nuevo no hay indicador', async () => {
-      const user = userEvent.setup();
-      mensajes.lista = [mensaje(1, false)];
-      await renderConPanel(<p>conversación</p>);
-      await waitFor(() =>
-        expect(window.localStorage.getItem('ai27.conversacion.visto.viaje-1')).toBe('1'),
-      );
-
-      await user.click(screen.getByRole('button', { name: 'Contraer conversación' }));
-
-      expect(indicador()).toBeNull();
-    });
-
-    it('un mensaje de AI27 que llega con el panel contraído se indica en el icono, en singular', async () => {
-      const user = userEvent.setup();
-      mensajes.lista = [mensaje(1, false)];
-      const client = await renderConCliente();
-      await waitFor(() =>
-        expect(window.localStorage.getItem('ai27.conversacion.visto.viaje-1')).toBe('1'),
-      );
-      await user.click(screen.getByRole('button', { name: 'Contraer conversación' }));
-
-      await llegan(client, [mensaje(2, false)]);
-
-      await waitFor(() => expect(indicador()).not.toBeNull());
-      expect(indicador()).toHaveAttribute('data-sin-leer', '1');
-      // El nombre del botón no cambia; el aviso viaja como su descripción.
-      expect(
-        screen.getByRole('button', { name: 'Expandir conversación' }),
-      ).toHaveAccessibleDescription('1 mensaje sin leer');
-    });
-
-    it('cuenta solo los de AI27 (no los propios) y lo describe en plural', async () => {
-      const user = userEvent.setup();
-      mensajes.lista = [mensaje(1, false)];
-      const client = await renderConCliente();
-      await waitFor(() =>
-        expect(window.localStorage.getItem('ai27.conversacion.visto.viaje-1')).toBe('1'),
-      );
-      await user.click(screen.getByRole('button', { name: 'Contraer conversación' }));
-
-      await llegan(client, [mensaje(2, false), mensaje(3, true), mensaje(4, false)]);
-
-      await waitFor(() => expect(indicador()).toHaveAttribute('data-sin-leer', '2'));
-      expect(
-        screen.getByRole('button', { name: 'Expandir conversación' }),
-      ).toHaveAccessibleDescription('2 mensajes sin leer');
-    });
-
-    it('más de nueve se muestran como "9+"', async () => {
-      const user = userEvent.setup();
-      mensajes.lista = [mensaje(1, false)];
-      const client = await renderConCliente();
-      await waitFor(() =>
-        expect(window.localStorage.getItem('ai27.conversacion.visto.viaje-1')).toBe('1'),
-      );
-      await user.click(screen.getByRole('button', { name: 'Contraer conversación' }));
-
-      await llegan(
-        client,
-        Array.from({ length: 11 }, (_, i) => mensaje(i + 2, false)),
-      );
-
-      await waitFor(() => expect(indicador()).toHaveTextContent('9+'));
-      expect(
-        screen.getByRole('button', { name: 'Expandir conversación' }),
-      ).toHaveAccessibleDescription('11 mensajes sin leer');
-    });
-
-    it('al volver a abrir el panel el indicador desaparece y no regresa al cerrarlo', async () => {
-      const user = userEvent.setup();
-      mensajes.lista = [mensaje(1, false)];
-      const client = await renderConCliente();
-      await waitFor(() =>
-        expect(window.localStorage.getItem('ai27.conversacion.visto.viaje-1')).toBe('1'),
-      );
-      await user.click(screen.getByRole('button', { name: 'Contraer conversación' }));
-      await llegan(client, [mensaje(2, false)]);
-      await waitFor(() => expect(indicador()).not.toBeNull());
-
-      await user.click(screen.getByRole('button', { name: 'Expandir conversación' }));
-      expect(indicador()).toBeNull();
-
-      await user.click(screen.getByRole('button', { name: 'Contraer conversación' }));
-      expect(indicador()).toBeNull();
-      expect(window.localStorage.getItem('ai27.conversacion.visto.viaje-1')).toBe('2');
-    });
-  });
-
-  describe('en pantalla angosta (empieza cerrado)', () => {
-    beforeEach(() => {
-      // Una pantalla angosta: el panel arranca como un botón redondo flotante.
-      vi.stubGlobal(
-        'matchMedia',
-        (consulta: string): MediaQueryList =>
-          ({
-            matches: true,
-            media: consulta,
-            addEventListener: () => undefined,
-            removeEventListener: () => undefined,
-          }) as unknown as MediaQueryList,
-      );
-    });
-    afterEach(() => vi.unstubAllGlobals());
-
-    it('arranca cerrado, y con mensajes de AI27 sin ver lo indica en el botón', async () => {
+    it('con mensajes de AI27 sin ver, la burbuja lo indica con su número', async () => {
       mensajes.lista = [mensaje(1, false), mensaje(2, true), mensaje(3, false)];
       await renderConPanel(<p>conversación</p>);
 
-      expect(panel()).toHaveAttribute('data-collapsed', 'true');
-      await waitFor(() => expect(indicador()).toHaveAttribute('data-sin-leer', '2'));
+      await waitFor(() => expect(expandir()).toHaveAccessibleDescription('2 mensajes sin leer'));
+      expect(screen.getByText('2')).toBeInTheDocument();
+    });
+
+    it('un solo mensaje se describe en singular', async () => {
+      mensajes.lista = [mensaje(1, false)];
+      await renderConPanel(<p>conversación</p>);
+
+      await waitFor(() => expect(expandir()).toHaveAccessibleDescription('1 mensaje sin leer'));
     });
 
     it('lo ya visto en una visita anterior no cuenta; lo posterior sí', async () => {
@@ -1153,35 +1042,51 @@ describe('ViajeDetailSection — panel lateral de la conversación (expandido y 
       mensajes.lista = [mensaje(1, false), mensaje(2, false), mensaje(3, false)];
       await renderConPanel(<p>conversación</p>);
 
-      await waitFor(() => expect(indicador()).toHaveAttribute('data-sin-leer', '1'));
+      await waitFor(() => expect(expandir()).toHaveAccessibleDescription('1 mensaje sin leer'));
     });
 
     it('sin mensajes de AI27 no hay indicador', async () => {
       mensajes.lista = [mensaje(1, true)];
       await renderConPanel(<p>conversación</p>);
 
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Expandir conversación' })).toBeInTheDocument(),
-      );
-      expect(indicador()).toBeNull();
+      await waitFor(() => expect(expandir()).toBeInTheDocument());
+      expect(expandir()).not.toHaveAccessibleDescription();
     });
 
-    it('abrirlo apaga el indicador y lo visto se recuerda; Escape lo cierra', async () => {
+    it('más de nueve se muestran como "9+"', async () => {
+      mensajes.lista = Array.from({ length: 11 }, (_, i) => mensaje(i + 1, false));
+      await renderConPanel(<p>conversación</p>);
+
+      await waitFor(() => expect(expandir()).toHaveAccessibleDescription('11 mensajes sin leer'));
+      expect(screen.getByText('9+')).toBeInTheDocument();
+    });
+
+    it('un mensaje que llega con el panel cerrado se suma al indicador', async () => {
+      window.localStorage.setItem('ai27.conversacion.visto.viaje-1', '1');
+      mensajes.lista = [mensaje(1, false)];
+      const client = await renderConCliente();
+      await waitFor(() => expect(expandir()).toBeInTheDocument());
+      expect(expandir()).not.toHaveAccessibleDescription();
+
+      mensajes.lista = [...mensajes.lista, mensaje(2, false)];
+      await client.invalidateQueries({ queryKey: ['conversacion-mensajes', 'viaje-1'] });
+
+      await waitFor(() => expect(expandir()).toHaveAccessibleDescription('1 mensaje sin leer'));
+    });
+
+    it('abrirlo apaga el indicador y lo visto se recuerda; al cerrarlo no regresa', async () => {
       const user = userEvent.setup();
       mensajes.lista = [mensaje(1, false), mensaje(2, false)];
       await renderConPanel(<p>conversación</p>);
-      await waitFor(() => expect(indicador()).not.toBeNull());
+      await waitFor(() => expect(expandir()).toHaveAccessibleDescription('2 mensajes sin leer'));
 
-      await user.click(screen.getByRole('button', { name: 'Expandir conversación' }));
-      expect(indicador()).toBeNull();
+      await user.click(expandir());
       await waitFor(() =>
         expect(window.localStorage.getItem('ai27.conversacion.visto.viaje-1')).toBe('2'),
       );
 
-      // Superpuesto, Escape lo cierra.
-      await user.keyboard('{Escape}');
-      expect(panel()).toHaveAttribute('data-collapsed', 'true');
-      expect(indicador()).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Contraer conversación' }));
+      expect(expandir()).not.toHaveAccessibleDescription();
     });
   });
 });

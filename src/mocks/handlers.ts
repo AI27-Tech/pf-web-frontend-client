@@ -29,6 +29,7 @@ import {
   emergenciasWire,
   mensajesWire,
   sesionWire,
+  solicitudesWire,
   viajeDetalleWire,
   viajesProvisionalWire,
   viajesWire,
@@ -124,6 +125,22 @@ export const handlers = [
     return HttpResponse.json({
       items: todos.slice(desde, hasta).map((v) => ({ ...v, ...viajesProvisionalWire[v.id] })),
       cursor_siguiente: hasta < todos.length ? String(hasta) : null,
+    });
+  }),
+
+  // --- Solicitudes (V2, tracer.53) ----------------------------------------------
+  // Forma `PaginaSolicitudes`, de cuatro en cuatro como el listado de viajes. El filtro
+  // `?estado=` es del servidor, igual que en `listarViajes`.
+  http.get('*/api/v1/solicitudes', async ({ request }) => {
+    await delay(LATENCY_MS);
+    const url = new URL(request.url);
+    const estado = url.searchParams.get('estado');
+    const todas = solicitudesWire().filter((s) => estado === null || s.estado === estado);
+    const desde = Number(url.searchParams.get('cursor') ?? '0');
+    const hasta = desde + 4;
+    return HttpResponse.json({
+      items: todas.slice(desde, hasta),
+      cursor_siguiente: hasta < todas.length ? String(hasta) : null,
     });
   }),
 

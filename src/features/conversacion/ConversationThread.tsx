@@ -11,15 +11,14 @@
  *     confiable; la secuencia sí).
  *   - Rachas: mensajes seguidos del mismo autor, a menos de 5 minutos y del mismo día. El
  *     nombre del otro lado ("AI27 Operations") NO se repite aquí: va una sola vez en el encabezado
- *     del panel (ver `PanelLateral`). Cada racha lleva solo su hora.
+ *     del panel (ver `ConversacionLateral`). Cada racha lleva solo su hora.
  *   - Pendientes: los envíos en curso o fallidos van al final, con su estado y, si falló,
  *     "Reintentar".
  *   - Desplazamiento: al abrir y al llegar un mensaje nuevo se baja al final, salvo que la
  *     persona haya subido a leer; al ANTEPONER historia se conserva el lugar que se leía.
  */
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import type { Mensaje, MensajePendiente } from '@ai27-tech/ui';
-import { Skeleton } from '@/components/ui/Skeleton';
+import { MessageThread, type Mensaje, type MensajePendiente } from '@ai27-tech/ui';
 import { cx } from '@/lib/utils';
 
 const VENTANA_RACHA_MS = 5 * 60 * 1000;
@@ -191,14 +190,8 @@ export function ConversationThread({
 
   if (loading) {
     return (
-      <div
-        role="status"
-        aria-label="Cargando mensajes"
-        className={cx('flex flex-col gap-3 py-2', className)}
-      >
-        <Skeleton className="h-10 w-3/5 self-start rounded-2xl" />
-        <Skeleton className="h-14 w-4/5 self-end rounded-2xl" />
-        <Skeleton className="h-10 w-1/2 self-start rounded-2xl" />
+      <div role="status" aria-label="Cargando mensajes" className={className}>
+        <MessageThread mensajes={[]} isOwn={isOwn} loading />
       </div>
     );
   }

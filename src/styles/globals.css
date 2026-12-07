@@ -65,20 +65,10 @@
  * pixeles mientras aparece. `fade-in` es la de detalles pequenos (iconos de una celda).
  * `both` mantiene el primer fotograma (invisible) durante el `animation-delay`, asi el
  * escalonado no deja ver el elemento antes de su turno.
- *
- * `emergencia` es el parpadeo de una emergencia EN ATENCIÓN (detalle del viaje): el fondo y el
- * borde de la alerta suben hacia el rojo y vuelven, con un halo. NO toca la opacidad: el texto
- * se mantiene al 100 % y legible en todo el ciclo. Solo declara el fotograma del 50 %, así que
- * el 0 % y el 100 % son el estilo de reposo que la librería le da a la alerta, sin copiar su
- * color aquí. Dura 1.4 s por ciclo (≈0.7 Hz), muy por debajo de los 3 destellos por segundo que
- * fija WCAG 2.3.1. Se apaga con `motion-reduce`: el estado se sigue leyendo por el color y la
- * etiqueta «En atención».
  */
 @theme {
-  --animate-emergencia: emergencia-parpadeo 1.4s ease-in-out infinite;
   --animate-reveal: reveal 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-fade-in: fade-in 300ms ease-out both;
-  --animate-shimmer: shimmer 1.8s linear infinite;
   @keyframes reveal {
     from {
       opacity: 0;
@@ -89,27 +79,12 @@
       transform: none;
     }
   }
-  @keyframes shimmer {
-    from {
-      background-position: 200% 0;
-    }
-    to {
-      background-position: -200% 0;
-    }
-  }
   @keyframes fade-in {
     from {
       opacity: 0;
     }
     to {
       opacity: 1;
-    }
-  }
-  @keyframes emergencia-parpadeo {
-    50% {
-      background-color: color-mix(in oklab, var(--ui-color-danger) 42%, transparent);
-      border-color: var(--ui-color-danger);
-      box-shadow: 0 0 0 4px color-mix(in oklab, var(--ui-color-danger) 38%, transparent);
     }
   }
 }
@@ -181,30 +156,9 @@
    * una fase que si toque componentes.
    *
    *   sidebar / on-sidebar : navy estructural en ambos temas (Sidebar.tsx).
-   *   stat-*               : degradados de las tarjetas de estadísticas (StatCard.tsx),
-   *                          derivados de la paleta de la libreria; texto siempre blanco.
    *   brand-*              : legado de marca (login, chips de conversacion, ...).
    *   degradado-*          : rol propio de "servicio degradado", distinto de error.
    */
-  /*
-   * Degradados de las tarjetas de estadísticas:
-   *   alert   : danger oscuro -> danger con rojo (incidencias y emergencias)
-   *   primary : primary oscuro -> primary (azul de marca)
-   *   success : success oscuro -> success (verde de "en transito")
-   *   brand   : secondary (navy pizarra, como la barra lateral) con un toque de primary
-   */
-  --color-stat-alert-from: color-mix(in oklab, var(--ui-color-danger) 36%, black);
-  --color-stat-alert-to: color-mix(in oklab, var(--ui-color-danger) 74%, #b91c1c);
-  --color-stat-primary-from: color-mix(in oklab, var(--ui-color-primary) 50%, black);
-  --color-stat-primary-to: color-mix(in oklab, var(--ui-color-primary) 88%, black);
-  --color-stat-success-from: color-mix(in oklab, var(--ui-color-success) 38%, black);
-  --color-stat-success-to: color-mix(in oklab, var(--ui-color-success) 60%, black);
-  --color-stat-brand-from: color-mix(in oklab, var(--ui-color-secondary) 70%, black);
-  --color-stat-brand-to: color-mix(
-    in oklab,
-    var(--ui-color-primary) 42%,
-    var(--ui-color-secondary)
-  );
   --color-sidebar: oklch(0.2376 0.0753 254.79);
   --color-on-sidebar: oklch(1 0 0);
 
@@ -259,17 +213,4 @@
   :focus-visible {
     @apply outline-primary outline-2 outline-offset-2;
   }
-}
-
-/*
- * Barrido de luz de los esqueletos de carga (`Skeleton`).
- */
-@utility bg-shimmer {
-  background-image: linear-gradient(
-    90deg,
-    var(--ui-color-surface-container-high) 25%,
-    var(--ui-color-surface-container-highest) 50%,
-    var(--ui-color-surface-container-high) 75%
-  );
-  background-size: 200% 100%;
 }

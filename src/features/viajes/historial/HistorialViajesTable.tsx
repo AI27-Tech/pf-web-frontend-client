@@ -20,15 +20,23 @@
  * search param + `cursor` es un paso aparte.
  */
 
-import { useId, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Truck } from 'lucide-react';
-import { EmptyState, Pagination, Stack } from '@ai27-tech/ui';
+import {
+  EmptyState,
+  Pagination,
+  Tab,
+  TabList,
+  TabPanel,
+  Table,
+  Tabs,
+  type Column,
+  type SortState,
+} from '@ai27-tech/ui';
 import type { ViajeResumen } from '@/lib/contracts';
-import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 import { Reveal } from '@/components/ui/Reveal';
 import { SearchField } from '@/components/ui/SearchField';
-import { TabPanel, Tabs, type PestanaItem } from '@/components/ui/Tabs';
 import { formatDateTime } from '@/lib/utils';
 import { EstadoViajeChip } from '@/features/viajes/EstadoViajeChip';
 import { textoOSinDato, textoTracto } from './formatoCeldas';
@@ -40,7 +48,7 @@ import {
   type ClavePaso,
 } from '@/features/viajes/pasosViaje';
 import { IndicadorViaje } from './IndicadorViaje';
-import { esClaveOrden, ordenarViajes, siguienteOrden, type Orden } from './ordenViajes';
+import { esClaveOrden, ordenarViajes, type Orden } from './ordenViajes';
 import { useIndicadoresPorViaje } from './useIndicadoresPorViaje';
 import { contarPorPaso, viajesDelPaso } from './viajesPorPaso';
 
@@ -72,7 +80,7 @@ function sinSalto(contenido: ReactNode) {
  * Es función de la pestaña activa: el enlace al detalle la lleva para que volver al
  * historial regrese al mismo listado.
  */
-function crearColumnas(estado: ClavePaso | undefined): DataTableColumn<ViajeResumen>[] {
+function crearColumnas(estado: ClavePaso | undefined): Column<ViajeResumen>[] {
   return [
     {
       key: 'id',
@@ -135,10 +143,12 @@ function crearColumnas(estado: ClavePaso | undefined): DataTableColumn<ViajeResu
 export function HistorialViajesTable({
   viajes,
   estado,
+  cargando = false,
 }: {
   readonly viajes: readonly ViajeResumen[];
   /** Pestaña activa (viene del search param de la ruta). Vacio = "Todos". */
   readonly estado?: ClavePaso | undefined;
+  readonly cargando?: boolean;
 }) {
   const [page, setPage] = useState(1);
   // Texto del buscador por ID. Es estado local (no va a la URL) y sobrevive al cambio de
@@ -146,7 +156,6 @@ export function HistorialViajesTable({
   const [texto, setTexto] = useState('');
   const [orden, setOrden] = useState<Orden | null>(null);
   const navigate = useNavigate();
-  const idBase = useId();
 
   function onTextoChange(valor: string) {
     setTexto(valor);
@@ -154,9 +163,12 @@ export function HistorialViajesTable({
     setPage(1);
   }
 
-  function onOrdenChange(clave: string) {
-    if (!esClaveOrden(clave)) return;
-    setOrden((actual) => siguienteOrden(actual, clave));
+  function onOrdenChange(nuevo: SortState | null) {
+    setOrden(
+      nuevo !== null && esClaveOrden(nuevo.key)
+        ? { clave: nuevo.key, direccion: nuevo.direction }
+        : null,
+    );
     setPage(1);
   }
 
@@ -185,6 +197,39 @@ export function HistorialViajesTable({
   const indicadorDe = useIndicadoresPorViaje(filtrados, orden?.clave === 'incidencias');
   const ordenados = ordenarViajes(filtrados, orden, indicadorDe);
 
+  const pestanas = [
+    { valor: TODOS, etiqueta: 'Todos', conteo: conteo.todos },
+    ...CLAVES_PASO.map((clave, indice) => ({
+      valor: clave,
+      etiqueta: PASOS_VIAJE[indice] ?? clave,
+      conteo: conteo.porClave[clave],
+    })),
+  ];
+
+  if (cargando) {
+    return (
+      <div className="flex flex-col gap-4">
+        <Tabs variant="line" loading>
+          <TabList>
+            {pestanas.map((pestana) => (
+              <Tab key={pestana.valor} value={pestana.valor}>
+                {pestana.etiqueta}
+              </Tab>
+            ))}
+          </TabList>
+        </Tabs>
+        <Table
+          variant="card"
+          loading
+          loadingRows={HISTORIAL_PAGE_SIZE - 2}
+          aria-label="Viajes de tu cuenta"
+          columns={crearColumnas(estado)}
+          data={[]}
+        />
+      </div>
+    );
+  }
+
   // Sin viajes en la cuenta: no hay nada que agrupar, asi que se muestra el vacio sin
   // las pestañas.
   if (viajes.length === 0) {
@@ -199,15 +244,6 @@ export function HistorialViajesTable({
     );
   }
 
-  const pestanas: PestanaItem[] = [
-    { valor: TODOS, etiqueta: 'Todos', conteo: conteo.todos },
-    ...CLAVES_PASO.map((clave, indice) => ({
-      valor: clave,
-      etiqueta: PASOS_VIAJE[indice] ?? clave,
-      conteo: conteo.porClave[clave],
-    })),
-  ];
-
   // La pagina se acota al rango valido: si la lista encoge, no se queda una pagina
   // fuera de rango pintando un cuerpo vacio.
   const totalPages = Math.max(1, Math.ceil(ordenados.length / HISTORIAL_PAGE_SIZE));
@@ -218,15 +254,18 @@ export function HistorialViajesTable({
   const etiquetaActiva = pestanas.find((p) => p.valor === pestanaActiva)?.etiqueta ?? 'Todos';
 
   return (
-    <Stack gap={4}>
+    <Tabs
+      variant="line"
+      focusStyle="outline"
+      activationMode="manual"
+      sharedPanel
+      value={pestanaActiva}
+      onChange={onPestanaChange}
+    >
       <Reveal delay={REVEAL_PESTANAS_MS}>
-        <Tabs
+        <TabList
           aria-label="Filtrar viajes por estado"
-          idBase={idBase}
-          items={pestanas}
-          valor={pestanaActiva}
-          onChange={onPestanaChange}
-          actions={
+          trailing={
             <SearchField
               value={texto}
               onChange={onTextoChange}
@@ -246,17 +285,26 @@ export function HistorialViajesTable({
               className="w-full max-w-100"
             />
           }
-        />
+        >
+          {pestanas.map((pestana) => (
+            <Tab key={pestana.valor} value={pestana.valor} count={pestana.conteo}>
+              {pestana.etiqueta}
+            </Tab>
+          ))}
+        </TabList>
       </Reveal>
       <Reveal delay={REVEAL_TABLA_MS}>
-        <TabPanel idBase={idBase} valor={pestanaActiva} className="flex flex-col gap-4">
-          <DataTable
+        <TabPanel className="flex flex-col gap-4">
+          <Table
+            variant="card"
             aria-label={`Viajes de tu cuenta: ${etiquetaActiva}`}
             columns={crearColumnas(estado)}
             data={visibleRows}
             rowKey={(viaje) => viaje.id}
             sort={orden === null ? null : { key: orden.clave, direction: orden.direccion }}
             onSortChange={onOrdenChange}
+            allowUnsort
+            hoverable="accent"
             onRowClick={(viaje) =>
               void navigate({
                 to: '/viajes/$viajeId',
@@ -286,6 +334,6 @@ export function HistorialViajesTable({
           )}
         </TabPanel>
       </Reveal>
-    </Stack>
+    </Tabs>
   );
 }
