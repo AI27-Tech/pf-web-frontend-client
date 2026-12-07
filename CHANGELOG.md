@@ -1,5 +1,320 @@
 # CHANGELOG
 
+## 2026:12:04 19:30
+
+**Resumen:** «Monitoreos activos» lleva una línea de texto bajo la cifra, como las otras tres tarjetas.
+
+**Cambios:**
+
+- `HistorialStats`: «Monitoreos activos» muestra «Viajes en curso ahora» (o «Sin viajes en curso» si la cifra es 0). Es un texto fijo, sin regla de negocio; si se prefiere un desglose por estado, se cambia ahí.
+- Como las cuatro tarjetas ya llevan descripción, el alto mínimo de `loading` (`--ui-gradient-card-min-height`) se aplica a todas.
+- `e2e/historial-resumen.spec.ts` comprueba el texto nuevo.
+
+  **Archivos modificados:**
+
+- `src/features/viajes/historial/HistorialStats.tsx`
+- `e2e/historial-resumen.spec.ts`
+
+## 2026:12:04 19:00
+
+**Resumen:** En las tarjetas del Historial, «Monto asegurado» se reemplaza por «Cotizaciones por revisar» (con su vencimiento) y «Viajes totales» muestra cuántos van solicitados y cuántos finalizados.
+
+**Cambios:**
+
+- **«Cotizaciones por revisar»** (tono `warning`): cuenta las solicitudes en `COTIZADO` (`GET /solicitudes?estado=COTIZADO`). La línea de abajo dice cuándo vence la más próxima, a partir de `cotizacion.vigente_hasta` (último día de vigencia, contado en `America/Mexico_City`): «Vence hoy», «Vence mañana», «Vence en 3 días», «La más próxima vence en 3 días» (si hay varias) o «Ya venció». Sin cotizaciones: «Sin cotizaciones pendientes».
+- **Falla aislada:** esta tarjeta tiene su propia lectura. Mientras llega se pinta en `loading` sola, y si falla muestra «—» y «No se pudo cargar»; las otras tres tarjetas y la tabla no esperan por ella.
+- **«Viajes totales»** agrega la línea «N solicitados · N finalizados». Usa el agrupamiento de `pasosViaje.ts`: solicitados = paso Solicitado (`SOLICITADO` y `APROBADO`), finalizados = paso Entregado (`CERRADO`). Ese agrupamiento sigue pendiente de validar con Product Management.
+- **BRECHA DE VERSIÓN:** `listarSolicitudes` existe en el contrato desde tracer.53; el portal tiene fijado tracer.37. Por eso `SolicitudResumen` (subconjunto de `Solicitud`) es un tipo PROVISIONAL en `lib/contracts/dominio.ts`. No se subió el contrato: tracer.53 cambia la máquina de estados del viaje (quita `SOLICITADO` y los rechazos, y renombra `CANCELADO` a `CANCELADO_POR_CLIENTE`). Contra un `bff` que aún no publique `/solicitudes`, la tarjeta muestra el estado de falla.
+- Se retiró `monto_asegurado` (tipo `MontoAsegurado`, campo de `ViajeResumen`, datos del mock y `montoAsegurado.ts`): no existe en el contrato y nada más lo usaba.
+- Mocks: `GET /solicitudes` con filtro `?estado=` y paginación; las vigencias son relativas a hoy (3, 9 y 12 días) para que no caduquen.
+- Pruebas: `e2e/historial-resumen.spec.ts` actualizado a las etiquetas y textos nuevos (el esqueleto sigue midiendo lo mismo que las tarjetas cargadas); `tests/viajes/HistorialViajesSection.test.tsx` simula `listSolicitudes`.
+
+  **Archivos modificados:**
+
+- `src/features/viajes/historial/HistorialStats.tsx`
+- `src/features/viajes/historial/HistorialViajesSection.tsx`
+- `src/features/viajes/historial/cotizacionesPorRevisar.ts` (nuevo)
+- `src/features/viajes/historial/useCotizacionesPorRevisar.ts` (nuevo)
+- `src/features/viajes/historial/montoAsegurado.ts` (eliminado)
+- `src/lib/api/solicitudes.ts` (nuevo)
+- `src/lib/contracts/dominio.ts`, `src/lib/contracts/index.ts`
+- `src/mocks/data.ts`, `src/mocks/handlers.ts`
+- `e2e/historial-resumen.spec.ts`, `tests/viajes/HistorialViajesSection.test.tsx`
+
+## 2026:12:04 18:00
+
+**Resumen:** El Historial pinta su carga con las mismas pantallas (`HistorialStats` y `HistorialViajesTable` con `cargando`). Se elimina `HistorialSkeleton`, la última maqueta de carga aparte.
+**Cambios:**
+
+- `HistorialStats` recibe `cargando` (y `actuales` pasa a ser opcional): sin las incidencias actuales, o cargando, pinta las cuatro tarjetas `Stat variant="gradient" loading` con sus etiquetas reales para lectores de pantalla. El parche de alto mínimo de las dos tarjetas con descripción (`--ui-gradient-card-min-height`) pasó aquí, comentado, hasta que `Stat` en `loading` reserve esa línea.
+- `HistorialViajesTable` recibe `cargando`: pinta `Tabs loading` con las cinco pestañas y `Table variant="card" loading` de 8 filas, con las columnas reales. Va antes del caso «No hay viajes», que sin datos aún sería falso.
+- `HistorialViajesSection` pasa `cargando` a los dos y envuelve el bloque en un `role="status"` con el nombre «Cargando historial de viajes» mientras carga (lo usan las pruebas). La ruta pendiente sigue siendo `<HistorialViajesSection viajes={[]} cargando />`.
+- Se eliminó `src/features/viajes/historial/HistorialSkeleton.tsx`. El portal ya no tiene ninguna maqueta de carga aparte: formulario, detalle e Historial se pintan con sus propios componentes en `loading`.
+- Sin cambios de tamaño: la tabla en carga sigue siendo de 8 filas y sin la barra de paginación, así que la página es más corta que ya cargada (913 contra 1183 px a 1440 px); el contenido de arriba no se mueve.
+  **Archivos modificados:**
+- `src/features/viajes/historial/HistorialStats.tsx`
+- `src/features/viajes/historial/HistorialViajesTable.tsx`
+- `src/features/viajes/historial/HistorialViajesSection.tsx`
+- `src/features/viajes/historial/HistorialSkeleton.tsx` (eliminado)
+
+## 2026:12:04 17:00
+
+**Resumen:** Se apartan, hasta nuevo aviso, todos los cambios de teléfono y tablet hechos en esta sesión. El portal queda pensado solo para escritorio; los cambios se pueden volver a aplicar con un parche.
+**Cambios:**
+
+- **Apartado:** el cajón de la barra lateral y su botón de menú (`SidebarTrigger`, `mobileOpen`, `z-50`); la burbuja de mensajes abajo en pantallas angostas (`usePantallaAncha`: ahora va siempre arriba); en el detalle, «Incidencias» primero al apilarse, `max-sm:-mx-4`, `sm:` en la rejilla y `max-lg:pb-16` (`lg:pt-8` pasa a `pt-8`); las acciones a todo el ancho en `PageHeader`; y las tarjetas de resumen del Historial ocultas por debajo de 1024 px (ahora se ven en todos los tamaños, `CLASE_RESUMEN` es `undefined`).
+- **Se conserva** lo que ya existía antes de estos cambios: la barra arranca contraída por debajo de 1024 px, y las dos columnas del detalle se apilan cuando su contenedor mide menos de 36 rem.
+- **Pruebas:** `e2e/movil.spec.ts` se retira; sus pruebas de escritorio pasan a `e2e/barra-lateral.spec.ts`. Se quitan las de 1023, 800 y 375 px de `e2e/conversacion.spec.ts` y `e2e/historial-resumen.spec.ts`, y la de «burbuja abajo» de `ViajeDetailSection.test.tsx`.
+- **Cómo volver:** `.scratch/responsive-aparte/` guarda las copias de antes y después y `restaurar.patch` (ver `LEEME.md`). Se comprobó que el parche deja `src`, `e2e` y `tests` idénticos a como estaban.
+- **Efecto conocido:** por debajo de 640 px la barra de la librería es un panel fuera de pantalla que solo abre `SidebarTrigger`; sin ese botón, en un teléfono no se puede abrir el menú.
+  **Archivos modificados:**
+- `src/app/shell/AppShell.tsx`
+- `src/lib/pantallaAngosta.ts`
+- `src/features/conversacion/ConversacionLateral.tsx`
+- `src/features/viajes/detalleLayout.ts`
+- `src/features/viajes/ViajeDetailSection.tsx`
+- `src/components/ui/PageHeader.tsx`
+- `src/features/viajes/historial/resumenVisible.ts`
+- `e2e/barra-lateral.spec.ts` (nuevo), `e2e/movil.spec.ts` (eliminado), `e2e/conversacion.spec.ts`, `e2e/historial-resumen.spec.ts`
+- `tests/viajes/ViajeDetailSection.test.tsx`
+
+## 2026:12:04 16:00
+
+**Resumen:** El detalle del viaje pinta su carga con la misma pantalla (`ViajeDetailSection cargando`) y el recorrido usa el `loading` de `Timeline`. Se elimina `ViajeDetailPendiente`, que repetía la estructura.
+**Cambios:**
+
+- `ViajeDetailSection` acepta `cargando` (con `viajeId` en lugar de `viaje`): mismo encabezado, mismas secciones y las mismas tarjetas, con `Badge`, `Timeline`, `DescriptionList` y `Alert` en `loading`. Cargando no hay acciones, ni burbuja de conversación, ni animación de entrada; al llegar los datos el bloque anima en su lugar (no se vuelve a montar). La rejilla lleva `role="status"` y el nombre «Cargando el detalle del viaje».
+- Se eliminó `src/features/viajes/ViajeDetailPendiente.tsx`. `ViajeDetalle` y la ruta del detalle usan `<ViajeDetailSection cargando viajeId=… />`.
+- `Reveal` gana `inactive`: sin animación mientras la pantalla carga. `NuevaSolicitudForm` lo usa en lugar del ayudante `Entrada` que se había agregado, que se eliminó.
+- El recorrido en `loading` es el de la librería y no coincide del todo con el cargado: la tarjeta mide unos 14 px más (136 contra 122 px) y «Detalles» baja lo mismo. Además, en horizontal la lista en carga hereda el relleno lateral de 327 px del `ol` y se sale de la tarjeta; `ViajeDetailSection.css` lo anula con una regla que se puede borrar cuando la librería respete la orientación en `loading` (brief 8, punto 2).
+- `e2e/journey.spec.ts`: la prueba de que la carga ocupa el mismo lugar que lo cargado tolera 16 px en la posición vertical de «Detalles» por esa diferencia; todo lo demás sigue en ±1 px.
+  **Archivos modificados:**
+- `src/features/viajes/ViajeDetailSection.tsx`
+- `src/features/viajes/ViajeDetailSection.css`
+- `src/features/viajes/ViajeDetailPendiente.tsx` (eliminado)
+- `src/features/viajes/ViajeDetalle.tsx`
+- `src/features/viajes/NuevaSolicitudForm.tsx`
+- `src/features/viajes/detalleLayout.ts`
+- `src/features/viajes/useDetalleListo.ts`
+- `src/routes/_private/viajes/$viajeId/index.tsx`
+- `src/components/ui/Reveal.tsx`
+- `e2e/journey.spec.ts`
+
+## 2026:12:04 15:00
+
+**Resumen:** «Solicitar nuevo servicio» y el detalle del viaje pintan su carga con los estados `loading` de la librería (`Form`, `DescriptionList`, `Alert` y `Badge`). Ya no hay esqueletos propios en esas dos pantallas.
+**Cambios:**
+
+- `NuevaSolicitudForm` recibe `cargando`: pasa `loading` a `Form` y a `SolicitudVistaPrevia` (`Timeline` y `DescriptionList` en `loading`). La pantalla pendiente de `/viajes/new` pinta ese mismo formulario (`<NuevaSolicitudForm cargando />`), así que se eliminó `NuevaSolicitudSkeleton.tsx`. En carga los dos `Switch` quedan deshabilitados (la librería no les da estado de carga), el botón de envío también y los bloques no se animan; la entrada llega con el formulario real.
+- `ViajeDetailPendiente`: el chip de estado es `Badge dot pill loading` (7.2 rem de ancho), «Detalles» es `DescriptionList loading` con sus seis etiquetas y «Incidencias» son dos `Alert loading`. Se quitaron los `Skeleton` sueltos, los radios y el `PILDORA`/`ENTRADA`. El recorrido sigue siendo el `Timeline` normal con los pasos pendientes: el `loading` de `Timeline` no respeta la orientación horizontal.
+- Medidas en Chromium, carga contra cargado (1440 px): formulario 808 × 605 en los dos; recorrido 800 × 122 en los dos; «Detalles» 251 contra 253 px; cada `Alert` 66 contra 68 px; chip 115 × 20 contra 115 × 21; resumen de la solicitud 400 contra 411 px (el botón de envío baja 11 px al cargar).
+- Se actualizó `@ai27-tech/ui` a la compilación de la rama `feat/client-loading-states` (`/tmp/ai27-tech-ui-0.3.0-beta.3.tgz` renovado): cambia la huella del `.tgz` en `pnpm-lock.yaml`.
+  **Archivos modificados:**
+- `src/features/viajes/NuevaSolicitudForm.tsx`
+- `src/features/viajes/SolicitudVistaPrevia.tsx`
+- `src/features/viajes/NuevaSolicitudSkeleton.tsx` (eliminado)
+- `src/features/viajes/ViajeDetailPendiente.tsx`
+- `src/routes/_private/viajes/new.tsx`
+- `pnpm-lock.yaml`
+
+## 2026:12:04 00:00
+
+**Resumen:** «Solicitar nuevo servicio» y la lista de mensajes ya no arman esqueletos propios: usan los de la librería.
+**Cambios:**
+
+- `NuevaSolicitudSkeleton` pasó de una maqueta a mano (campos, secciones, resumen) a dos `SkeletonCard` de `@ai27-tech/ui` en la misma rejilla de la pantalla (formulario a la izquierda, resumen a la derecha). La librería no tiene esqueleto de `Form`, así que la forma es aproximada y el alto del formulario ya cargado puede cambiar un poco al llegar. Cada tarjeta lleva su propio aviso de carga para lectores de pantalla.
+- `ConversationThread`: la carga usa el `loading` de `MessageThread` de la librería (esqueleto de burbujas) en lugar de tres `Skeleton` sueltos.
+- Con esto el portal no define ningún esqueleto propio salvo `ViajeDetailPendiente`, que sigue armado con `Skeleton` de la librería porque `DescriptionList`, `Card` y un `Timeline` en carga con la medida del real no existen todavía.
+  **Archivos modificados:**
+- `src/features/viajes/NuevaSolicitudSkeleton.tsx`
+- `src/features/conversacion/ConversationThread.tsx`
+
+## 2026:12:03 23:00
+
+**Resumen:** Las tarjetas de resumen del Historial se ven solo en pantalla web (desde 1024 px); en tablet y teléfono no se ven.
+**Cambios:**
+
+- `resumenVisible.ts`: se quitó el interruptor `MOSTRAR_RESUMEN`, que mostraba u ocultaba las tarjetas en todos los tamaños a la vez. `CLASE_RESUMEN` ahora es siempre `'max-lg:hidden'`: por debajo de 1024 px (el mismo corte de la barra lateral expandida y de la burbuja de mensajes arriba) el contenedor de las tarjetas, y el de su esqueleto, quedan en `display: none`. `HistorialViajesSection` e `HistorialSkeleton` usan la clase directamente.
+- Pruebas (`e2e/historial-resumen.spec.ts`): a 1440 px se ven las cuatro tarjetas en 4 columnas; a 1023, 800 y 375 px no se ven y la tabla sí; el esqueleto mide lo mismo que las tarjetas cargadas a 1440 y a 1024 px. Se comprobó que cambiar la clase a `max-sm:hidden` hace fallar las pruebas de 1023 y 800 px.
+  **Archivos modificados:**
+- `src/features/viajes/historial/resumenVisible.ts`
+- `src/features/viajes/historial/HistorialViajesSection.tsx`
+- `src/features/viajes/historial/HistorialSkeleton.tsx`
+- `e2e/historial-resumen.spec.ts`
+
+## 2026:12:03 22:00
+
+**Resumen:** Los esqueletos de carga y el parpadeo de la emergencia salen de la librería; el portal ya no define ninguno propio.
+**Cambios:**
+
+- Esqueletos: se eliminó `src/components/ui/Skeleton.tsx` y todo el CSS que lo sostenía en `globals.css` (utilidad `bg-shimmer`, animación y fotogramas `shimmer`). `NuevaSolicitudSkeleton`, `ViajeDetailPendiente` y `ConversationThread` usan `Skeleton` de `@ai27-tech/ui`. El CSS de la librería no va en una capa, así que una utilidad de Tailwind (`h-5`, `rounded-full`) no le gana: el tamaño se pasa por `width`/`height` y el radio por `style` (`--ui-radius-*`). Las medidas son las mismas que antes.
+- Parpadeo: `EmergenciaItem` usa `blink` de la `Alert` de la librería en lugar de la clase local `animate-emergencia`; se eliminaron `--animate-emergencia` y sus fotogramas de `globals.css`. La librería ya lo apaga con `prefers-reduced-motion`.
+- Pruebas: en `ViajeDetailSection.test.tsx` las dos pruebas del parpadeo ahora comprueban `data-blink` (presente en la emergencia en atención, ausente en la resuelta) en vez de la clase local.
+- Sin cambios: `HistorialSkeleton` ya usaba componentes de la librería; `Reveal`, `PageHeader` y el CSS del recorrido siguen locales.
+  **Archivos modificados:**
+- `src/components/ui/Skeleton.tsx` (eliminado)
+- `src/features/viajes/NuevaSolicitudSkeleton.tsx`
+- `src/features/viajes/ViajeDetailPendiente.tsx`
+- `src/features/viajes/ViajeDetailSection.tsx`
+- `src/features/conversacion/ConversationThread.tsx`
+- `src/styles/globals.css`
+- `tests/viajes/ViajeDetailSection.test.tsx`
+
+## 2026:12:03 21:00
+
+**Resumen:** En teléfono, el detalle del viaje muestra «Incidencias» primero y el botón de acción ocupa todo el ancho.
+**Cambios:**
+
+- `detalleLayout.ts` agrega `CLASE_SECCION_INCIDENCIAS` (`order-first sm:@[36rem]:order-none`): cuando la rejilla del detalle se apila (teléfono o contenedor angosto) «Incidencias» va antes que «Seguimiento»; en dos columnas sigue en la columna derecha. La usan `ViajeDetailSection` y su esqueleto (`ViajeDetailPendiente`), para que la pantalla no cambie de forma al cargar. Solo cambia el orden visual; el orden del DOM no se toca.
+- `PageHeader`: por debajo de 640 px la fila de acciones ocupa todo el ancho (`max-sm:w-full`) y cada botón reparte el espacio (`max-sm:*:flex-1`). Con dos botones («Cancelar servicio» y «Activar emergencia») se reparten la fila; con uno solo, lo ocupa entero. Desde 640 px no cambia.
+- Pruebas (`e2e/movil.spec.ts`, 16): en teléfono «Incidencias» queda arriba de «Seguimiento»; el botón «Cancelar servicio» mide todo el ancho de la columna de contenido; en escritorio (1440 px) «Incidencias» sigue a la derecha. Se comprobó que quitar cualquiera de las dos clases hace fallar su prueba.
+  **Archivos modificados:**
+- `src/features/viajes/detalleLayout.ts`
+- `src/features/viajes/ViajeDetailSection.tsx`
+- `src/features/viajes/ViajeDetailPendiente.tsx`
+- `src/components/ui/PageHeader.tsx`
+- `e2e/movil.spec.ts`
+
+## 2026:12:03 20:00
+
+**Resumen:** La barra lateral se organiza en secciones, como la del panel interno: «Operación» y «Cuenta».
+**Cambios:**
+
+- `AppShell` usa `SidebarGroup label="…"` de `@ai27-tech/ui`. «Operación» agrupa «Historial de Viajes» y «Solicitar Servicio»; «Cuenta» agrupa «Configuración», que antes iba en el `footer` y ahora es una fila de esa sección (sigue abriendo el mismo diálogo). Con la barra contraída los títulos de sección se ocultan y quedan solo los iconos.
+- «Inicio» no se agrega todavía: no hay pantalla de inicio (el Panel de Control está cerrado porque `GET /api/v1/panel` no existe en el contrato). Se suma como sección cuando haya una. «Gestión» no aplica al portal del cliente.
+- Pruebas (`e2e/movil.spec.ts`, 13): nueva prueba de escritorio que comprueba los títulos «Operación» y «Cuenta», el orden vertical de las filas dentro de cada sección y que contraída los títulos se ocultan mientras las filas siguen visibles. Se comprobó que renombrar la sección «Cuenta» hace fallar la prueba.
+  **Archivos modificados:**
+- `src/app/shell/AppShell.tsx`
+- `e2e/movil.spec.ts`
+
+## 2026:12:03 19:00
+
+**Resumen:** La barra lateral del portal usa la barra de la librería, con el mismo estilo del panel interno (columna de borde a borde, no la tarjeta flotante), con el botón de contraer ARRIBA y el logo del portal.
+**Cambios:**
+
+- `AppShell` usa `Sidebar` de `@ai27-tech/ui` (variante `fixed`) con `togglePosition="top"`: 15 rem de ancho expandida y 4 rem contraída, encabezado de 56 px con el logo (`ai27_logo_v1.png`) a la izquierda y el botón de contraer a su derecha. Contraída solo deja el botón. Las filas son `SidebarItem as={Link}`, y «Configuración» (que abre el diálogo de siempre) va en el `footer`. La columna es `sticky` y del alto de la pantalla; el documento sigue siendo el que se desplaza.
+- Menos de 1024 px arranca contraída (columna de iconos de 4 rem, que sigue empujando al contenido) y sigue al ancho de la ventana al cruzar ese punto.
+- En teléfono (< 640 px) la librería la vuelve un cajón de 15 rem con velo, Escape, trampa de foco y cierre al elegir una fila; lo abre `SidebarTrigger` (botón de 44 px al inicio de la página). Ya no hace falta el cajón y el botón propios que se habían hecho el 2026:12:01.
+- El contenedor de la barra lleva `z-50`: `sticky` crea su propia capa y, sin eso, el cajón y su velo quedaban debajo de los bloques con animación de entrada del contenido (se veía el chip de estado sobre la fila «Solicitar Servicio»).
+- Se eliminó `src/components/ui/FloatingSidebar.tsx` y su `max-sm:pt-18` de `<main>`. El panel de mensajes (burbuja) no cambia.
+- Efecto en el detalle del viaje: sin los márgenes de la tarjeta flotante, el contenido gana 40 px de ancho en pantalla ancha (de 1440 px sale 1168 px de contenido).
+- Pruebas (`e2e/movil.spec.ts`, 12): sin columna en teléfono y con botón de menú de 44 px; el cajón se abre encima del contenido (240 × alto de la pantalla, con velo) y todo el ancho de su fila queda al frente, Escape lo cierra y el foco vuelve al botón de menú; clic en el velo y elegir una fila lo cierran; con 640 px la columna mide 64 px; cruzar los 640 px alterna cajón y columna; en escritorio la barra mide 240 × 900 con el logo y el botón arriba, contraída mide 64 px y sin logo, y vuelve a 240 px. Se comprobó que quitar el `z-50` hace fallar la prueba del cajón.
+  **Archivos modificados:**
+- `src/app/shell/AppShell.tsx`
+- `src/components/ui/FloatingSidebar.tsx` (eliminado)
+- `src/lib/pantallaAngosta.ts`
+- `src/features/viajes/detalleLayout.ts`
+- `e2e/movil.spec.ts`
+- `CHANGELOG.md`
+
+## 2026:12:03 17:30
+
+**Resumen:** La conversación del viaje usa el panel de mensajes flotante de `@ai27-tech/ui` y se oculta como BURBUJA: arriba a la derecha en pantalla ancha y abajo a la derecha en las demás. Se retira del portal el panel lateral propio.
+**Cambios:**
+
+- `ConversacionLateral` pinta `MessagePanel variant="floating" collapsedAs="bubble"` con `anchor="top"` desde 1024 px de ventana y `anchor="bottom"` por debajo (nuevo `usePantallaAncha`, que sigue al ancho de la ventana). Abierta es una hoja a la derecha de 352 px, a 12 px de los bordes, sin velo; el botón de contraer o Escape la cierran y el foco vuelve a la burbuja. El indicador de mensajes sin leer es el de la librería («9+» desde 10), con su descripción accesible. Se pinta por portal en `document.body`, porque el contenedor del detalle (`@container`) haría que un elemento `fixed` se colocara respecto a él y no a la ventana.
+- Arranca CERRADA en todos los tamaños (antes abría desde 1280 px y empujaba al contenido 22 rem). Ahora el panel no ocupa lugar: el contenido usa todo el ancho y no cambia al abrir o cerrar. En consecuencia a 1440 px el recorrido va en horizontal y el detalle gana ancho.
+- Para que la burbuja no tape nada, el contenedor del detalle deja `lg:pt-8` arriba en pantalla ancha (la burbuja quedaría sobre «Activar emergencia») y `max-lg:pb-16` abajo en las demás (taparía el final de la página).
+- Se eliminaron `src/app/shell/PanelLateral.tsx` (tarjeta, ranura y portal propios), la ranura de `AppShell`, `tests/support/panelLateral.tsx`, `useExpandidoSegunPantalla` y `PANEL_ARRANCA_CONTRAIDO`. El esqueleto del detalle ya no reserva el panel y `useDetalleListo` ya no espera la conversación (sí empieza a leerla en paralelo para que el número de la burbuja llegue pronto).
+- Pruebas: `ViajeDetailSection.test.tsx` reescribe el bloque del panel (arranca cerrado como burbuja fuera del detalle, ancla abajo y arriba, abrir, cerrar con su botón y con Escape, mensajes sin leer en singular, plural, «9+», lo ya visto y los que llegan con el panel cerrado). `e2e/conversacion.spec.ts`: burbuja arriba con 1440 y 1024 px y abajo con 1023, 800 y 375 px, cambio al cruzar los 1024 px, la hoja (alto, ancho, fija al desplazar, 375 px), que el panel no mueva el contenido y que la burbuja no tape el botón de emergencia ni el final de la página en teléfono. Se comprobó que quitar el lugar reservado hace fallar esas dos pruebas.
+  **Archivos modificados:**
+- `src/features/conversacion/ConversacionLateral.tsx`
+- `src/lib/pantallaAngosta.ts`
+- `src/app/shell/AppShell.tsx`
+- `src/app/shell/PanelLateral.tsx` (eliminado)
+- `src/features/viajes/ViajeDetailSection.tsx`
+- `src/features/viajes/ViajeDetailPendiente.tsx`
+- `src/features/viajes/ViajeDetalle.tsx`
+- `src/features/viajes/useDetalleListo.ts`
+- `src/features/viajes/detalleLayout.ts`
+- `src/routes/_private/viajes/$viajeId/index.tsx`
+- `src/features/conversacion/ConversationThread.tsx`
+- `tests/viajes/ViajeDetailSection.test.tsx`
+- `tests/support/panelLateral.tsx` (eliminado)
+- `e2e/conversacion.spec.ts`
+- `e2e/journey.spec.ts`
+- `CHANGELOG.md`
+
+## 2026:12:03 16:20
+
+**Resumen:** El Historial de Viajes usa las pestañas delgadas y la tabla de tarjeta de `@ai27-tech/ui`, y se retiran del portal los componentes propios que ellas reemplazan (`Tabs`, `DataTable` y `StatCard`).
+**Cambios:**
+
+- Pestañas: `Tabs variant="line"` de la librería con `TabList`, `Tab` (con `count`) y un solo `TabPanel` (`sharedPanel`), porque las pestañas filtran la misma tabla. Conservan lo de antes: las flechas solo mueven el foco y Enter o Espacio activan (`activationMode="manual"`), el contorno de foco es el del portal (`focusStyle="outline"`), la búsqueda por ID va a la derecha de la misma barra (`trailing`) y el nombre accesible sigue siendo «Todos 15». Medido: 13 px, peso 500, alto 50 px, activa en primario.
+- Tabla: `Table variant="card"` con `hoverable="accent"` y `allowUnsort`. El ciclo de orden (sin orden → ascendente → descendente → sin orden) ahora lo lleva la librería, así que se quitó `siguienteOrden` de `ordenViajes.ts`. Medido: radio de 16 px y encabezado con relleno de 14 × 20 px, igual que antes.
+- Carga: `HistorialSkeleton` usa `Tabs loading` y `Table variant="card" loading` de la librería en lugar de barras propias.
+- Se eliminaron `src/components/ui/DataTable.tsx`, `StatCard.tsx` y `Tabs.tsx`, y de `globals.css` los colores `--color-stat-*` y su comentario (los degradados ahora salen de la librería). Ya no queda ninguna referencia a ellos.
+- No cambia: el aspecto del Historial, la URL de la pestaña activa, la búsqueda, la paginación ni la navegación al detalle. Las 76 pruebas e2e fuera del formulario siguen pasando, incluidas las del orden, las pestañas y las tarjetas.
+  **Archivos modificados:**
+- `src/features/viajes/historial/HistorialViajesTable.tsx`
+- `src/features/viajes/historial/HistorialSkeleton.tsx`
+- `src/features/viajes/historial/HistorialStats.tsx`
+- `src/features/viajes/historial/ordenViajes.ts`
+- `src/styles/globals.css`
+- `src/components/ui/DataTable.tsx` (eliminado)
+- `src/components/ui/StatCard.tsx` (eliminado)
+- `src/components/ui/Tabs.tsx` (eliminado)
+- `CHANGELOG.md`
+
+## 2026:12:03 15:00
+
+**Resumen:** Las tarjetas de resumen del Historial de Viajes vuelven, ahora con las tarjetas de degradado de `@ai27-tech/ui` (`Stat variant="gradient"` y `StatGroup`, de la 0.3.0-beta.3).
+**Cambios:**
+
+- `HistorialStats` usa `Stat` con `variant="gradient"`: dos tarjetas `brand` («Monitoreos activos», «Viajes totales»), una `success` («Monto asegurado», cifra `lg` con «En 13 viajes») y una `danger` («Incidencias actuales», con su desglose). El grupo es `StatGroup`, que mide su propio contenedor: 1 columna, 2 desde 40 rem y 4 desde 64 rem. La entrada escalonada de 90 ms sigue siendo del portal (clase `animate-reveal` y `animation-delay` sobre cada tarjeta).
+- El esqueleto de carga usa la misma `Stat` en `loading` dentro de un `StatGroup`, así que tiene la misma rejilla. Las dos últimas llevan el alto de una tarjeta con descripción (196 px, vía `--ui-gradient-card-min-height`) para que no haya salto al cargar; se midió con 1440, 1100, 800 y 375 px.
+- `MOSTRAR_RESUMEN` de `historial/resumenVisible.ts` queda en `true` (tarjetas visibles en todos los tamaños). Si se quieren solo en pantallas anchas, cambiar `'hidden'` por `'max-sm:hidden'` en ese archivo: en un teléfono las cuatro tarjetas miden unos 780 px en una columna.
+- `src/components/ui/StatCard.tsx` (`StatCard`, `StatGrid`, `StatGridSkeleton`) queda sin uso (se eliminó después, ver la entrada de las 16:20).
+- Los colores del degradado son los de la librería (límite de luminosidad para conservar el contraste), un poco más oscuros que los del `StatCard` propio, sobre todo el rojo.
+- Pruebas: `e2e/movil.spec.ts` ya no espera las tarjetas ocultas en teléfono. `e2e/historial-resumen.spec.ts` (6): con 1440, 800 y 375 px se ven las cuatro tarjetas en 4, 2 y 1 columnas, con sus etiquetas y la descripción del monto; y el esqueleto mide lo mismo que las tarjetas ya cargadas (±1 px).
+  **Archivos modificados:**
+- `src/features/viajes/historial/HistorialStats.tsx`
+- `src/features/viajes/historial/HistorialSkeleton.tsx`
+- `src/features/viajes/historial/HistorialViajesSection.tsx`
+- `src/features/viajes/historial/resumenVisible.ts`
+- `e2e/historial-resumen.spec.ts`
+- `e2e/movil.spec.ts`
+- `CHANGELOG.md`
+
+## 2026:12:01 19:10
+
+**Resumen:** Las tarjetas de resumen del Historial de Viajes se quitan de la vista también en la versión web (antes solo en teléfono), por ahora.
+**Cambios:**
+
+- La bandera pasa de `RESUMEN_EN_TELEFONO` a `MOSTRAR_RESUMEN` y el archivo, de `historial/resumenVisible.ts` a `historial/resumenVisible.ts`. Con la bandera en `false` las tarjetas y su esqueleto de carga llevan `display: none` en todos los tamaños. No se borró nada (`HistorialStats`, `StatCard`, `StatGrid` y `StatGridSkeleton` siguen en el código); para volver a mostrarlas basta con poner `MOSTRAR_RESUMEN` en `true`. Para mostrarlas solo en pantallas anchas, usar `'max-sm:hidden'` en lugar de `'hidden'`.
+- Pruebas: `e2e/historial-resumen.spec.ts` comprueba con 375, 800 y 1440 px que las tarjetas no se ven y que la tabla y las pestañas sí. Se ajustó `e2e/movil.spec.ts`: la prueba de 640 px ya no espera las tarjetas.
+  **Archivos modificados:**
+- `src/features/viajes/historial/resumenVisible.ts` (antes `resumenMovil.ts`)
+- `src/features/viajes/historial/HistorialViajesSection.tsx`
+- `src/features/viajes/historial/HistorialSkeleton.tsx`
+- `e2e/historial-resumen.spec.ts`
+- `e2e/movil.spec.ts`
+- `CHANGELOG.md`
+
+## 2026:12:01 18:30
+
+**Resumen:** Mejoras para teléfono (ventana menor de 640 px): la barra lateral deja de ocupar una columna y pasa a ser un cajón, y las tarjetas de resumen del Historial de Viajes se quitan de la vista por ahora.
+**Cambios:**
+
+- Barra lateral como cajón en teléfono: contraída ya no se ve ni reserva los 96 px de la columna (casi una cuarta parte de un teléfono de 375 px; el contenido pasa de 279 a 375 px de ancho). Un botón de menú de 44 px flota arriba a la izquierda (a 12 px de los bordes) y abre la barra encima del contenido, con el mismo velo de siempre. Escape, un clic en el velo o elegir una fila la cierran. Al abrir, el foco pasa a su botón de cerrar; al cerrar, vuelve al botón de menú. `<main>` deja 72 px arriba en teléfono para que el botón no tape el título.
+- De 640 px en adelante nada cambia: columna contraída de 72 px (96 con el margen) y, al expandir, superpuesta.
+- Corrección de paso: la barra superpuesta (menor de 1024 px) medía 12 px de más y se pasaba del borde inferior de la pantalla; ahora deja 12 px de margen arriba y abajo.
+- Tarjetas de resumen del Historial: no se ven en teléfono. No se borró nada: `HistorialStats`, `StatCard` y su esqueleto siguen en el código y de 640 px en adelante se ven igual. La bandera `RESUMEN_EN_TELEFONO` de `historial/resumenVisible.ts` las vuelve a mostrar. Se ocultan con CSS (`max-sm:hidden`), así que no se vuelven a montar al girar el teléfono o cambiar el tamaño de la ventana.
+- Detalle del viaje en teléfono: el `Section` de la librería suma 16 px de margen lateral solo en móvil, y `<main>` ya trae los suyos, así que el detalle quedaba sangrado 32 px frente al título. `max-sm:-mx-4` en la rejilla los deja en 16 px. Además la rejilla de dos columnas pide ahora `sm:` además de su ancho de contenedor: sin eso, con la barra fuera de la columna, los teléfonos más anchos habrían vuelto a dos columnas justo después de ir en una entre 640 y 703 px. El cambio de dos columnas a una sigue siendo uno solo, a ~704 px.
+- Pruebas: `e2e/movil.spec.ts` (11): sin columna de barra y con botón de menú de 12 × 12 y 44 × 44 px; el cajón se abre encima del contenido sin moverlo, con 12 px de margen y 256 px de ancho, y el foco va a su botón de cerrar; Escape lo cierra y devuelve el foco; un clic en el velo lo cierra; elegir una fila navega y lo cierra; Historial, Solicitar servicio (también con 320 px) y detalle no se salen de lado; el detalle queda alineado con su título; las tarjetas de resumen no se ven en teléfono y con 640 px sí; cruzar los 640 px con la ventana alterna cajón y columna. Se comprobó que quitar cada pieza (`max-sm:hidden` de la barra, `max-sm:-mx-4`, la bandera de las tarjetas) hace fallar la prueba correspondiente.
+- Dos pruebas e2e que ya fallaban antes de este cambio quedan reparadas: «el detalle muestra el seguimiento curado» buscaba un encabezado «Incidencias» y el título de `Section` de la librería no es un encabezado (ahora busca la región), y «en una pantalla angosta la palabra larga tampoco desborda» medía mientras la hoja del panel aún se deslizaba (ahora espera a que terminen las animaciones).
+  **Archivos modificados:**
+- `src/components/ui/FloatingSidebar.tsx`
+- `src/app/shell/AppShell.tsx`
+- `src/features/viajes/historial/resumenMovil.ts`
+- `src/features/viajes/historial/HistorialViajesSection.tsx`
+- `src/features/viajes/historial/HistorialSkeleton.tsx`
+- `src/features/viajes/detalleLayout.ts`
+- `e2e/movil.spec.ts`
+- `e2e/journey.spec.ts`
+- `e2e/conversacion.spec.ts`
+- `CHANGELOG.md`
+
 ## 2026:11:30 20:15
 
 **Resumen:** Al cambiar el tamaño de la ventana, el detalle del viaje se reordena mucho menos: pasa de dos columnas a una solo una vez (cerca de los 700 px) y el recorrido casi siempre va en vertical.
