@@ -1,5 +1,39 @@
 # CHANGELOG
 
+## 2026:12:07 17:57
+
+**Resumen:** El portal adopta la propuesta de UI usando solo componentes de `@ai27-tech/ui`, que sube a `0.3.0-beta.3` (publicada). Historial con tarjetas de resumen, pestañas y búsqueda; detalle con acciones en el encabezado y conversación flotante; formulario de alta en dos columnas; versión móvil; y entrada animada al terminar de cargar.
+
+**Cambios:**
+
+- `@ai27-tech/ui` sube de `0.3.0-beta.1` a `0.3.0-beta.3` (`package.json`, `pnpm-lock.yaml` y `minimumReleaseAgeExclude`).
+- Historial: cuatro tarjetas de resumen (`Stat variant="gradient"`, solo desde 1024 px), pestañas por paso del recorrido con conteo (`Tabs variant="line"`), búsqueda por ID, orden por columna (`allowUnsort`) y columnas Destino, Tracto, Fecha del servicio e Incidencias. «Cotizaciones por revisar» sale de las solicitudes del propio listado. En teléfono la tabla es un acordeón (`responsive="accordion"`): cerrada muestra ID y estado; abierta, los datos y «Ver detalle». La pestaña activa viaja en `?estado=` como clave de paso (`en-transito`, …), no como estado del contrato.
+- Detalle del viaje: «Cancelar servicio» y «Activar emergencia» pasan al encabezado (a todo el ancho en teléfono) y se retiran `CancelarRechazarPanel`, `EmergenciaPanel` y `ViajeDetailPendiente`. Nueva sección «Detalles» (origen, destino, tracto, fecha, hito y ETA) e «Incidencias» con las emergencias primero; la activa parpadea (`Alert blink`). El recorrido usa `Timeline fit="fill"` y la pantalla se pinta entera al llegar todas sus lecturas (`useDetalleListo`).
+- Conversación: panel flotante de la librería (`MessagePanel variant="floating"`, burbuja) en lugar de `PanelLateral`, con hilo y compositor integrados (`variant="integrated"`). Sin aviso de mensajes sin leer por ahora.
+- Alta de servicio: `Form size="lg"`, destinos intermedios con `SortableFieldList`, interruptor de múltiples destinos junto a la etiqueta del destino final (`labelEnd`) y resumen en vivo a la derecha. Se retira `DestinosIntermedios`.
+- Entrada animada (`lib/revelar.ts` y `globals.css`): solo lo que reemplaza un esqueleto sube y aparece al terminar de cargar; cabeceras y marcos quedan quietos. Sin animación con movimiento reducido. No aplica a la barra lateral ni al panel de mensajes.
+- Shell: barra lateral de la librería con el logo de AI27, cajón en teléfono y «Configuración» en un modal con «Cerrar sesión».
+- Limpieza: se retiran el catálogo `tipos-servicio` (`lib/api/catalogos.ts`), las notas de emergencia (`agregarNotaEmergencia`), `backoffWithJitter`, `formatRelativeTime`, `optionalNumber` y `NOTA_EMERGENCIA_MAX_CHARS`, todos sin uso.
+- Mocks: destino, tracto y fecha provisionales por viaje (`viajesProvisionalWire`), solicitudes con cotización y una incidencia en atención en `viaje-1`.
+- Pruebas unitarias y e2e adaptadas: opciones del `Select` como `role="option"`, teclado de `SortableFieldList`, acordeón y nuevo `e2e/movil.spec.ts` y `e2e/historial-resumen.spec.ts`.
+
+**Verificación:** `typecheck`, `lint`, `format:check`, `vitest` (321 pruebas) y `pnpm test:e2e` (90 pruebas) en verde con `0.3.0-beta.3` publicada.
+
+**Pendiente:** destino, tracto y fecha en el listado y el detalle, el indicador de incidencias por fila y los totales de la cuenta dependen del contrato (brechas B1 a B4); mientras tanto se ven «—» contra un `bff` real y las incidencias cuestan dos lecturas por viaje. El tipo de escolta y la sobreescolta se capturan pero no se envían (B6). El agrupamiento de estados en pasos y los textos de estado siguen pendientes de validar con Product Management.
+
+**Archivos modificados:**
+
+- `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `playwright.config.ts`, `CHANGELOG.md`
+- `src/app/shell/AppShell.tsx`, `useBreadcrumbLinks.ts`; `src/app/assets/ai27_logo_v1.png` (nuevo); `PanelLateral.tsx` (eliminado)
+- `src/features/conversacion/ConversacionPanel.tsx`; `ConversacionLateral.tsx` (nuevo)
+- `src/features/viajes/ViajeDetailSection.tsx`, `NuevaSolicitudForm.tsx`, `SolicitudVistaPrevia.tsx`, `EstadoViajeChip.tsx`, `EstadoSolicitudChip.tsx`, `filtroEstado.ts`, `pasosViaje.ts`, `detalleLayout.ts`, `useEmergencias.ts`; `ActivarEmergenciaAccion.tsx`, `CancelarServicioAccion.tsx`, `ViajeDetalle.tsx`, `useDetalleListo.ts`, `useViajeResumen.ts`, `etiquetaEstado.ts` (nuevos); `CancelarRechazarPanel.tsx`, `EmergenciaPanel.tsx`, `DestinosIntermedios.tsx`, `ViajeDetailPendiente.tsx` (eliminados)
+- `src/features/viajes/historial/HistorialViajesSection.tsx`, `HistorialViajesTable.tsx`; `HistorialStats.tsx`, `IndicadorViaje.tsx`, `cotizacionesPorRevisar.ts`, `formatoCeldas.tsx`, `ordenViajes.ts`, `resumenVisible.ts`, `useIncidenciasActuales.ts`, `useIndicadorViaje.ts`, `useIndicadoresPorViaje.ts`, `viajesPorPaso.ts` (nuevos)
+- `src/lib/api/historial.ts`, `emergencias.ts`, `client.ts`; `catalogos.ts` (eliminado); `src/lib/contracts/dominio.ts`, `index.ts`; `src/lib/utils.ts`, `constants.ts`, `wire/readers.ts`; `src/lib/pantallaAngosta.ts`, `revelar.ts` (nuevos)
+- `src/routes/_private/viajes/index.tsx`, `new.tsx`, `$viajeId/index.tsx`, `src/routes/_private/configuracion/index.tsx`, `src/styles/globals.css`
+- `src/mocks/data.ts`, `handlers.ts`; `latencia.ts` (nuevo)
+- `tests/conversacion/ConversacionPanel.test.tsx`, `tests/viajes/*` (`CancelarServicioAccion`, `HistorialViajesSection`, `HistorialViajesTable`, `NuevaSolicitudForm`, `ViajeDetailSection`, `emergencias`, `listHistorial`); `tests/viajes/catalogos.test.ts`, `EmergenciaPanel.test.tsx` y `tests/support/panelLateral.tsx` (eliminados); `src/_desconectado/solicitud/__tests__/*`
+- `e2e/cancelar-rechazar`, `conversacion`, `emergencia`, `historial`, `journey`, `solicitud`; `e2e/historial-resumen` y `movil` (nuevos)
+
 ## 2026:12:01 16:55
 
 **Resumen:** El Historial de Viajes muestra también las solicitudes que todavía no son viaje, en un solo listado (E2-HU-011 V2, DEC-148 #32 y #72). Antes, una solicitud recién creada no aparecía en ningún lado.
