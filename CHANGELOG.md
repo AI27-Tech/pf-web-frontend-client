@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## 2026:12:07 13:00
+
+**Resumen:** La carga del recorrido, de las incidencias y de los mensajes del detalle del viaje se ve como bloques sólidos de tarjeta, y se borra código sin uso.
+**Cambios:**
+
+- **Recorrido en `loading`:** un bloque `Skeleton` de 122 px (el alto de la tarjeta cargada) con el radio de `Card`, en lugar de `Timeline loading`, que en horizontal se salía de la tarjeta y medía 14 px más. Se eliminó de `ViajeDetailSection.css` la regla que parchaba ese `loading`. La ruta de la solicitud (`SolicitudVistaPrevia`) sigue con `Timeline loading`.
+- **Incidencias en `loading`:** dos bloques `Skeleton` de 68 px (el alto de una `Alert` cargada) en lugar de `Alert loading`.
+- **Mensajes en `loading`:** tres burbujas `Skeleton` (60 %, 80 % y 50 % de ancho, del lado ajeno, propio y ajeno) y un bloque de 86 px en lugar de la caja de mensaje (`MessageBox`), con el radio de 16 px de la caja. Ya no se usa `MessageThread loading`.
+- Con esto el detalle en `loading` coincide con el cargado a ±1 px: `e2e/journey.spec.ts` vuelve a exigir ±1 px en el recorrido y en «Detalles» (antes toleraba 16 px) y mide los bloques por posición, porque en `loading` el recorrido ya no es una `Card`.
+- **Código sin uso eliminado:** `NOTA_EMERGENCIA_MAX_CHARS` (`constants.ts`), `backoffWithJitter` y `formatRelativeTime` (`utils.ts`) y `optionalNumber` (`wire/readers.ts`: ninguna referencia en `src`, `tests` ni `e2e`). `FileDropzone`, `RadioCard` y `FreshnessMark` NO se borran: los usa `src/_desconectado/` (el código desconectado que se conserva) y tienen pruebas en `tests/ui/`.
+  **Archivos modificados:**
+- `src/features/viajes/ViajeDetailSection.tsx`, `ViajeDetailSection.css`
+- `src/features/conversacion/ConversationThread.tsx`, `ConversacionPanel.tsx`
+- `src/lib/constants.ts`, `src/lib/utils.ts`, `src/lib/wire/readers.ts`
+- `e2e/journey.spec.ts`
+
 ## 2026:12:04 21:00
 
 **Resumen:** En teléfono (< 640 px) el Historial muestra los viajes como tarjetas desplegables en lugar de la tabla.
