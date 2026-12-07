@@ -16,6 +16,7 @@ import {
   Sidebar,
   SidebarGroup,
   SidebarItem,
+  SidebarTrigger,
   type SidebarItemProps,
 } from '@ai27-tech/ui';
 import logoAi27 from '@/app/assets/ai27_logo_v1.png';
@@ -103,6 +104,8 @@ export function AppShell() {
   const { logout } = useSession();
   const [cerrandoSesion, setCerrandoSesion] = useState(false);
   const [colapsado, setColapsado] = useState(esPantallaAngosta);
+  // En teléfono (< 640 px) la barra es un cajón que abre `SidebarTrigger`.
+  const [cajonAbierto, setCajonAbierto] = useState(false);
   const [ajustesAbiertos, setAjustesAbiertos] = useState(false);
 
   async function cerrarSesion(): Promise<void> {
@@ -142,12 +145,15 @@ export function AppShell() {
     // la altura. Nada de overflow en este contenedor, o el `position: sticky` no pegaría.
     <>
       <div className="flex min-h-dvh">
-        <div className="sticky top-0 h-dvh shrink-0 self-start">
+        {/* `z-50`: `sticky` crea su propia capa; sin esto el cajón de teléfono (z 200 dentro de ella) y su velo quedan debajo del contenido animado. */}
+        <div className="sticky top-0 z-50 h-dvh shrink-0 self-start">
           <Sidebar
             aria-label="Principal"
             togglePosition="top"
             collapsed={colapsado}
             onToggleCollapse={() => setColapsado((actual) => !actual)}
+            mobileOpen={cajonAbierto}
+            onMobileOpenChange={setCajonAbierto}
             header={<img src={logoAi27} alt="AI27" className="h-10 w-auto" />}
           >
             <SidebarGroup label="Operación">
@@ -202,6 +208,10 @@ export function AppShell() {
         />
 
         <main id="contenido" className="flex w-full min-w-0 flex-1 flex-col px-4 py-6">
+          {/* Botón de menú: la librería solo lo muestra en teléfono (< 640 px). */}
+          <div className="-mt-1 mb-3 sm:hidden">
+            <SidebarTrigger open={cajonAbierto} onClick={() => setCajonAbierto(true)} />
+          </div>
           <Outlet />
         </main>
       </div>

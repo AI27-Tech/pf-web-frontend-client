@@ -15,7 +15,7 @@
  * fabrica una forma propia del portal.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type {
@@ -899,6 +899,20 @@ describe('ViajeDetailSection — panel de mensajes flotante (burbuja)', () => {
     mensajes.lista = [];
     window.localStorage.clear();
   });
+  afterEach(() => vi.unstubAllGlobals());
+
+  function pantallaAncha(): void {
+    vi.stubGlobal(
+      'matchMedia',
+      (consulta: string): MediaQueryList =>
+        ({
+          matches: true,
+          media: consulta,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        }) as unknown as MediaQueryList,
+    );
+  }
 
   async function renderConPanel(conversacion?: React.ReactNode): Promise<void> {
     await render(
@@ -931,7 +945,13 @@ describe('ViajeDetailSection — panel de mensajes flotante (burbuja)', () => {
     expect(document.body).toContainElement(panel());
   });
 
-  it('la burbuja va ARRIBA', async () => {
+  it('la burbuja va ABAJO en pantallas angostas', async () => {
+    await renderConPanel(<p>conversación</p>);
+    expect(panel()).toHaveAttribute('data-anchor', 'bottom');
+  });
+
+  it('la burbuja va ARRIBA en pantalla ancha', async () => {
+    pantallaAncha();
     await renderConPanel(<p>conversación</p>);
 
     expect(panel()).toHaveAttribute('data-mode', 'bubble');

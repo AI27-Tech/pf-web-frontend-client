@@ -48,6 +48,7 @@ import {
   type ClavePaso,
 } from '@/features/viajes/pasosViaje';
 import { IndicadorViaje } from './IndicadorViaje';
+import { ViajesLista } from './ViajesLista';
 import { esClaveOrden, ordenarViajes, type Orden } from './ordenViajes';
 import { useIndicadoresPorViaje } from './useIndicadoresPorViaje';
 import { contarPorPaso, viajesDelPaso } from './viajesPorPaso';
@@ -253,6 +254,18 @@ export function HistorialViajesTable({
   const pestanaActiva = estado ?? TODOS;
   const etiquetaActiva = pestanas.find((p) => p.valor === pestanaActiva)?.etiqueta ?? 'Todos';
 
+  const sinResultados = (
+    <EmptyState
+      size="sm"
+      title="Sin resultados"
+      description={
+        busqueda === ''
+          ? 'Ningún viaje está en este estado.'
+          : `Ningún viaje con ID "${texto.trim()}" en esta pestaña.`
+      }
+    />
+  );
+
   return (
     <Tabs
       variant="line"
@@ -304,6 +317,7 @@ export function HistorialViajesTable({
             sort={orden === null ? null : { key: orden.clave, direction: orden.direccion }}
             onSortChange={onOrdenChange}
             allowUnsort
+            className="max-sm:hidden"
             hoverable="accent"
             onRowClick={(viaje) =>
               void navigate({
@@ -312,17 +326,13 @@ export function HistorialViajesTable({
                 search: conservarFiltro(estado),
               })
             }
-            emptyState={
-              <EmptyState
-                size="sm"
-                title="Sin resultados"
-                description={
-                  busqueda === ''
-                    ? 'Ningún viaje está en este estado.'
-                    : `Ningún viaje con ID "${texto.trim()}" en esta pestaña.`
-                }
-              />
-            }
+            emptyState={sinResultados}
+          />
+          <ViajesLista
+            className="sm:hidden"
+            viajes={visibleRows}
+            estado={estado}
+            sinResultados={sinResultados}
           />
           {filtrados.length > 0 && (
             <Pagination

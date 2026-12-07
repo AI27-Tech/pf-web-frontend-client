@@ -15,6 +15,8 @@ import {
 } from '@/features/viajes/historial/HistorialViajesTable';
 import { renderConRouter } from '../support/router';
 
+const tabla = (): Promise<HTMLElement> => screen.findByRole('table');
+
 /*
  * Las pestañas por estado navegan: al elegir una se llama a `navigate({ to: '/viajes', search })`.
  * Se sustituye solo `useNavigate` por un doble para capturar esa navegacion, y se deja
@@ -78,7 +80,7 @@ describe('HistorialViajesTable', () => {
   it('toda la fila es clicable: navega al detalle conservando el filtro', async () => {
     navigateMock.mockReset();
     renderConRouter(<HistorialViajesTable viajes={viajes} estado="entregado" />);
-    const fila = (await screen.findByText('Origen 3')).closest('tr');
+    const fila = (await within(await tabla()).findByText('Origen 3')).closest('tr');
     expect(fila).not.toBeNull();
     await userEvent.click(fila!);
     expect(navigateMock).toHaveBeenCalledWith({
@@ -109,7 +111,7 @@ describe('HistorialViajesTable', () => {
 
   it('una pestaña sin viajes no tiene nada que contar: se oculta la paginacion', async () => {
     renderConRouter(<HistorialViajesTable viajes={viajes} estado="confirmado" />);
-    await screen.findByText('Sin resultados');
+    expect(await screen.findAllByText('Sin resultados')).not.toHaveLength(0);
 
     expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument();
   });
@@ -223,7 +225,7 @@ describe('HistorialViajesTable · columnas provisionales', () => {
     );
     await screen.findByRole('table');
 
-    expect(screen.getByText('84-AF-2K')).toBeInTheDocument();
+    expect(within(screen.getByRole('table')).getByText('84-AF-2K')).toBeInTheDocument();
   });
 });
 
@@ -335,7 +337,7 @@ describe('HistorialViajesTable · pestañas por estado', () => {
   it('una pestaña sin coincidencias conserva las pestañas para poder volver a "Todos"', async () => {
     renderConRouter(<HistorialViajesTable viajes={viajes} estado="confirmado" />);
 
-    expect(await screen.findByText('Sin resultados')).toBeInTheDocument();
+    expect(await screen.findAllByText('Sin resultados')).not.toHaveLength(0);
     expect(pestana('Todos 6')).toBeInTheDocument();
   });
 

@@ -1,5 +1,42 @@
 # CHANGELOG
 
+## 2026:12:04 21:00
+
+**Resumen:** En teléfono (< 640 px) el Historial muestra los viajes como tarjetas desplegables en lugar de la tabla.
+**Cambios:**
+
+- Nuevo `ViajesLista` (`historial/ViajesLista.tsx`): cada viaje es una tarjeta con su ID y su estado; al pulsarla se despliegan origen, destino, tracto, fecha del servicio e incidencias, y un enlace «Ver detalle» (conserva la pestaña activa). Pueden quedar varias abiertas. El botón lleva `aria-expanded`/`aria-controls` y mide 44 px de alto.
+- `HistorialViajesTable` pinta la tabla con `max-sm:hidden` y la lista con `sm:hidden`: desde 640 px se ve la tabla, por debajo las tarjetas. Las pestañas, el buscador y la paginación son los mismos para las dos. El mensaje «Sin resultados» es el mismo en las dos.
+- En teléfono no hay orden por columna: el orden es de la tabla. Es un componente del portal porque la librería no tiene un desplegable de lista (`Table responsive="stacked"` muestra todos los datos siempre, sin desplegar).
+- Pruebas: `movil.spec.ts` (la lista se ve y la tabla no; un viaje se despliega con sus cinco datos y el enlace lleva al detalle; desplegar no ensancha la página) y `historial-resumen.spec.ts` (con 375 px la lista y no la tabla; con 640 px o más al revés). Se comprobó que quitar `max-sm:hidden` o `sm:hidden` hace fallar las pruebas.
+  **Archivos modificados:**
+- `src/features/viajes/historial/ViajesLista.tsx` (nuevo)
+- `src/features/viajes/historial/HistorialViajesTable.tsx`
+- `e2e/movil.spec.ts`, `e2e/historial-resumen.spec.ts`
+
+## 2026:12:04 20:00
+
+**Resumen:** Vuelven los cambios de teléfono y tablet que se habían apartado el 2026:12:04 17:00.
+**Cambios:**
+
+- **Barra lateral:** el cajón de teléfono (`SidebarTrigger`, `mobileOpen`/`onMobileOpenChange`) y el `z-50` de su contenedor.
+- **Burbuja de mensajes:** `usePantallaAncha` en `pantallaAngosta.ts`; arriba a la derecha desde 1024 px y abajo en las demás.
+- **Detalle del viaje:** «Incidencias» primero al apilarse (`CLASE_SECCION_INCIDENCIAS`), `max-sm:-mx-4`, `sm:` en la rejilla y `max-lg:pb-16` (`lg:pt-8` vuelve a ser `lg:pt-8`).
+- **Encabezado:** acciones a todo el ancho por debajo de 640 px en `PageHeader`.
+- **Historial:** `CLASE_RESUMEN` vuelve a ser `'max-lg:hidden'`: las tarjetas de resumen solo se ven desde 1024 px.
+- **Pruebas:** vuelven `e2e/movil.spec.ts` y `e2e/historial-resumen.spec.ts` (adaptada a la tarjeta «Cotizaciones por revisar» y a la descripción de «Monitoreos activos»); las pruebas de 1023, 800 y 375 px de `e2e/conversacion.spec.ts`; y las de burbuja arriba y abajo de `ViajeDetailSection.test.tsx`. `e2e/barra-lateral.spec.ts` no se recrea: sus pruebas están en `movil.spec.ts`.
+- **Cómo se aplicó:** el parche de `.scratch/responsive-aparte/` ya no aplicaba, porque entre tanto cambió el código (commits `1e43b06` y `bf0ed3e`, con cotizaciones y otros cambios). Se mezclaron los cambios archivo por archivo contra el estado actual, a mano donde chocaban (`AppShell.tsx`, `ConversacionLateral.tsx`, `detalleLayout.ts`).
+  **Archivos modificados:**
+- `src/app/shell/AppShell.tsx`
+- `src/lib/pantallaAngosta.ts`
+- `src/features/conversacion/ConversacionLateral.tsx`
+- `src/features/viajes/detalleLayout.ts`
+- `src/features/viajes/ViajeDetailSection.tsx`
+- `src/components/ui/PageHeader.tsx`
+- `src/features/viajes/historial/resumenVisible.ts`
+- `e2e/movil.spec.ts`, `e2e/historial-resumen.spec.ts`, `e2e/conversacion.spec.ts`
+- `tests/viajes/ViajeDetailSection.test.tsx`
+
 ## 2026:12:04 19:30
 
 **Resumen:** «Monitoreos activos» lleva una línea de texto bajo la cifra, como las otras tres tarjetas.

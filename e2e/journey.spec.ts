@@ -83,7 +83,7 @@ test.describe('viajes', () => {
     await expect(page.getByText('Obsoleto')).toBeVisible();
   });
 
-  test('el detalle en `loading` ocupa casi el mismo lugar que la pantalla ya cargada', async ({
+  test('el detalle en `loading` ocupa el mismo lugar que la pantalla ya cargada', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 800 });
@@ -101,10 +101,13 @@ test.describe('viajes', () => {
           const b = e!.getBoundingClientRect();
           return [Math.round(b.x), Math.round(b.y), Math.round(b.width)];
         };
-        const tarjetas = [...document.querySelectorAll('main [data-variant="outlined"]')];
+        const seccion = [...document.querySelectorAll('main section')].find((e) =>
+          /^Seguimiento/.test(e.textContent ?? ''),
+        );
+        const bloques = [...(seccion?.lastElementChild?.firstElementChild?.children ?? [])];
         return {
-          recorrido: caja(tarjetas[0] ?? null),
-          detalles: caja(tarjetas.find((t) => /Detalles/.test(t.textContent ?? '')) ?? null),
+          recorrido: caja(bloques[0] ?? null),
+          detalles: caja(bloques[1] ?? null),
         };
       });
     const antes = await medir();
@@ -126,15 +129,12 @@ test.describe('viajes', () => {
     const despues = await medir();
 
     // Mismo x, mismo ancho y misma posición vertical, tarjeta por tarjeta.
-    const HOLGURA_TIMELINE_LOADING_PX = 16;
     for (const clave of ['recorrido', 'detalles']) {
       const [ax, ay, aw] = antes[clave]!;
       const [dx, dy, dw] = despues[clave]!;
       expect(Math.abs(ax - dx), `${clave}: x`).toBeLessThanOrEqual(1);
       expect(Math.abs(aw - dw), `${clave}: ancho`).toBeLessThanOrEqual(1);
-      expect(Math.abs(ay - dy), `${clave}: y`).toBeLessThanOrEqual(
-        clave === 'detalles' ? HOLGURA_TIMELINE_LOADING_PX : 1,
-      );
+      expect(Math.abs(ay - dy), `${clave}: y`).toBeLessThanOrEqual(1);
     }
   });
 

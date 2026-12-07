@@ -3,7 +3,8 @@
  * (E9-T8 / E3-HU-014).
  *
  * El detalle de un viaje tiene Seguimiento e Incidencias, y la conversación de ese viaje en una
- * BURBUJA flotante que no ocupa lugar, arriba a la derecha. Pulsarla abre el panel como una hoja superpuesta a la derecha,
+ * BURBUJA flotante que no ocupa lugar: arriba a la derecha en pantalla ancha (desde 1024 px) y
+ * abajo a la derecha en las demás. Pulsarla abre el panel como una hoja superpuesta a la derecha,
  * sin velo: la página sigue a la vista y se puede pulsar. Escape o su botón la cierran.
  *
  * Si hay mensajes sin leer, la burbuja lo indica con un número. Se pide solo la conversación de
@@ -136,6 +137,41 @@ test.describe('conversación · panel de mensajes flotante del detalle del viaje
     expect((await panel.boundingBox())!.y).toBe(16);
   });
 
+  for (const ancho of [1023, 800, 375]) {
+    test(`con ${ancho} px la burbuja va ABAJO a la derecha`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: 800 });
+      await login(page);
+      const panel = await irAlViaje(page, 'viaje-1', false);
+
+      const burbuja = (await panel.boundingBox())!;
+      expect([burbuja.width, burbuja.height]).toEqual([48, 48]);
+      expect(Math.round(burbuja.x + burbuja.width)).toBe(ancho - 16);
+      expect(Math.round(burbuja.y + burbuja.height)).toBe(800 - 16);
+    });
+  }
+
+  test('con 1024 px ya es pantalla ancha: la burbuja va arriba', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await login(page);
+    const panel = await irAlViaje(page, 'viaje-1', false);
+
+    expect((await panel.boundingBox())!.y).toBe(16);
+  });
+
+  test('al cruzar los 1024 px con la ventana la burbuja pasa de abajo a arriba y de vuelta', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 800, height: 800 });
+    await login(page);
+    const panel = await irAlViaje(page, 'viaje-1', false);
+    await expect.poll(async () => (await panel.boundingBox())!.y).toBe(800 - 16 - 48);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect.poll(async () => (await panel.boundingBox())!.y).toBe(16);
+    await page.setViewportSize({ width: 800, height: 800 });
+    await expect.poll(async () => (await panel.boundingBox())!.y).toBe(800 - 16 - 48);
+  });
+
   test('abierta es una hoja a la derecha, a lo alto de la pantalla, y fija al desplazar', async ({
     page,
   }) => {
@@ -182,6 +218,24 @@ test.describe('conversación · panel de mensajes flotante del detalle del viaje
     await panel.getByRole('button', { name: 'Expandir conversación' }).click();
 
     await expect(panel.getByText('Confirmado, la unidad sale en cuanto liberen.')).toBeVisible();
+  });
+
+  test('en teléfono la hoja ocupa el alto y casi todo el ancho, y Escape la cierra', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await login(page);
+    const panel = await irAlViaje(page, 'viaje-1');
+    await esperarAnimaciones(page);
+
+    const hoja = (await panel.boundingBox())!;
+    expect(hoja.y).toBe(12);
+    expect(hoja.height).toBe(800 - 24);
+    // 375 − 2 × 12: no pasa del ancho de la pantalla.
+    expect(hoja.width).toBe(375 - 24);
+
+    await page.keyboard.press('Escape');
+    await expect(panel.getByRole('button', { name: 'Expandir conversación' })).toBeVisible();
   });
 
   test('la hoja no lleva velo: la página sigue a la vista y se puede pulsar', async ({ page }) => {
@@ -258,6 +312,23 @@ test.describe('conversación · panel de mensajes flotante del detalle del viaje
     const boton = (await page.getByRole('button', { name: 'Activar emergencia' }).boundingBox())!;
     // Sin solaparse: el botón queda por debajo de la burbuja, con aire de por medio.
     expect(boton.y).toBeGreaterThanOrEqual(burbuja.y + burbuja.height + 8);
+  });
+
+  test('en teléfono la burbuja no tapa el final de la página', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 700 });
+    await login(page);
+    const panel = await irAlViaje(page, 'viaje-1', false);
+    await esperarAnimaciones(page);
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const burbuja = (await panel.boundingBox())!;
+    // La última sección del detalle (Incidencias, apilada bajo Seguimiento) termina por encima de
+    // la burbuja.
+    const finContenido = await page.evaluate(() => {
+      const secciones = [...document.querySelectorAll('main section')];
+      return Math.max(...secciones.map((e) => e.getBoundingClientRect().bottom));
+    });
+    expect(finContenido).toBeLessThanOrEqual(burbuja.y);
   });
 
   test('no tapa los botones de las otras columnas', async ({ page }) => {
@@ -384,5 +455,12 @@ test.describe('conversación · palabra larga sin espacios', () => {
     await panel.getByRole('textbox', { name: 'Mensaje' }).fill(larga);
     await panel.getByRole('button', { name: 'Enviar mensaje' }).click();
     await sinDesborde(panel, larga);
+  });
+
+  test('en una pantalla angosta la palabra larga tampoco desborda', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 700 });
+    await login(page);
+    const panel = await irAlViaje(page, 'viaje-9');
+    await sinDesborde(panel, 'asodhaskdgaskldhaksdhiasdh');
   });
 });

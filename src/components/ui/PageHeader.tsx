@@ -7,7 +7,8 @@
  * medía 320 px con un hueco vacío bajo la descripción.
  *
  * Aquí la fila nunca cambia de dirección: el texto ocupa el espacio (`basis-60`) y las
- * acciones bajan solas cuando no caben (`flex-wrap`).
+ * acciones bajan solas cuando no caben (`flex-wrap`). En teléfono (< 640 px) las acciones ocupan
+ * todo el ancho: cada botón reparte el espacio disponible (`flex-1`).
  */
 import type { HTMLAttributes, ReactNode } from 'react';
 import { cx } from '@/lib/utils';
@@ -56,7 +57,7 @@ export function PageHeader({
           )}
         </div>
         {actions !== undefined && (
-          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2 empty:hidden">
+          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2 empty:hidden max-sm:w-full max-sm:*:flex-1">
             {actions}
           </div>
         )}

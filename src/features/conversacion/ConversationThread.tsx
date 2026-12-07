@@ -18,8 +18,11 @@
  *     persona haya subido a leer; al ANTEPONER historia se conserva el lugar que se leía.
  */
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { MessageThread, type Mensaje, type MensajePendiente } from '@ai27-tech/ui';
+import { Skeleton, type Mensaje, type MensajePendiente } from '@ai27-tech/ui';
 import { cx } from '@/lib/utils';
+
+/** Radio de una burbuja. El CSS de `Skeleton` no va en una capa: una utilidad de Tailwind no le gana. */
+const RADIO_BURBUJA = { borderRadius: 'var(--ui-radius-2xl)' } as const;
 
 const VENTANA_RACHA_MS = 5 * 60 * 1000;
 const UMBRAL_FONDO_PX = 80;
@@ -189,9 +192,34 @@ export function ConversationThread({
   }, [primeraSecuencia, total]);
 
   if (loading) {
+    // Tres burbujas de `Skeleton` de la librería, de distinto ancho y lado, como una conversación.
     return (
-      <div role="status" aria-label="Cargando mensajes" className={className}>
-        <MessageThread mensajes={[]} isOwn={isOwn} loading />
+      <div
+        role="status"
+        aria-label="Cargando mensajes"
+        className={cx('flex flex-col gap-3 py-2', className)}
+      >
+        <Skeleton
+          variant="rect"
+          height="2.5rem"
+          width="60%"
+          className="self-start"
+          style={RADIO_BURBUJA}
+        />
+        <Skeleton
+          variant="rect"
+          height="3.5rem"
+          width="80%"
+          className="self-end"
+          style={RADIO_BURBUJA}
+        />
+        <Skeleton
+          variant="rect"
+          height="2.5rem"
+          width="50%"
+          className="self-start"
+          style={RADIO_BURBUJA}
+        />
       </div>
     );
   }

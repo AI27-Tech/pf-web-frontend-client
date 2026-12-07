@@ -49,6 +49,7 @@ import {
   EmptyState,
   Inline,
   Section,
+  Skeleton,
   Stack,
   Timeline,
   type DescriptionListItem,
@@ -70,10 +71,11 @@ import { CancelarServicioAccion } from './CancelarServicioAccion';
 import {
   CLASE_CONTENEDOR_DETALLE,
   CLASE_REJILLA_DETALLE,
+  CLASE_SECCION_INCIDENCIAS,
   RECORRIDO_VERTICAL_BAJO_PX,
 } from './detalleLayout';
 import { EstadoViajeChip } from './EstadoViajeChip';
-import { PASOS_VIAJE, recorridoDelViaje, type ClavePaso } from './pasosViaje';
+import { recorridoDelViaje, type ClavePaso } from './pasosViaje';
 import { textoOSinDato, textoTracto } from './historial/formatoCeldas';
 import { useEmergencias } from './useEmergencias';
 import { useViajeResumen } from './useViajeResumen';
@@ -89,6 +91,10 @@ import { useViajeResumen } from './useViajeResumen';
  * las demás. Una emergencia que llega más tarde (por el polling) se anima al montarse y las que ya
  * estaban no se vuelven a animar: la clave de cada una es estable.
  */
+const ALTO_RECORRIDO = '7.625rem';
+const ALTO_INCIDENCIA = '4.25rem';
+const RADIO_TARJETA = { borderRadius: 'var(--ui-radius-lg)' } as const;
+
 const ESCALON_MS = 90;
 const TOPE_ESCALONES = 5;
 const turno = (indice: number): number => Math.min(indice, TOPE_ESCALONES) * ESCALON_MS;
@@ -255,21 +261,23 @@ export function ViajeDetailSection({
           <Stack gap={4}>
             {(cargando || recorrido !== null) && (
               <Reveal inactive={cargando}>
-                <Card variant="outlined" padding="lg">
-                  <CardBody className="recorrido-viaje">
-                    <Timeline
-                      aria-label="Progreso del viaje"
-                      orientation="horizontal"
-                      // Cuatro pasos de 6 rem caben desde 24 rem. El umbral es alto a propósito: ver
-                      // `RECORRIDO_VERTICAL_BAJO_PX` (que no cambie de orientación al mover la ventana).
-                      minItemWidth="6rem"
-                      stackBelow={RECORRIDO_VERTICAL_BAJO_PX}
-                      items={recorrido ?? []}
-                      loading={cargando}
-                      loadingItems={PASOS_VIAJE.length}
-                    />
-                  </CardBody>
-                </Card>
+                {recorrido === null ? (
+                  <Skeleton variant="rect" height={ALTO_RECORRIDO} style={RADIO_TARJETA} />
+                ) : (
+                  <Card variant="outlined" padding="lg">
+                    <CardBody className="recorrido-viaje">
+                      <Timeline
+                        aria-label="Progreso del viaje"
+                        orientation="horizontal"
+                        // Cuatro pasos de 6 rem caben desde 24 rem. El umbral es alto a propósito: ver
+                        // `RECORRIDO_VERTICAL_BAJO_PX` (que no cambie de orientación al mover la ventana).
+                        minItemWidth="6rem"
+                        stackBelow={RECORRIDO_VERTICAL_BAJO_PX}
+                        items={recorrido}
+                      />
+                    </CardBody>
+                  </Card>
+                )}
               </Reveal>
             )}
             <Reveal inactive={cargando} delay={ESCALON_MS}>
@@ -289,12 +297,12 @@ export function ViajeDetailSection({
           </Stack>
         </Section>
 
-        <Section title="Incidencias">
+        <Section title="Incidencias" className={CLASE_SECCION_INCIDENCIAS}>
           {/* Sin tarjeta alrededor: cada entrada ya es su propia caja y ocupa todo el ancho de la columna. */}
           {cargando ? (
             <Stack gap={4}>
-              <Alert loading />
-              <Alert loading />
+              <Skeleton variant="rect" height={ALTO_INCIDENCIA} style={RADIO_TARJETA} />
+              <Skeleton variant="rect" height={ALTO_INCIDENCIA} style={RADIO_TARJETA} />
             </Stack>
           ) : sinNovedades ? (
             <Reveal>

@@ -8,7 +8,13 @@
 
 import { useMemo, useState } from 'react';
 import { Info, MessageSquare } from 'lucide-react';
-import { Alert, EmptyState, type EnviarMensajeEntrada, type MensajePendiente } from '@ai27-tech/ui';
+import {
+  Alert,
+  EmptyState,
+  Skeleton,
+  type EnviarMensajeEntrada,
+  type MensajePendiente,
+} from '@ai27-tech/ui';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { isApiError } from '@/lib/api/errors';
 import { aMensajeLibreria, esMensajePropio, razonSoloLectura } from './mensajeria';
@@ -93,6 +99,8 @@ export function ConversacionPanel({ viajeId }: { readonly viajeId: string }) {
     }
   }
 
+  const cargandoMensajes = conversacion.isPending || mensajes.isPending;
+
   const estado = conversacion.data?.estado;
   const razon = estado !== undefined ? razonSoloLectura(estado) : null;
 
@@ -134,7 +142,7 @@ export function ConversacionPanel({ viajeId }: { readonly viajeId: string }) {
         mensajes={lista}
         isOwn={esMensajePropio}
         pendientes={pendientes}
-        loading={conversacion.isPending || mensajes.isPending}
+        loading={cargandoMensajes}
         hayMas={hayMas !== false && lista.length > 0}
         onCargarAnteriores={() => void cargarAnteriores()}
         loadingPrevious={cargandoAnteriores}
@@ -146,14 +154,22 @@ export function ConversacionPanel({ viajeId }: { readonly viajeId: string }) {
           )
         }
       />
-      <MessageBox
-        value={borrador}
-        onChange={setBorrador}
-        onSend={enviarEntrada}
-        sending={enviar.isPending}
-        disabled={conversacion.data === undefined}
-        {...(estado !== undefined ? { estadoConversacion: estado } : {})}
-      />
+      {cargandoMensajes ? (
+        <Skeleton
+          variant="rect"
+          height="5.375rem"
+          style={{ borderRadius: 'var(--ui-radius-2xl)' }}
+        />
+      ) : (
+        <MessageBox
+          value={borrador}
+          onChange={setBorrador}
+          onSend={enviarEntrada}
+          sending={enviar.isPending}
+          disabled={conversacion.data === undefined}
+          {...(estado !== undefined ? { estadoConversacion: estado } : {})}
+        />
+      )}
     </div>
   );
 }
