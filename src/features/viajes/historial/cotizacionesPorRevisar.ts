@@ -26,7 +26,7 @@ function diasEntre(desde: string, hasta: string): number {
 function textoDeVencimiento(dias: number, varias: boolean): string {
   if (dias < 0) return varias ? 'La más próxima ya venció' : 'Ya venció';
   const cuando = dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : `en ${dias} días`;
-  return varias ? `Vence ${cuando}` : `Vence ${cuando}`;
+  return `Vence ${cuando}`;
 }
 
 export function resumirCotizacionesPorRevisar(

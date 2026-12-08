@@ -1,8 +1,14 @@
 /*
- * Alta de solicitud del cliente (E1-HU-001, ADR 38). Instrucciones de Product Management pendientes
- * de registrarse como DEC: tipo de servicio Local/Foráneo, tipo de escolta y fecha y hora
- * obligatorios. BRECHA B6: la escolta se captura y se muestra, pero `CrearSolicitudEntrada` no la
- * acepta, así que no se envía.
+ * Alta de solicitud del cliente (E1-HU-001, ADR 38). Reglas:
+ *   - Origen y destino final son texto libre y obligatorios (DEC-010 #1, DEC-020 #1).
+ *   - El último destino de la lista cierra el viaje (DEC-013).
+ *   - El cliente no se captura: lo deriva el `bff` del token (DEC-010 #5).
+ *   - El servidor rechaza una fecha pasada, medida en America/Mexico_City (DEC-148 #66).
+ *
+ * Instrucciones de Product Management pendientes de registrarse como DEC: tipo de servicio
+ * Local/Foráneo, y tipo de escolta y fecha y hora obligatorios (E1-HU-001 y DEC-010 #2 aún dicen
+ * que la fecha es opcional). BRECHA B6: la escolta se captura y se muestra, pero
+ * `CrearSolicitudEntrada` no la acepta, así que no se envía.
  */
 
 import { useEffect, useState, type FormEvent } from 'react';
