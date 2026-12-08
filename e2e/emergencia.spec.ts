@@ -116,7 +116,7 @@ test.describe('emergencia · activación', () => {
     expect(peticionesNota).toHaveLength(0);
   });
 
-  test('con dos casos se ven los dos con su fecha y hora; el que sigue en atención va primero', async ({
+  test('con dos casos se ven los dos con su fecha y hora; el que sigue en atención va primero, en rojo y parpadeando', async ({
     page,
   }) => {
     await login(page);
@@ -129,6 +129,45 @@ test.describe('emergencia · activación', () => {
     await expect(enAtencion!).toContainText(/9 nov 2026, 9:10/);
     await expect(resuelta!).toContainText('Resuelta');
     await expect(resuelta!).toContainText(/9 nov 2026, 6:40/);
+
+    // El que sigue en atención parpadea: su fondo cambia de color con el tiempo; el resuelto no.
+    const variaciones = (loc: Locator): Promise<number> =>
+      loc.evaluate(async (li) => {
+        const alerta = li.firstElementChild as HTMLElement;
+        const fondos = new Set<string>();
+        const t0 = performance.now();
+        while (performance.now() - t0 < 1800) {
+          fondos.add(getComputedStyle(alerta).backgroundColor);
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        return fondos.size;
+      });
+    expect(await variaciones(enAtencion!)).toBeGreaterThan(5);
+    expect(await variaciones(resuelta!)).toBe(1);
+  });
+
+  test('con movimiento reducido no parpadea, pero sigue en rojo y con su etiqueta', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await login(page);
+    await page.goto('/viajes/viaje-9');
+    await expect(emergencias(page)).toHaveCount(2);
+
+    const enAtencion = emergencias(page).first();
+    await expect(enAtencion).toContainText('En atención');
+    const { animacion, fondos } = await enAtencion.evaluate(async (li) => {
+      const alerta = li.firstElementChild as HTMLElement;
+      const fondos = new Set<string>();
+      const t0 = performance.now();
+      while (performance.now() - t0 < 1500) {
+        fondos.add(getComputedStyle(alerta).backgroundColor);
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return { animacion: getComputedStyle(alerta).animationName, fondos: fondos.size };
+    });
+    expect(animacion).toBe('none');
+    expect(fondos).toBe(1);
   });
 
   test('la vista del cliente no muestra datos internos del caso', async ({ page }) => {

@@ -73,7 +73,7 @@ function IncidenciaItem({ incidencia }: { readonly incidencia: IncidenciaCurada 
 function EmergenciaItem({ caso }: { readonly caso: EmergenciaCliente }) {
   const enAtencion = caso.estado !== 'resuelta';
   return (
-    <Alert variant={enAtencion ? 'danger' : 'success'} title="Emergencia">
+    <Alert variant={enAtencion ? 'danger' : 'success'} title="Emergencia" blink={enAtencion}>
       <Inline gap={2} align="center">
         <Badge variant={enAtencion ? 'alert' : 'secure'} pill>
           {enAtencion ? 'En atención' : 'Resuelta'}

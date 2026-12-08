@@ -2,8 +2,7 @@
  * Activación de emergencia del cliente (E9-T9, ADR 21 §6). El modal de confirmación admite una nota
  * opcional (DEC-027 #4 y #6): el caso se crea primero, de inmediato, y la nota se envía después sobre
  * ese caso. Si la nota falla, el caso ya existe y no se revierte. El portal no muestra la nota de
- * vuelta (DEC-027 #7). Las notas posteriores a la activación y el selector de caso quedan fuera de
- * esta entrega (DEC-168).
+ * vuelta (DEC-027 #7). El cliente no agrega notas después de activar ni elige caso (DEC-168).
  */
 import { useState } from 'react';
 import { Alert, Button, FormField, Inline, Modal, Stack, Textarea } from '@ai27-tech/ui';
