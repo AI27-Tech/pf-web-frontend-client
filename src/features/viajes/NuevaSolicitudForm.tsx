@@ -226,7 +226,7 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
   )?.label;
 
   return (
-    <div className="grid w-full items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid w-full grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div>
         <Card variant="outlined" padding="lg" className="w-full">
           <CardBody {...revelar(!cargando)}>

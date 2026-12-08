@@ -14,6 +14,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'on-first-retry',
+    timezoneId: 'America/Mexico_City',
+    locale: 'es-MX',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   /*
