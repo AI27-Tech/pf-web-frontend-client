@@ -4,7 +4,7 @@
  * de `@ai27-tech/ui` (`MessageThread`, `MessageComposer`, `ConversationStatus`).
  *
  * Estados obligatorios del ticket cubiertos aquí:
- *   - con historial: ordenado por secuencia, etiqueta "AI27 Operations" para AI27
+ *   - con historial: ordenado por secuencia
  *   - atendida/resuelta: el indicador es visible
  *   - solo lectura / cerrada: el envío está deshabilitado con la razón
  *   - 409 conversacion_solo_lectura: explica y retira el pendiente
@@ -102,7 +102,7 @@ describe('ConversacionPanel — historial y etiqueta de AI27 (E9-T8)', () => {
     expect(listarMensajesViaje.mock.calls.every((c) => c[0] === 'viaje-1')).toBe(true);
   });
 
-  it('con mensajes de ambos lados, AI27 se pinta con la etiqueta constante "AI27 Operations"', async () => {
+  it('con mensajes de ambos lados, el hilo integrado no repite el alias de AI27 en cada mensaje', async () => {
     listarMensajesViaje.mockResolvedValue(
       pagina([
         mensaje({ id: 'm-1', seq: 1, cuerpo: '¿Sigue detenida?', deCliente: true }),
@@ -112,8 +112,9 @@ describe('ConversacionPanel — historial y etiqueta de AI27 (E9-T8)', () => {
     montar();
 
     expect(await screen.findByText('¿Sigue detenida?')).toBeInTheDocument();
-    expect(screen.getByText('AI27 Operations')).toBeInTheDocument();
     expect(screen.getByText('Sí, esperando liberación.')).toBeInTheDocument();
+    // El alias va una sola vez, en el encabezado del panel flotante.
+    expect(screen.queryByText('AI27 Operations')).not.toBeInTheDocument();
   });
 
   it('ordena por secuencia de dominio, no por la fecha', async () => {

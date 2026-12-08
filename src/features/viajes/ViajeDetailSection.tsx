@@ -1,30 +1,10 @@
 /*
- * ViajeDetailSection. Presentacional (salvo el aviso de emergencia, que lee la caché).
- *
- * Reconstruido sobre `ViajeSeguimiento` del contrato `bff` (recorte al contrato): la
- * vista del cliente es CURADA (DEC-006). Muestra el recorrido del viaje, el hito actual,
- * el ETA estimado con su marca de obsolescencia, y las incidencias curadas (categoría +
- * estado + marca de tiempo, y el impacto en el ETA si el contrato lo trae), nunca el
- * tipo interno de incidencia.
- *
- * Estructura: `PageHeader` con la ruta de navegación (`Breadcrumb`), el título, el estado
- * y el aviso de emergencia activa (si la hay). Debajo, dos columnas: el seguimiento
- * (recorrido en cuatro pasos, hito y ETA, incidencias) y las acciones del cliente (cancelar
- * o rechazar, emergencia); se apilan si el contenido no es lo bastante ancho. La conversación
- * del viaje va en el PANEL LATERAL del shell (columna fija a la derecha, todo el alto de la
- * pantalla), que arranca expandido y se contrae a una franja con el icono de mensaje (que lo
- * vuelve a expandir); contraído, la página recupera casi todo su ancho. La conversación llega como
- * ranura (`conversacion`) desde la ruta: esta sección no sabe cómo se pinta ni de dónde
- * carga. Ver `detalleLayout.ts` y `app/shell/PanelLateral.tsx`.
- *
- * Lo que el contrato NO expone aquí y por eso no se pinta: origen, destino, tipo de
- * servicio, fecha programada, unidad y operador (el resumen de ruta que traen otros
- * diseños), además de folio, fecha de solicitud y "condiciones activas". Volverán si el
- * contrato los publica. Ver docs/decisiones/2026-recorte-al-contrato-bff.md.
+ * Detalle del viaje para el cliente: vista curada (DEC-006). Origen, destino, tracto y fecha salen
+ * del listado porque `ViajeSeguimiento` no los trae (brecha B2).
  */
 
-import { useState, type ReactNode } from 'react';
-import { CircleCheck, MessageSquare } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { CircleCheck } from 'lucide-react';
 import {
   Alert,
   Badge,
@@ -37,30 +17,39 @@ import {
   Inline,
   PageHeader,
   Section,
+  Skeleton,
   Stack,
   Timeline,
   type DescriptionListItem,
 } from '@ai27-tech/ui';
-import { PanelLateral } from '@/app/shell/PanelLateral';
+import { ConversacionLateral } from '@/features/conversacion/ConversacionLateral';
 import { useBreadcrumbLinks } from '@/app/shell/useBreadcrumbLinks';
 import type {
+  EmergenciaCliente,
   EstadoViaje,
-  FiltroEstado,
   IncidenciaCurada,
   ViajeSeguimiento,
 } from '@/lib/contracts';
 import { formatDateTime } from '@/lib/utils';
-import { CancelarRechazarPanel } from './CancelarRechazarPanel';
-import { CLASE_CONTENEDOR_DETALLE, CLASE_REJILLA_DETALLE } from './detalleLayout';
-import { EmergenciaPanel } from './EmergenciaPanel';
+import { ActivarEmergenciaAccion } from './ActivarEmergenciaAccion';
+import { CancelarServicioAccion } from './CancelarServicioAccion';
+import {
+  CLASE_CONTENEDOR_DETALLE,
+  CLASE_REJILLA_DETALLE,
+  CLASE_SECCION_INCIDENCIAS,
+  RECORRIDO_VERTICAL_BAJO_PX,
+} from './detalleLayout';
 import { EstadoViajeChip } from './EstadoViajeChip';
-import { recorridoDelViaje } from './pasosViaje';
+import { recorridoDelViaje, type ClavePaso } from './pasosViaje';
+import { textoOSinDato, textoTracto } from './historial/formatoCeldas';
 import { useEmergencias } from './useEmergencias';
+import { useViajeResumen } from './useViajeResumen';
+import { revelar, revelarPropio } from '@/lib/revelar';
 
-/** Id del panel de la conversación: lo referencian sus botones de contraer y expandir. */
-const ID_PANEL_CONVERSACION = 'conversacion-panel';
+const ALTO_RECORRIDO = '7.625rem';
+const ALTO_INCIDENCIA = '4.25rem';
+const RADIO_TARJETA = { borderRadius: 'var(--ui-radius-lg)' } as const;
 
-/** Una incidencia curada: en atención se resalta como advertencia; resuelta, en calma. */
 function IncidenciaItem({ incidencia }: { readonly incidencia: IncidenciaCurada }) {
   const enAtencion = incidencia.estado === 'en_atencion';
   return (
@@ -80,27 +69,72 @@ function IncidenciaItem({ incidencia }: { readonly incidencia: IncidenciaCurada 
   );
 }
 
+/** Para el cliente, `abierta` y `en_atencion` son lo mismo (ADR 21 §6). */
+function EmergenciaItem({ caso }: { readonly caso: EmergenciaCliente }) {
+  const enAtencion = caso.estado !== 'resuelta';
+  return (
+    <Alert variant={enAtencion ? 'danger' : 'success'} title="Emergencia" blink={enAtencion}>
+      <Inline gap={2} align="center">
+        <Badge variant={enAtencion ? 'alert' : 'secure'} pill>
+          {enAtencion ? 'En atención' : 'Resuelta'}
+        </Badge>
+        <span>{formatDateTime(caso.activada_en)}</span>
+      </Inline>
+    </Alert>
+  );
+}
+function masRecientePrimero(a: EmergenciaCliente, b: EmergenciaCliente): number {
+  return Date.parse(b.activada_en) - Date.parse(a.activada_en);
+}
+
+type ViajeDetailSectionProps = {
+  readonly estadoHistorial?: ClavePaso | undefined;
+  readonly conversacion?: ReactNode;
+} & (
+  | { readonly viaje: ViajeSeguimiento; readonly cargando?: false }
+  | {
+      readonly viajeId: string;
+      readonly cargando: true;
+    }
+);
+
 export function ViajeDetailSection({
-  viaje,
   estadoHistorial,
   conversacion,
-}: {
-  readonly viaje: ViajeSeguimiento;
-  readonly estadoHistorial?: FiltroEstado | undefined;
-  readonly conversacion?: ReactNode;
-}) {
-  const { hito, eta, incidencias } = viaje;
+  ...origen
+}: ViajeDetailSectionProps) {
+  const viaje = origen.cargando === true ? undefined : origen.viaje;
+  const cargando = viaje === undefined;
+  const viajeId = origen.cargando === true ? origen.viajeId : origen.viaje.id;
+  const hito = viaje?.hito;
+  const eta = viaje?.eta;
+  const incidencias = viaje?.incidencias ?? [];
   const { historial } = useBreadcrumbLinks();
-  const [conversacionExpandida, setConversacionExpandida] = useState(true);
-  // Misma clave de caché que usa `EmergenciaPanel`: no es una segunda petición.
-  const { consulta: emergencias } = useEmergencias(viaje.id);
-  const emergenciaActiva = emergencias.data?.emergencia_activa ?? false;
+  const { consulta: emergencias } = useEmergencias(viajeId);
+  const casos = emergencias.data?.casos ?? [];
+  const casosEnAtencion = casos.filter((c) => c.estado !== 'resuelta').sort(masRecientePrimero);
+  const casosResueltos = casos.filter((c) => c.estado === 'resuelta').sort(masRecientePrimero);
 
-  const recorrido = recorridoDelViaje(hito.estado);
+  const recorrido = hito === undefined ? null : recorridoDelViaje(hito.estado);
 
-  // Hito (solo si el contrato trae su etiqueta) y ETA.
+  const resumen = useViajeResumen(viajeId);
+  const dato = resumen.data ?? undefined;
+
   const datos: DescriptionListItem[] = [
-    ...(hito.etiqueta !== undefined ? [{ label: 'Hito actual', value: hito.etiqueta }] : []),
+    { label: 'Origen', value: textoOSinDato(dato?.origen) },
+    { label: 'Destino', value: textoOSinDato(dato?.destino) },
+    { label: 'Tracto', value: textoOSinDato(textoTracto(dato?.tracto)) },
+    {
+      label: 'Fecha del servicio',
+      value: textoOSinDato(
+        dato?.fecha_hora_servicio === undefined
+          ? undefined
+          : formatDateTime(dato.fecha_hora_servicio),
+      ),
+    },
+    ...(cargando || hito?.etiqueta !== undefined
+      ? [{ label: 'Hito actual', value: hito?.etiqueta ?? null }]
+      : []),
     {
       label: 'ETA estimado',
       value:
@@ -117,100 +151,114 @@ export function ViajeDetailSection({
     },
   ];
 
+  const sinNovedades = incidencias.length === 0 && casos.length === 0;
+  const entradasEmergencia = [...casosEnAtencion, ...casosResueltos];
+
   return (
-    <Stack gap={4} className={CLASE_CONTENEDOR_DETALLE}>
-      <PageHeader
-        breadcrumb={
-          <Breadcrumb items={[historial(estadoHistorial), { label: `Viaje ${viaje.id}` }]} />
-        }
-        title={`Viaje ${viaje.id}`}
-        // El estado del hito es un token del enum del contrato (ADR 19).
-        actions={<EstadoViajeChip estado={hito.estado as EstadoViaje} />}
-      />
+    <>
+      <Stack gap={4} className={CLASE_CONTENEDOR_DETALLE}>
+        <PageHeader
+          breadcrumb={
+            <Breadcrumb items={[historial(estadoHistorial), { label: `Viaje ${viajeId}` }]} />
+          }
+          // `PageHeader` no tiene ranura junto al título: el chip va dentro de él.
+          title={
+            <Inline gap={3} align="center" wrap>
+              <span>{`Viaje ${viajeId}`}</span>
+              {hito === undefined ? (
+                <Badge dot pill loading loadingWidth="7.2rem" />
+              ) : (
+                <span className="inline-flex" {...revelarPropio()}>
+                  <EstadoViajeChip estado={hito.estado as EstadoViaje} />
+                </span>
+              )}
+            </Inline>
+          }
+          {...(viaje !== undefined && hito !== undefined
+            ? {
+                actions: (
+                  <>
+                    <CancelarServicioAccion viaje={viaje} />
+                    <ActivarEmergenciaAccion viajeId={viaje.id} estadoViaje={hito.estado} />
+                  </>
+                ),
+              }
+            : {})}
+        />
 
-      {emergenciaActiva && (
-        <Alert variant="danger" title="Hay una emergencia activa en este viaje." />
-      )}
-
-      <div className={CLASE_REJILLA_DETALLE}>
-        <Section title="Seguimiento">
-          <Stack gap={4}>
-            {recorrido !== null && (
+        <div
+          className={CLASE_REJILLA_DETALLE}
+          {...(cargando ? { role: 'status', 'aria-label': 'Cargando el detalle del viaje' } : {})}
+        >
+          <Section title="Seguimiento">
+            <Stack gap={4}>
+              {(cargando || recorrido !== null) &&
+                (recorrido === null ? (
+                  <Skeleton variant="rect" height={ALTO_RECORRIDO} style={RADIO_TARJETA} />
+                ) : (
+                  <Card variant="outlined" padding="lg" {...revelarPropio()}>
+                    <CardBody>
+                      <Timeline
+                        aria-label="Progreso del viaje"
+                        orientation="horizontal"
+                        fit="fill"
+                        minItemWidth="6rem"
+                        stackBelow={RECORRIDO_VERTICAL_BAJO_PX}
+                        items={recorrido}
+                      />
+                    </CardBody>
+                  </Card>
+                ))}
               <Card variant="outlined" padding="lg">
-                <CardBody>
-                  <Timeline
-                    aria-label="Progreso del viaje"
-                    orientation="horizontal"
-                    stackBelow={480}
-                    items={recorrido}
+                <CardHeader title="Detalles" />
+                <CardBody {...revelar(!cargando)}>
+                  <DescriptionList
+                    items={datos}
+                    loading={cargando}
+                    columns={2}
+                    orientation="vertical"
+                    emptyValue="Sin ETA"
                   />
                 </CardBody>
               </Card>
+            </Stack>
+          </Section>
+
+          <Section title="Incidencias" className={CLASE_SECCION_INCIDENCIAS}>
+            {cargando ? (
+              <Stack gap={4}>
+                <Skeleton variant="rect" height={ALTO_INCIDENCIA} style={RADIO_TARJETA} />
+                <Skeleton variant="rect" height={ALTO_INCIDENCIA} style={RADIO_TARJETA} />
+              </Stack>
+            ) : sinNovedades ? (
+              <EmptyState
+                {...revelarPropio()}
+                size="sm"
+                icon={<CircleCheck />}
+                title="Sin incidencias reportadas."
+              />
+            ) : (
+              <Stack as="ul" gap={4} {...revelar()}>
+                {entradasEmergencia.map((caso) => (
+                  <li key={caso.id}>
+                    <EmergenciaItem caso={caso} />
+                  </li>
+                ))}
+                {incidencias.map((incidencia, i) => (
+                  <li key={`${incidencia.categoria}-${i}`}>
+                    <IncidenciaItem incidencia={incidencia} />
+                  </li>
+                ))}
+              </Stack>
             )}
-
-            <Card variant="outlined" padding="lg">
-              <CardBody>
-                <DescriptionList
-                  items={datos}
-                  columns={2}
-                  orientation="vertical"
-                  emptyValue="Sin ETA"
-                />
-              </CardBody>
-            </Card>
-
-            <Card variant="outlined" padding="lg">
-              <CardHeader title="Incidencias" />
-              <CardBody>
-                {incidencias.length === 0 ? (
-                  <EmptyState
-                    size="sm"
-                    icon={<CircleCheck />}
-                    title="Sin incidencias reportadas."
-                  />
-                ) : (
-                  <Stack as="ul" gap={2}>
-                    {incidencias.map((incidencia, i) => (
-                      <li key={`${incidencia.categoria}-${i}`}>
-                        <IncidenciaItem incidencia={incidencia} />
-                      </li>
-                    ))}
-                  </Stack>
-                )}
-              </CardBody>
-            </Card>
-          </Stack>
-        </Section>
-
-        <Section title="Acciones">
-          <Stack gap={4}>
-            <CancelarRechazarPanel viaje={viaje} />
-
-            {/* El panel es dueño de su propio estado de servidor (useEmergencias), por eso solo recibe el `viajeId` y el estado que habilita activar. */}
-            <EmergenciaPanel viajeId={viaje.id} estadoViaje={hito.estado} />
-          </Stack>
-        </Section>
-      </div>
-
-      {conversacion !== undefined && (
-        <PanelLateral
-          id={ID_PANEL_CONVERSACION}
-          title="Conversación"
-          icon={MessageSquare}
-          collapsed={!conversacionExpandida}
-          onToggle={() => setConversacionExpandida((expandida) => !expandida)}
-          collapseLabel="Contraer conversación"
-          expandLabel="Expandir conversación"
-        >
+          </Section>
+        </div>
+      </Stack>
+      {!cargando && conversacion !== undefined && (
+        <ConversacionLateral key={viajeId} viajeId={viajeId}>
           {conversacion}
-        </PanelLateral>
+        </ConversacionLateral>
       )}
-
-      {/*
-        El enlace a "Bitacora" se desconectó con el recorte al contrato: la ruta
-        /viajes/$viajeId/bitacora se retiró del enrutado (el contrato bff no define
-        la bitácora). El componente se conserva en src/_desconectado/bitacora/.
-      */}
-    </Stack>
+    </>
   );
 }

@@ -24,6 +24,15 @@ export interface ViajeResumen {
   readonly id: string;
   readonly estado: EstadoViaje;
   readonly origen: string;
+  // PROVISIONAL, brecha B1: el contrato (tracer.54) aún no publica estos tres campos.
+  readonly destino?: string | undefined;
+  readonly tracto?: TractoResumen | undefined;
+  readonly fecha_hora_servicio?: string | undefined;
+}
+
+export interface TractoResumen {
+  readonly placas?: string | undefined;
+  readonly economico?: string | undefined;
 }
 
 /*
@@ -98,8 +107,3 @@ export type ConversacionCliente = components['schemas']['ConversacionCliente'];
 export type MensajeCliente = components['schemas']['MensajeCliente'];
 export type PaginaMensajesCliente = components['schemas']['PaginaMensajesCliente'];
 export type EnviarMensajeClienteEntrada = components['schemas']['EnviarMensajeClienteEntrada'];
-
-// Catálogo de tipos de servicio para el selector del alta (E9-T4): `codigo` se manda en
-// `tipo_servicio`, `etiqueta` se muestra. Paginado por cursor.
-export type TipoServicioCliente = components['schemas']['TipoServicioCliente'];
-export type PaginaTiposServicio = components['schemas']['PaginaTiposServicio'];
