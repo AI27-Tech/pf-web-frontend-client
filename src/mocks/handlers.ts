@@ -312,6 +312,24 @@ export const handlers = [
     );
   }),
 
+  http.post('*/api/v1/viajes/:viajeId/emergencias/:eid/notas', async ({ params, request }) => {
+    await delay(LATENCY_MS);
+    const casos = emergenciasWire[String(params.viajeId)] ?? [];
+    const caso = casos.find((c) => c.id === String(params.eid));
+    if (caso === undefined) {
+      return HttpResponse.json(
+        { codigo: 'no_encontrado', mensaje: 'no encontrado' },
+        { status: 404 },
+      );
+    }
+    const body = (await request.json().catch(() => ({}))) as { cuerpo?: string };
+    const cuerpo = (body.cuerpo ?? '').trim();
+    // El contrato recorta y no guarda si queda vacío; el mock imita el no-guardado.
+    if (cuerpo !== '') caso.notas.push(cuerpo);
+    // 201 sin cuerpo, como el contrato.
+    return new HttpResponse(null, { status: 201 });
+  }),
+
   // --- Conversación del viaje (E9-T8 / E3-HU-014, audiencia Cliente) ------------
   // Una conversación POR VIAJE, anclada al viaje (nunca a un conversacion_id). El mock
   // imita la PROYECCIÓN del bff: el cliente ve {viaje_id, estado, atendida} y, por

@@ -569,21 +569,6 @@ describe('ViajeDetailSection — emergencias en Incidencias', () => {
     expect(aviso).not.toHaveTextContent(/abierta/i);
   });
 
-  it('solo la que sigue en atención parpadea (el `blink` de la librería); la resuelta no', async () => {
-    vi.mocked(listEmergencias).mockResolvedValueOnce({
-      emergencia_activa: true,
-      casos: [EN_ATENCION, RESUELTA],
-    });
-    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
-
-    await within(tarjetaIncidencias()).findAllByText('Emergencia', { exact: true });
-    const [activa, resuelta] = entradasEmergencia() as [HTMLElement, HTMLElement];
-    const alertaActiva = activa.firstElementChild as HTMLElement;
-    const alertaResuelta = resuelta.firstElementChild as HTMLElement;
-    expect(alertaActiva).toHaveAttribute('data-blink');
-    expect(alertaResuelta).not.toHaveAttribute('data-blink');
-  });
-
   it('las emergencias van antes que las incidencias', async () => {
     vi.mocked(listEmergencias).mockResolvedValueOnce({
       emergencia_activa: true,

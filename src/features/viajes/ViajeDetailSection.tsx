@@ -73,7 +73,7 @@ function IncidenciaItem({ incidencia }: { readonly incidencia: IncidenciaCurada 
 function EmergenciaItem({ caso }: { readonly caso: EmergenciaCliente }) {
   const enAtencion = caso.estado !== 'resuelta';
   return (
-    <Alert variant={enAtencion ? 'danger' : 'success'} title="Emergencia" blink={enAtencion}>
+    <Alert variant={enAtencion ? 'danger' : 'success'} title="Emergencia">
       <Inline gap={2} align="center">
         <Badge variant={enAtencion ? 'alert' : 'secure'} pill>
           {enAtencion ? 'En atención' : 'Resuelta'}
@@ -83,7 +83,6 @@ function EmergenciaItem({ caso }: { readonly caso: EmergenciaCliente }) {
     </Alert>
   );
 }
-
 function masRecientePrimero(a: EmergenciaCliente, b: EmergenciaCliente): number {
   return Date.parse(b.activada_en) - Date.parse(a.activada_en);
 }

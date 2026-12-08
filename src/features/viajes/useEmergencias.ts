@@ -1,5 +1,19 @@
+/*
+ * Estado de servidor de las emergencias de un viaje (E9-T9, AI27-28).
+ *
+ * Este hook es el ÚNICO dueño del estado de servidor de la emergencia: la lista de
+ * casos (vista cliente) y las dos mutaciones (activar, agregar nota). La `*Section`
+ * que lo consume es presentacional.
+ *
+ * - `useQuery` trae la vista mínima (`EmergenciasCliente`) y la refresca con la MISMA
+ *   cadencia de polling del seguimiento (ADR 27): no hay dependencia de SSE (el ticket
+ *   y ADR 28 permiten operar por HTTP; la entrega viva es mejora, no requisito).
+ * - Las mutaciones invalidan la clave de la lista al terminar, para que el nuevo caso
+ *   o el estado tras la nota aparezcan sin un refetch manual.
+ */
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { activarEmergencia, listEmergencias } from '@/lib/api/emergencias';
+import { activarEmergencia, agregarNotaEmergencia, listEmergencias } from '@/lib/api/emergencias';
 import { VIAJE_POLLING_INTERVAL_MS } from '@/lib/constants';
 import type { ActivarEmergenciaClienteEntrada } from '@/lib/contracts';
 
@@ -31,5 +45,12 @@ export function useEmergencias(viajeId: string) {
     onSuccess: invalidar,
   });
 
-  return { consulta, activar };
+  /** Agrega una nota a un caso. El cuerpo ya viene recortado y no vacío desde la UI. */
+  const agregarNota = useMutation({
+    mutationFn: ({ emergenciaId, cuerpo }: { emergenciaId: string; cuerpo: string }) =>
+      agregarNotaEmergencia(viajeId, emergenciaId, { cuerpo }),
+    onSuccess: invalidar,
+  });
+
+  return { consulta, activar, agregarNota };
 }

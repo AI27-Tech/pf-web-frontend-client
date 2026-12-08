@@ -100,6 +100,7 @@ export type EmergenciaCliente = components['schemas']['EmergenciaCliente'];
 export type EmergenciasCliente = components['schemas']['EmergenciasCliente'];
 export type ActivarEmergenciaClienteEntrada =
   components['schemas']['ActivarEmergenciaClienteEntrada'];
+export type NotaEmergenciaClienteEntrada = components['schemas']['NotaEmergenciaClienteEntrada'];
 
 // Conversación del viaje para la audiencia Cliente (E9-T8 / E3-HU-014).
 export type ConversacionCliente = components['schemas']['ConversacionCliente'];

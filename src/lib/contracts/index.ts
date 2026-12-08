@@ -60,6 +60,7 @@ export type {
   EmergenciaCliente,
   EmergenciasCliente,
   ActivarEmergenciaClienteEntrada,
+  NotaEmergenciaClienteEntrada,
   ConversacionCliente,
   MensajeCliente,
   PaginaMensajesCliente,

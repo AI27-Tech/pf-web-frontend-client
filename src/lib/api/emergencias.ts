@@ -18,6 +18,7 @@ import type {
   ActivarEmergenciaClienteEntrada,
   EmergenciaCliente,
   EmergenciasCliente,
+  NotaEmergenciaClienteEntrada,
 } from '../contracts';
 
 /**
@@ -45,4 +46,17 @@ export async function activarEmergencia(
   entrada: ActivarEmergenciaClienteEntrada,
 ): Promise<EmergenciaCliente> {
   return api.post<EmergenciaCliente>(`/viajes/${viajeId}/emergencias`, entrada);
+}
+
+/**
+ * Agrega una nota a un caso de emergencia. El contrato recorta el cuerpo a ≤1000 y no
+ * lo guarda si queda vacío; el llamante NO debe enviar un cuerpo vacío o de solo
+ * espacios (se valida antes, en la UI). La respuesta es 201 sin cuerpo (void).
+ */
+export async function agregarNotaEmergencia(
+  viajeId: string,
+  emergenciaId: string,
+  entrada: NotaEmergenciaClienteEntrada,
+): Promise<void> {
+  return api.post<void>(`/viajes/${viajeId}/emergencias/${emergenciaId}/notas`, entrada);
 }
