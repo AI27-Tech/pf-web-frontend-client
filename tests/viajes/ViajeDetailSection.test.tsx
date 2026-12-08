@@ -15,36 +15,57 @@
  * fabrica una forma propia del portal.
  */
 
-import { describe, expect, it, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { IncidenciaCurada, ViajeSeguimiento } from '@/lib/contracts';
+import type {
+  EmergenciaCliente,
+  IncidenciaCurada,
+  ViajeResumen,
+  ViajeSeguimiento,
+} from '@/lib/contracts';
 import { listEmergencias } from '@/lib/api/emergencias';
+import { listViajes } from '@/lib/api/viajes';
 import { ViajeDetailSection } from '@/features/viajes/ViajeDetailSection';
 import { renderConRouter } from '../support/router';
-import { ConRanuraPanelLateral } from '../support/panelLateral';
+import { ETIQUETA_AI27 } from '@/features/conversacion/mensajeria';
 
 async function render(ui: React.ReactElement): Promise<void> {
   renderConRouter(ui);
   await screen.findByRole('heading', { level: 1 });
 }
 
-/** La tarjeta de incidencias: el recorrido también es una lista, así que se acota. */
 function tarjetaIncidencias(): HTMLElement {
-  return screen
-    .getByRole('heading', { name: 'Incidencias' })
-    .closest('[data-variant]') as HTMLElement;
+  return screen.getByRole('region', { name: 'Incidencias' });
 }
 
 /*
- * El detalle ahora monta `EmergenciaPanel` (E9-T9), que pide sus casos al `bff`. Estas
- * pruebas son sobre incidencias/ETA, no sobre emergencia.
+ * El detalle pide los casos de emergencia al `bff`: se sustituye la API.
  */
 vi.mock('@/lib/api/emergencias', () => ({
   listEmergencias: vi.fn().mockResolvedValue({ emergencia_activa: false, casos: [] }),
   activarEmergencia: vi.fn(),
-  agregarNotaEmergencia: vi.fn(),
 }));
+
+// «Detalles» lee del listado (brecha B2). Por defecto no incluye el viaje: se ve «—».
+vi.mock('@/lib/api/viajes', async () => {
+  const real = await vi.importActual<typeof import('@/lib/api/viajes')>('@/lib/api/viajes');
+  return { ...real, listViajes: vi.fn().mockResolvedValue([]) };
+});
+
+const mensajes = vi.hoisted(() => ({ lista: [] as unknown[] }));
+vi.mock('@/lib/api/conversacion', async () => {
+  const real =
+    await vi.importActual<typeof import('@/lib/api/conversacion')>('@/lib/api/conversacion');
+  return {
+    ...real,
+    obtenerConversacionViaje: vi
+      .fn()
+      .mockResolvedValue({ viaje_id: 'viaje-1', estado: 'abierta', atendida: true }),
+    listarMensajesViaje: vi.fn(() => Promise.resolve({ items: mensajes.lista, hayMas: false })),
+    enviarMensajeViaje: vi.fn(),
+  };
+});
 
 /**
  * Las cinco categorías CURADAS que el cliente puede ver (DEC-006). Es la tabla cerrada
@@ -102,7 +123,8 @@ describe('ViajeDetailSection — incidencias curadas (E9-T6)', () => {
   it('sin incidencias: muestra el estado vacío y ninguna entrada', async () => {
     await render(<ViajeDetailSection viaje={seguimiento([])} />);
 
-    expect(screen.getByText('Sin incidencias reportadas.')).toBeInTheDocument();
+    // Se espera a la lista de emergencias.
+    expect(await screen.findByText('Sin incidencias reportadas.')).toBeInTheDocument();
     expect(within(tarjetaIncidencias()).queryByRole('list')).not.toBeInTheDocument();
   });
 
@@ -374,72 +396,325 @@ describe('ViajeDetailSection — hito y ETA', () => {
   });
 });
 
-describe('ViajeDetailSection — aviso de emergencia activa', () => {
-  it('sin emergencia activa no hay aviso', async () => {
+const RESUMEN_COMPLETO: ViajeResumen = {
+  id: 'viaje-1',
+  estado: 'EN_TRANSITO' as ViajeResumen['estado'],
+  origen: 'CDMX · Vallejo',
+  destino: 'Monterrey · Apodaca',
+  tracto: { economico: 'T-1021', placas: '84-AF-2K' },
+  fecha_hora_servicio: '2026-09-07T08:30:00Z',
+};
+
+describe('ViajeDetailSection — Detalles', () => {
+  const tarjetaDetalles = (): HTMLElement =>
+    screen.getByRole('heading', { name: 'Detalles' }).closest('[data-variant]') as HTMLElement;
+
+  it('muestra los datos de la tabla del Historial, tomados del listado, junto al hito y al ETA', async () => {
+    vi.mocked(listViajes).mockResolvedValueOnce([
+      { ...RESUMEN_COMPLETO, id: 'viaje-otro', origen: 'Otro origen' },
+      RESUMEN_COMPLETO,
+    ]);
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    const tarjeta = tarjetaDetalles();
+    expect(await within(tarjeta).findByText('CDMX · Vallejo')).toBeInTheDocument();
+    expect(within(tarjeta).getByText('Monterrey · Apodaca')).toBeInTheDocument();
+    expect(within(tarjeta).getByText('T-1021 · 84-AF-2K')).toBeInTheDocument();
+    expect(within(tarjeta).getByText(/7 sep 2026/)).toBeInTheDocument();
+    expect(within(tarjeta).getByText('Hito actual')).toBeInTheDocument();
+    expect(within(tarjeta).getByText('ETA estimado')).toBeInTheDocument();
+    expect(within(tarjeta).queryByText('Otro origen')).not.toBeInTheDocument();
+  });
+
+  it('pinta las seis etiquetas en el orden de la ruta: origen, destino, tracto, fecha, hito y ETA', async () => {
+    vi.mocked(listViajes).mockResolvedValueOnce([RESUMEN_COMPLETO]);
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+    await within(tarjetaDetalles()).findByText('CDMX · Vallejo');
+
+    const etiquetas = within(tarjetaDetalles())
+      .getAllByRole('term')
+      .map((t) => t.textContent);
+    expect(etiquetas).toEqual([
+      'Origen',
+      'Destino',
+      'Tracto',
+      'Fecha del servicio',
+      'Hito actual',
+      'ETA estimado',
+    ]);
+  });
+
+  it('el id y el estado no se repiten dentro de Detalles: ya van en el encabezado', async () => {
+    vi.mocked(listViajes).mockResolvedValueOnce([RESUMEN_COMPLETO]);
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+    await within(tarjetaDetalles()).findByText('CDMX · Vallejo');
+
+    const etiquetas = within(tarjetaDetalles())
+      .getAllByRole('term')
+      .map((t) => t.textContent);
+    expect(etiquetas).not.toContain('ID');
+    expect(etiquetas).not.toContain('Estado');
+    expect(etiquetas).not.toContain('Incidencias');
+  });
+
+  it('un dato que el listado no trae (destino, tracto, fecha) muestra «—», como la tabla', async () => {
+    vi.mocked(listViajes).mockResolvedValueOnce([
+      { id: 'viaje-1', estado: 'EN_TRANSITO' as ViajeResumen['estado'], origen: 'CDMX · Vallejo' },
+    ]);
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    const tarjeta = tarjetaDetalles();
+    expect(await within(tarjeta).findByText('CDMX · Vallejo')).toBeInTheDocument();
+    expect(within(tarjeta).getAllByText('Sin dato')).toHaveLength(3);
+  });
+
+  it('si el viaje no aparece en el listado, los cuatro datos muestran «—»', async () => {
+    vi.mocked(listViajes).mockResolvedValueOnce([{ ...RESUMEN_COMPLETO, id: 'viaje-99' }]);
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    await waitFor(() => expect(within(tarjetaDetalles()).getAllByText('Sin dato')).toHaveLength(4));
+  });
+});
+
+describe('ViajeDetailSection — recorrido ocupa el ancho de su tarjeta', () => {
+  it('usa `fit="fill"` del Timeline', async () => {
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    const lista = screen.getByRole('list', { name: 'Progreso del viaje' });
+    expect(lista.closest('[data-fit="fill"]')).not.toBeNull();
+  });
+});
+
+describe('ViajeDetailSection — emergencias en Incidencias', () => {
+  const EN_ATENCION: EmergenciaCliente = {
+    id: 'caso-uno',
+    activada_en: '2026-11-09T15:10:00Z',
+    estado: 'en_atencion',
+  };
+  const RESUELTA: EmergenciaCliente = {
+    id: 'caso-dos',
+    activada_en: '2026-11-09T12:40:00Z',
+    estado: 'resuelta',
+  };
+
+  const entradasEmergencia = (): HTMLElement[] =>
+    within(tarjetaIncidencias())
+      .getAllByRole('listitem')
+      .filter((li) => within(li).queryByText('Emergencia', { exact: true }) !== null);
+
+  it('sin emergencias no hay entradas y se ve el estado vacío', async () => {
     await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
 
     // Espera a que la consulta de emergencias resuelva antes de afirmar la ausencia.
-    await screen.findByText('Sin emergencias en este viaje.');
+    await waitFor(() => expect(listEmergencias).toHaveBeenCalled());
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(tarjetaIncidencias()).getByText('Sin incidencias reportadas.')).toBeVisible();
   });
 
-  it('con emergencia activa muestra el aviso, sin botón "Ver casos"', async () => {
+  it('una emergencia en atención se ve en Incidencias con su estado y su fecha y hora', async () => {
     vi.mocked(listEmergencias).mockResolvedValueOnce({
       emergencia_activa: true,
-      casos: [{ id: 'e-1', activada_en: '2026-10-23T14:05:00Z', estado: 'en_atencion' }],
+      casos: [EN_ATENCION],
     });
     await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
 
-    const aviso = await screen.findByRole('alert');
-    expect(aviso).toHaveTextContent('Hay una emergencia activa en este viaje.');
-    // El aviso es solo informativo: ya no ofrece un botón que lleve a los casos.
+    const aviso = await within(tarjetaIncidencias()).findByRole('alert');
+    expect(aviso).toHaveTextContent('Emergencia');
+    expect(aviso).toHaveTextContent('En atención');
+    expect(aviso).toHaveTextContent(/9 nov 2026/);
+    expect(aviso).not.toHaveTextContent('Resuelta');
     expect(within(aviso).queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sin incidencias reportadas.')).not.toBeInTheDocument();
+  });
+
+  it('una emergencia resuelta también se ve, con su estado y su fecha y hora, y sin alerta roja', async () => {
+    vi.mocked(listEmergencias).mockResolvedValueOnce({
+      emergencia_activa: false,
+      casos: [RESUELTA],
+    });
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    await within(tarjetaIncidencias()).findByText('Emergencia', { exact: true });
+    const [entrada] = entradasEmergencia();
+    expect(entrada).toHaveTextContent('Resuelta');
+    expect(entrada).toHaveTextContent(/9 nov 2026/);
+    expect(entrada).not.toHaveTextContent('En atención');
+    expect(within(tarjetaIncidencias()).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('con dos casos se ven los dos: el que sigue en atención primero y el resuelto después', async () => {
+    // El `bff` los entrega en cualquier orden.
+    vi.mocked(listEmergencias).mockResolvedValueOnce({
+      emergencia_activa: true,
+      casos: [RESUELTA, EN_ATENCION],
+    });
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    await within(tarjetaIncidencias()).findAllByText('Emergencia', { exact: true });
+    const entradas = entradasEmergencia();
+    expect(entradas).toHaveLength(2);
+    expect(entradas[0]).toHaveTextContent('En atención');
+    expect(entradas[1]).toHaveTextContent('Resuelta');
+  });
+
+  it('abierta y en atención son lo mismo para el cliente: «En atención»', async () => {
+    vi.mocked(listEmergencias).mockResolvedValueOnce({
+      emergencia_activa: true,
+      casos: [{ ...EN_ATENCION, id: 'caso-abierto', estado: 'abierta' }],
+    });
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    const aviso = await within(tarjetaIncidencias()).findByRole('alert');
+    expect(aviso).toHaveTextContent('En atención');
+    expect(aviso).not.toHaveTextContent(/abierta/i);
+  });
+
+  it('solo la que sigue en atención parpadea (el `blink` de la librería); la resuelta no', async () => {
+    vi.mocked(listEmergencias).mockResolvedValueOnce({
+      emergencia_activa: true,
+      casos: [EN_ATENCION, RESUELTA],
+    });
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    await within(tarjetaIncidencias()).findAllByText('Emergencia', { exact: true });
+    const [activa, resuelta] = entradasEmergencia() as [HTMLElement, HTMLElement];
+    const alertaActiva = activa.firstElementChild as HTMLElement;
+    const alertaResuelta = resuelta.firstElementChild as HTMLElement;
+    expect(alertaActiva).toHaveAttribute('data-blink');
+    expect(alertaResuelta).not.toHaveAttribute('data-blink');
+  });
+
+  it('las emergencias van antes que las incidencias', async () => {
+    vi.mocked(listEmergencias).mockResolvedValueOnce({
+      emergencia_activa: true,
+      casos: [{ ...EN_ATENCION, estado: 'abierta' }],
+    });
+    await render(
+      <ViajeDetailSection
+        viaje={seguimiento([
+          {
+            categoria: CATEGORIAS_CURADAS.retraso,
+            estado: 'en_atencion',
+            marca_tiempo: '2026-10-23T15:30:00Z',
+          },
+        ])}
+      />,
+    );
+
+    await within(tarjetaIncidencias()).findByText('Emergencia', { exact: true });
+    const items = within(tarjetaIncidencias()).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('Emergencia');
+    expect(items[1]).toHaveTextContent(CATEGORIAS_CURADAS.retraso);
+  });
+});
+
+describe('ViajeDetailSection — encabezado y acciones', () => {
+  it('en APROBADO ofrece «Cancelar servicio» en el encabezado y ninguna otra acción', async () => {
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('APROBADO')} />);
+    await waitFor(() => expect(listEmergencias).toHaveBeenCalled());
+
+    const encabezado = screen.getByRole('heading', { level: 1 }).closest('header') as HTMLElement;
+    expect(within(encabezado).getByRole('button', { name: 'Cancelar servicio' })).toBeVisible();
+    expect(within(encabezado).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('en ASIGNADO hay un solo botón, «Cancelar servicio»; la emergencia no se ofrece', async () => {
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('ASIGNADO')} />);
+    await waitFor(() => expect(listEmergencias).toHaveBeenCalled());
+
+    expect(screen.getByRole('button', { name: 'Cancelar servicio' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Rechazar servicio' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Activar emergencia' })).not.toBeInTheDocument();
+  });
+
+  it('en tránsito solo se ofrece la emergencia (la ventana de cancelar se cerró)', async () => {
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    expect(await screen.findByRole('button', { name: 'Activar emergencia' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Cancelar servicio' })).not.toBeInTheDocument();
+  });
+
+  it('un viaje terminal no ofrece ninguna acción y el contenedor no ocupa lugar', async () => {
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('CERRADO')} />);
+    await waitFor(() => expect(listEmergencias).toHaveBeenCalled());
+
+    const encabezado = screen.getByRole('heading', { level: 1 }).closest('header') as HTMLElement;
+    expect(within(encabezado).queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('con una emergencia activa la emergencia no se ofrece y el aviso está en Incidencias', async () => {
+    vi.mocked(listEmergencias).mockResolvedValueOnce({
+      emergencia_activa: true,
+      casos: [{ id: 'caso-uno', activada_en: '2026-10-23T14:05:00Z', estado: 'en_atencion' }],
+    });
+    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+
+    await within(tarjetaIncidencias()).findByText('Emergencia', { exact: true });
+    expect(screen.queryByRole('button', { name: 'Activar emergencia' })).not.toBeInTheDocument();
   });
 });
 
 describe('ViajeDetailSection — activación de emergencia según el hito', () => {
   it.each(['EN_TRANSITO', 'EN_DESTINO', 'EN_DESCARGA'])(
-    '%s habilita "Activar emergencia"',
+    '%s ofrece "Activar emergencia"',
     async (estado) => {
       await render(<ViajeDetailSection viaje={seguimientoEnEstado(estado)} />);
       expect(await screen.findByRole('button', { name: 'Activar emergencia' })).toBeEnabled();
     },
   );
 
-  it.each(['ASIGNADO', 'EN_EMBARQUE'])('%s la muestra deshabilitada', async (estado) => {
+  it.each(['ASIGNADO', 'EN_EMBARQUE'])('%s no la ofrece', async (estado) => {
     await render(<ViajeDetailSection viaje={seguimientoEnEstado(estado)} />);
-    await screen.findByText('Sin emergencias en este viaje.');
-    expect(screen.getByRole('button', { name: 'Activar emergencia' })).toBeDisabled();
+    await waitFor(() => expect(listEmergencias).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Activar emergencia' })).not.toBeInTheDocument();
   });
 });
 
 describe('ViajeDetailSection — ruta de navegación', () => {
   it('el breadcrumb vuelve al historial conservando el filtro y marca el viaje actual', async () => {
     await render(
-      <ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} estadoHistorial="CERRADO" />,
+      <ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} estadoHistorial="entregado" />,
     );
     const ruta = screen.getByRole('navigation', { name: 'Ruta de navegación' });
     expect(within(ruta).getByRole('link', { name: 'Historial de Viajes' })).toHaveAttribute(
       'href',
-      '/viajes?estado=CERRADO',
+      '/viajes?estado=entregado',
     );
     expect(within(ruta).getByText('Viaje viaje-1').closest('[aria-current="page"]')).not.toBeNull();
   });
 });
 
-describe('ViajeDetailSection — panel lateral de la conversación (expandido y contraído)', () => {
+describe('ViajeDetailSection — panel de mensajes flotante (burbuja)', () => {
   const panel = (): HTMLElement => screen.getByRole('complementary', { name: 'Conversación' });
   const rejilla = (): HTMLElement | null =>
     screen.getByRole('region', { name: 'Seguimiento' }).parentElement;
 
+  beforeEach(() => {
+    mensajes.lista = [];
+    window.localStorage.clear();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  function pantallaAncha(): void {
+    vi.stubGlobal(
+      'matchMedia',
+      (consulta: string): MediaQueryList =>
+        ({
+          matches: true,
+          media: consulta,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        }) as unknown as MediaQueryList,
+    );
+  }
+
   async function renderConPanel(conversacion?: React.ReactNode): Promise<void> {
     await render(
-      <ConRanuraPanelLateral>
-        <ViajeDetailSection
-          viaje={seguimientoEnEstado('EN_TRANSITO')}
-          {...(conversacion !== undefined ? { conversacion } : {})}
-        />
-      </ConRanuraPanelLateral>,
+      <ViajeDetailSection
+        viaje={seguimientoEnEstado('EN_TRANSITO')}
+        {...(conversacion !== undefined ? { conversacion } : {})}
+      />,
     );
   }
 
@@ -447,69 +722,93 @@ describe('ViajeDetailSection — panel lateral de la conversación (expandido y 
     await renderConPanel();
 
     expect(screen.getByRole('region', { name: 'Seguimiento' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Acciones' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Incidencias' })).toBeInTheDocument();
     expect(screen.queryByRole('complementary', { name: 'Conversación' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /conversación/i })).not.toBeInTheDocument();
   });
 
-  it('con conversación, el panel arranca EXPANDIDO y vive fuera de la rejilla del detalle', async () => {
+  it('con conversación arranca CERRADO, como burbuja, y fuera de la rejilla y de <main>', async () => {
     await renderConPanel(<p>contenido de la conversación</p>);
 
-    expect(within(panel()).getByText('contenido de la conversación')).toBeInTheDocument();
-    expect(panel()).not.toHaveAttribute('data-collapsed');
-    expect(within(panel()).getByRole('heading', { name: 'Conversación' })).toBeInTheDocument();
-    // No es una columna de la rejilla: se pinta en la ranura del shell, a un lado de <main>.
+    expect(panel()).toHaveAttribute('data-mode', 'bubble');
+    const expandir = within(panel()).getByRole('button', { name: 'Expandir conversación' });
+    expect(expandir).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('contenido de la conversación')).not.toBeVisible();
+    // Se pinta por portal en <body>: no está dentro del detalle.
     expect(rejilla()).not.toContainElement(panel());
-    expect(screen.getByRole('main')).not.toContainElement(panel());
+    expect(screen.getByRole('region', { name: 'Incidencias' })).not.toContainElement(panel());
+    expect(document.body).toContainElement(panel());
   });
 
-  it('el encabezado de la página ya no trae botón de ocultar o mostrar la conversación', async () => {
+  it('la burbuja va ABAJO en pantallas angostas', async () => {
+    await renderConPanel(<p>conversación</p>);
+    expect(panel()).toHaveAttribute('data-anchor', 'bottom');
+  });
+
+  it('la burbuja va ARRIBA en pantalla ancha', async () => {
+    pantallaAncha();
     await renderConPanel(<p>conversación</p>);
 
-    expect(screen.queryByRole('button', { name: /ocultar|mostrar/i })).not.toBeInTheDocument();
-    // El único control está en el propio panel.
+    expect(panel()).toHaveAttribute('data-mode', 'bubble');
+    expect(panel()).toHaveAttribute('data-anchor', 'top');
+  });
+
+  it('abrirlo lo muestra como hoja, con su título, su subtítulo y el contenido', async () => {
+    const user = userEvent.setup();
+    await renderConPanel(<p>contenido de la conversación</p>);
+
+    await user.click(screen.getByRole('button', { name: 'Expandir conversación' }));
+
+    expect(panel()).toHaveAttribute('data-mode', 'sheet');
+    expect(screen.getByText('contenido de la conversación')).toBeVisible();
+    expect(within(panel()).getByRole('heading', { name: ETIQUETA_AI27 })).toBeInTheDocument();
+    expect(within(panel()).getByText('viaje-1')).toBeInTheDocument();
     expect(within(panel()).getByRole('button', { name: 'Contraer conversación' })).toHaveAttribute(
       'aria-expanded',
       'true',
     );
   });
 
-  it('contraer deja una franja con el icono de mensaje y quita el contenido', async () => {
-    const user = userEvent.setup();
-    await renderConPanel(<p>contenido de la conversación</p>);
+  it('el encabezado de la página no trae botones de la conversación', async () => {
+    await renderConPanel(<p>conversación</p>);
 
-    await user.click(screen.getByRole('button', { name: 'Contraer conversación' }));
-
-    // La franja sigue ahí (columna fija), pero sin título ni contenido.
-    expect(panel()).toHaveAttribute('data-collapsed', 'true');
-    expect(screen.queryByText('contenido de la conversación')).not.toBeInTheDocument();
-    expect(within(panel()).queryByRole('heading')).not.toBeInTheDocument();
-    const expandir = within(panel()).getByRole('button', { name: 'Expandir conversación' });
-    expect(expandir).toHaveAttribute('aria-expanded', 'false');
-    expect(expandir).toHaveAttribute('aria-controls', panel().id);
-    expect(expandir.querySelector('svg')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: /ocultar|mostrar/i })).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('banner')).queryByRole('button', { name: /conversación/i }),
+    ).toBeNull();
   });
 
-  it('expandir desde la franja regresa el contenido', async () => {
+  it('su botón lo contrae de vuelta a burbuja', async () => {
     const user = userEvent.setup();
     await renderConPanel(<p>contenido de la conversación</p>);
 
-    await user.click(screen.getByRole('button', { name: 'Contraer conversación' }));
     await user.click(screen.getByRole('button', { name: 'Expandir conversación' }));
+    await user.click(screen.getByRole('button', { name: 'Contraer conversación' }));
 
-    expect(panel()).not.toHaveAttribute('data-collapsed');
-    expect(within(panel()).getByText('contenido de la conversación')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Contraer conversación' })).toBeInTheDocument();
+    expect(panel()).toHaveAttribute('data-mode', 'bubble');
+    expect(screen.getByRole('button', { name: 'Expandir conversación' })).toBeInTheDocument();
   });
 
-  it('contraer el panel no toca Seguimiento ni Acciones', async () => {
+  it('Escape lo cierra mientras está abierto como hoja', async () => {
+    const user = userEvent.setup();
+    await renderConPanel(<p>contenido de la conversación</p>);
+    await user.click(screen.getByRole('button', { name: 'Expandir conversación' }));
+    expect(panel()).toHaveAttribute('data-mode', 'sheet');
+
+    await user.keyboard('{Escape}');
+
+    expect(panel()).toHaveAttribute('data-mode', 'bubble');
+  });
+
+  it('abrir o cerrar el panel no toca Seguimiento ni Incidencias', async () => {
     const user = userEvent.setup();
     await renderConPanel(<p>conversación</p>);
 
+    await user.click(screen.getByRole('button', { name: 'Expandir conversación' }));
     await user.click(screen.getByRole('button', { name: 'Contraer conversación' }));
 
     expect(screen.getByRole('region', { name: 'Seguimiento' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Acciones' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Incidencias' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Activar emergencia' })).toBeInTheDocument();
   });
 });

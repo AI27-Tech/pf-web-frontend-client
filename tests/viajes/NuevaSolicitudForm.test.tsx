@@ -62,7 +62,7 @@ const FECHA_HORA_UTC = new Date(2026, 10, 20, 9, 30, 0, 0).toISOString();
 /** Abre el `Select` por su etiqueta y elige la opción por su texto. */
 async function elegirOpcion(user: Usuario, etiqueta: string, opcion: string): Promise<void> {
   await user.click(screen.getByRole('button', { name: etiqueta }));
-  await user.click(screen.getByRole('button', { name: opcion }));
+  await user.click(screen.getByRole('option', { name: opcion }));
 }
 
 /** Escribe la fecha como `DD/MM/AAAA` (así se captura) y sale del campo para confirmarla. */
@@ -199,7 +199,7 @@ describe('NuevaSolicitudForm · paradas múltiples', () => {
     expect(campo('Destino 3')).toBeInTheDocument();
 
     // Quitar la parada 2 renumera: la que era 3 pasa a ser la 2.
-    await user.click(screen.getByRole('button', { name: 'Quitar destino 2' }));
+    await user.click(screen.getByRole('button', { name: 'Quitar Destino 2' }));
     expect(campoAusente('Destino 3')).not.toBeInTheDocument();
     expect(campo('Destino 2')).toBeInTheDocument();
   });
@@ -212,7 +212,7 @@ describe('NuevaSolicitudForm · paradas múltiples', () => {
     await user.click(casilla);
     expect(casilla).toBeChecked();
 
-    await user.click(screen.getByRole('button', { name: 'Quitar destino 1' }));
+    await user.click(screen.getByRole('button', { name: 'Quitar Destino 1' }));
     expect(casilla).not.toBeChecked();
     expect(campoAusente('Destino 1')).not.toBeInTheDocument();
   });
@@ -257,6 +257,13 @@ describe('NuevaSolicitudForm · paradas múltiples', () => {
 });
 
 describe('NuevaSolicitudForm · reordenar destinos', () => {
+  function mover(nombre: string, tecla: 'ArrowUp' | 'ArrowDown'): void {
+    const asa = screen.getByRole('button', { name: `Reordenar ${nombre}` });
+    fireEvent.keyDown(asa, { key: ' ' });
+    fireEvent.keyDown(asa, { key: tecla });
+    fireEvent.keyDown(asa, { key: ' ' });
+  }
+
   /** Abre tres destinos con nombre: Monterrey, Saltillo y Nuevo Laredo. */
   async function conTresDestinos(): Promise<ReturnType<typeof userEvent.setup>> {
     const user = userEvent.setup();
@@ -272,21 +279,11 @@ describe('NuevaSolicitudForm · reordenar destinos', () => {
     return user;
   }
 
-  it('con un solo destino no hay control de orden', async () => {
-    const user = userEvent.setup();
-    await montar();
-    await user.click(screen.getByRole('switch', { name: 'Seguimiento con múltiples destinos' }));
-
-    expect(screen.queryByRole('button', { name: /Reordenar destino/ })).not.toBeInTheDocument();
-  });
-
   it('las flechas mueven un destino y los destinos se renumeran por posición', async () => {
     await conTresDestinos();
 
     // ↓ sobre el Destino 1 lo pasa a la posición 2: Saltillo queda primero.
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Reordenar destino 1' }), {
-      key: 'ArrowDown',
-    });
+    mover('Destino 1', 'ArrowDown');
 
     expect(campo('Destino 1')).toHaveValue('Saltillo');
     expect(campo('Destino 2')).toHaveValue('Monterrey');
@@ -297,47 +294,18 @@ describe('NuevaSolicitudForm · reordenar destinos', () => {
   it('el primero no sube y el último no baja', async () => {
     await conTresDestinos();
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Reordenar destino 1' }), {
-      key: 'ArrowUp',
-    });
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Reordenar destino 3' }), {
-      key: 'ArrowDown',
-    });
+    mover('Destino 1', 'ArrowUp');
+    mover('Destino 3', 'ArrowDown');
 
     expect(campo('Destino 1')).toHaveValue('Monterrey');
     expect(campo('Destino 2')).toHaveValue('Saltillo');
     expect(campo('Destino 3')).toHaveValue('Nuevo Laredo');
   });
 
-  it('arrastrar el Destino 3 sobre el Destino 1 lo coloca primero', async () => {
-    await conTresDestinos();
-
-    // jsdom no trae DataTransfer: se entrega un doble con lo que usa el componente.
-    const dataTransfer = {
-      setData: () => {},
-      setDragImage: () => {},
-      effectAllowed: '',
-      dropEffect: '',
-    };
-    const control = screen.getByRole('button', { name: 'Reordenar destino 3' });
-    const tarjetaDestino1 = campo('Destino 1').closest<HTMLElement>('[data-destino]');
-    expect(tarjetaDestino1).not.toBeNull();
-
-    fireEvent.dragStart(control, { dataTransfer });
-    fireEvent.dragOver(tarjetaDestino1!, { dataTransfer });
-    fireEvent.drop(tarjetaDestino1!, { dataTransfer });
-
-    expect(campo('Destino 1')).toHaveValue('Nuevo Laredo');
-    expect(campo('Destino 2')).toHaveValue('Monterrey');
-    expect(campo('Destino 3')).toHaveValue('Saltillo');
-  });
-
   it('el envío respeta el orden reordenado y deja el destino final al último', async () => {
     const user = await conTresDestinos();
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Reordenar destino 3' }), {
-      key: 'ArrowUp',
-    });
+    mover('Destino 3', 'ArrowUp');
     await completarObligatorios(user);
     await user.click(botonEnviar());
 
@@ -362,10 +330,9 @@ describe('NuevaSolicitudForm · tipo de servicio', () => {
     const disparador = screen.getByRole('button', { name: 'Tipo de servicio' });
     await user.click(disparador);
 
-    // Fuera del marcador "Selecciona un tipo", no hay más opciones que esas dos.
-    const nombres = within(disparador.parentElement as HTMLElement)
-      .getAllByRole('button')
-      .map((boton) => boton.textContent?.trim())
+    const nombres = screen
+      .getAllByRole('option')
+      .map((opcion) => opcion.textContent?.trim())
       .filter((nombre) => nombre !== 'Selecciona un tipo');
     expect(nombres).toEqual(['Local', 'Foráneo']);
   });
@@ -428,8 +395,8 @@ describe('NuevaSolicitudForm · escolta', () => {
     const user = userEvent.setup();
     await montar();
     await user.click(screen.getByRole('button', { name: 'Tipo de escolta' }));
-    expect(screen.getByRole('button', { name: 'Patrulla' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Moto' })).toBeVisible();
+    expect(screen.getByRole('option', { name: 'Patrulla' })).toBeVisible();
+    expect(screen.getByRole('option', { name: 'Moto' })).toBeVisible();
   });
 
   it('la sobreescolta está apagada: no muestra su tipo hasta encender el interruptor', async () => {

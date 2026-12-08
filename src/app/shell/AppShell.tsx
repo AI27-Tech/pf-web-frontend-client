@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -9,9 +9,19 @@ import {
   SquarePlus,
   type LucideIcon,
 } from 'lucide-react';
-import { Button, Inline, Modal, Sidebar, SidebarGroup, SidebarItem } from '@ai27-tech/ui';
+import {
+  Button,
+  Inline,
+  Modal,
+  Sidebar,
+  SidebarGroup,
+  SidebarItem,
+  SidebarTrigger,
+  type SidebarItemProps,
+} from '@ai27-tech/ui';
+import logoAi27 from '@/app/assets/ai27_logo_v1.png';
+import { PANTALLA_ANGOSTA, esPantallaAngosta } from '@/lib/pantallaAngosta';
 import { useSession } from '@/context/SessionContext';
-import { ProveedorRanuraPanelLateral, RanuraPanelLateral } from './PanelLateral';
 
 type NavItem = {
   readonly to: string;
@@ -67,6 +77,9 @@ function MarcaAI27() {
   );
 }
 
+type FilaDeNavegacionProps = SidebarItemProps & { readonly to: string };
+const FilaDeNavegacion = SidebarItem as React.ComponentType<FilaDeNavegacionProps>;
+
 /**
  * Decide si un item esta activo para el pathname actual.
  * - exact: coincide solo la ruta identica (evita que un prefijo active a un hijo).
@@ -86,9 +99,9 @@ export function AppShell() {
   const queryClient = useQueryClient();
   const { logout } = useSession();
   const [cerrandoSesion, setCerrandoSesion] = useState(false);
-  const [colapsado, setColapsado] = useState(false);
+  const [colapsado, setColapsado] = useState(esPantallaAngosta);
+  const [cajonAbierto, setCajonAbierto] = useState(false);
   const [ajustesAbiertos, setAjustesAbiertos] = useState(false);
-  const [ranuraPanel, setRanuraPanel] = useState<HTMLElement | null>(null);
 
   async function cerrarSesion(): Promise<void> {
     if (cerrandoSesion) return;
@@ -106,6 +119,14 @@ export function AppShell() {
     }
   }
 
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const consulta = window.matchMedia(PANTALLA_ANGOSTA);
+    const alCambiar = (evento: MediaQueryListEvent): void => setColapsado(evento.matches);
+    consulta.addEventListener('change', alCambiar);
+    return () => consulta.removeEventListener('change', alCambiar);
+  }, []);
+
   /*
    * Un item con `to` exacto que coincide con el pathname "reclama" esa ruta: en ese
    * caso, un item padre no-exact (ej. `/viajes`) NO debe activarse tambien. Asi, en
@@ -114,66 +135,50 @@ export function AppShell() {
   const claimedByExact = nav.some((item) => item.exact === true && pathname === item.to);
 
   return (
-    // El documento scrollea de forma normal (`min-h-dvh`, sin recortar el overflow): el
-    // Sidebar se queda a la vista porque es `sticky`, no porque el shell fije la altura.
-    // Nada de overflow en el contenedor, o el `position: sticky` del sidebar no pegaria.
-    <ProveedorRanuraPanelLateral ranura={ranuraPanel}>
+    // Sin `overflow` aquí: rompería el `position: sticky` de la barra.
+    <>
       <div className="flex min-h-dvh">
-        {/*
-         * El STICKY y el alto viven en este wrapper, NO en el Sidebar. El Sidebar de la
-         * libreria trae `height:100%` en su CSS; si le pusieramos `h-dvh` competiria con
-         * esa regla (carrera de especificidad entre la utilidad y el CSS Module) y el alto
-         * quedaba indeterminado -> a veces media pantalla. En su lugar, el wrapper es quien
-         * define alto de viewport y pegado, y el Sidebar toma `h-full` (su `height:100%`
-         * resuelve contra el wrapper, que ya tiene alto real).
-         *
-         * `shrink-0`: el Sidebar fija `width:15rem` pero no trae `flex-shrink:0`; sin esto
-         * el <main> lo comprimiria dentro del flex-row.
-         */}
-        <div className="sticky top-0 h-dvh shrink-0 self-start">
+        {/* `z-50`: sin él, el cajón de teléfono queda debajo del contenido. */}
+        <div className="sticky top-0 z-50 h-dvh shrink-0 self-start">
           <Sidebar
-            className="h-full"
+            aria-label="Principal"
+            togglePosition="top"
             collapsed={colapsado}
             onToggleCollapse={() => setColapsado((actual) => !actual)}
-            aria-label="Principal"
-            header={<MarcaAI27 />}
-            headerCollapsed={<ShieldHalf aria-label="AI27" />}
-            footer={
+            mobileOpen={cajonAbierto}
+            onMobileOpenChange={setCajonAbierto}
+            header={<img src={logoAi27} alt="AI27" className="h-10 w-auto" />}
+          >
+            <SidebarGroup label="Operación">
+              {nav.map(({ to, label, icon: Icon, exact = false }) => {
+                const active = isItemActive(pathname, to, exact) && (exact || !claimedByExact);
+                return (
+                  <FilaDeNavegacion
+                    key={to}
+                    as={Link}
+                    to={to}
+                    active={active}
+                    icon={<Icon />}
+                    label={label}
+                  >
+                    {label}
+                  </FilaDeNavegacion>
+                );
+              })}
+            </SidebarGroup>
+            <SidebarGroup label="Cuenta">
               <SidebarItem
+                icon={<Settings />}
                 label="Configuración"
-                icon={<Settings className="size-full" />}
                 aria-haspopup="dialog"
                 onClick={() => setAjustesAbiertos(true)}
               >
                 Configuración
               </SidebarItem>
-            }
-          >
-            <SidebarGroup>
-              {nav.map(({ to, label, icon: Icon, exact = false }) => {
-                const active = isItemActive(pathname, to, exact) && (exact || !claimedByExact);
-                return (
-                  <SidebarItem
-                    key={to}
-                    as={Link}
-                    label={label}
-                    active={active}
-                    icon={<Icon className="size-full" />}
-                    // `to` es una prop del Link de TanStack; SidebarItem la reenvia via `...props`
-                    // pero su tipo no la declara, de ahi el cast puntual.
-                    {...({ to } as { to: string })}
-                  >
-                    {label}
-                  </SidebarItem>
-                );
-              })}
             </SidebarGroup>
           </Sidebar>
         </div>
 
-        {/* `min-w-0` deja que <main> se encoja dentro del flex-row (por defecto un item
-          flex no baja de su ancho de contenido). No lleva scroll propio: el scroll es el
-          del documento, y el sidebar lo acompaña como sticky. */}
         <Modal
           open={ajustesAbiertos}
           onClose={() => setAjustesAbiertos(false)}
@@ -196,11 +201,12 @@ export function AppShell() {
         />
 
         <main id="contenido" className="flex w-full min-w-0 flex-1 flex-col px-4 py-6">
+          <div className="-mt-1 mb-3 sm:hidden">
+            <SidebarTrigger open={cajonAbierto} onClick={() => setCajonAbierto(true)} />
+          </div>
           <Outlet />
         </main>
-
-        <RanuraPanelLateral refRanura={setRanuraPanel} />
       </div>
-    </ProveedorRanuraPanelLateral>
+    </>
   );
 }

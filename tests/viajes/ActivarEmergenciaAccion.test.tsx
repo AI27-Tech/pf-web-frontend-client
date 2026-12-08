@@ -1,0 +1,112 @@
+/*
+ * ActivarEmergenciaAccion: activación con nota opcional (E9-T9, DEC-027 #4, #6 y #7; DEC-168).
+ *
+ * El caso se crea primero y la nota se envía después sobre el caso devuelto. El carril de API se
+ * sustituye por dobles: se fija QUÉ se envía y cuándo, no la pila HTTP.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { EmergenciaCliente } from '@/lib/contracts';
+
+const listEmergencias = vi.fn();
+const activarEmergencia = vi.fn();
+const agregarNotaEmergencia = vi.fn();
+vi.mock('@/lib/api/emergencias', () => ({
+  listEmergencias: (...args: unknown[]) => listEmergencias(...args),
+  activarEmergencia: (...args: unknown[]) => activarEmergencia(...args),
+  agregarNotaEmergencia: (...args: unknown[]) => agregarNotaEmergencia(...args),
+}));
+
+const { ActivarEmergenciaAccion } = await import('@/features/viajes/ActivarEmergenciaAccion');
+const { renderConQuery } = await import('../support/query');
+
+const CASO_NUEVO: EmergenciaCliente = {
+  id: 'emg-nuevo',
+  estado: 'abierta',
+  activada_en: '2026-10-23T14:05:00Z',
+};
+
+async function abrirYActivar(
+  user: ReturnType<typeof userEvent.setup>,
+  nota?: string,
+): Promise<void> {
+  await user.click(await screen.findByRole('button', { name: 'Activar emergencia' }));
+  if (nota !== undefined) await user.type(screen.getByLabelText(/Nota de emergencia/), nota);
+  await user.click(screen.getByRole('button', { name: 'Activar ahora' }));
+}
+
+beforeEach(() => {
+  listEmergencias.mockReset().mockResolvedValue({ emergencia_activa: false, casos: [] });
+  activarEmergencia.mockReset().mockResolvedValue(CASO_NUEVO);
+  agregarNotaEmergencia.mockReset().mockResolvedValue(undefined);
+});
+
+describe('ActivarEmergenciaAccion: nota opcional al activar', () => {
+  it('sin nota activa y no envía ninguna', async () => {
+    const user = userEvent.setup();
+    renderConQuery(<ActivarEmergenciaAccion viajeId="viaje-1" estadoViaje="EN_TRANSITO" />);
+    await abrirYActivar(user);
+
+    await waitFor(() => expect(activarEmergencia).toHaveBeenCalledTimes(1));
+    expect(agregarNotaEmergencia).not.toHaveBeenCalled();
+  });
+
+  it('una nota de solo espacios NO se envía', async () => {
+    const user = userEvent.setup();
+    renderConQuery(<ActivarEmergenciaAccion viajeId="viaje-1" estadoViaje="EN_TRANSITO" />);
+    await abrirYActivar(user, '    ');
+
+    await waitFor(() => expect(activarEmergencia).toHaveBeenCalledTimes(1));
+    expect(agregarNotaEmergencia).not.toHaveBeenCalled();
+  });
+
+  it('con nota, activa primero y la envía recortada al caso devuelto', async () => {
+    const user = userEvent.setup();
+    renderConQuery(<ActivarEmergenciaAccion viajeId="viaje-1" estadoViaje="EN_TRANSITO" />);
+    await abrirYActivar(user, '  unidad detenida  ');
+
+    await waitFor(() => expect(agregarNotaEmergencia).toHaveBeenCalledTimes(1));
+    expect(agregarNotaEmergencia).toHaveBeenCalledWith('viaje-1', 'emg-nuevo', {
+      cuerpo: 'unidad detenida',
+    });
+    expect(activarEmergencia.mock.invocationCallOrder[0]).toBeLessThan(
+      agregarNotaEmergencia.mock.invocationCallOrder[0] as number,
+    );
+  });
+
+  it('el campo admite hasta 1000 caracteres', async () => {
+    const user = userEvent.setup();
+    renderConQuery(<ActivarEmergenciaAccion viajeId="viaje-1" estadoViaje="EN_TRANSITO" />);
+    await user.click(await screen.findByRole('button', { name: 'Activar emergencia' }));
+    expect(screen.getByLabelText(/Nota de emergencia/)).toHaveAttribute('maxlength', '1000');
+  });
+
+  it('si la nota falla, el caso ya existe: avisa y reintenta SOLO la nota', async () => {
+    agregarNotaEmergencia.mockRejectedValueOnce(new Error('boom'));
+    const user = userEvent.setup();
+    renderConQuery(<ActivarEmergenciaAccion viajeId="viaje-1" estadoViaje="EN_TRANSITO" />);
+    await abrirYActivar(user, 'sin señal');
+
+    expect(await screen.findByText(/La emergencia ya se activó/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Reintentar nota' }));
+
+    await waitFor(() => expect(agregarNotaEmergencia).toHaveBeenCalledTimes(2));
+    expect(agregarNotaEmergencia).toHaveBeenLastCalledWith('viaje-1', 'emg-nuevo', {
+      cuerpo: 'sin señal',
+    });
+    expect(activarEmergencia).toHaveBeenCalledTimes(1);
+  });
+
+  it('si activar falla, no se envía la nota', async () => {
+    activarEmergencia.mockRejectedValue(new Error('boom'));
+    const user = userEvent.setup();
+    renderConQuery(<ActivarEmergenciaAccion viajeId="viaje-1" estadoViaje="EN_TRANSITO" />);
+    await abrirYActivar(user, 'sin señal');
+
+    expect(
+      await screen.findByText('No pudimos activar la emergencia. Intenta de nuevo.'),
+    ).toBeVisible();
+    expect(agregarNotaEmergencia).not.toHaveBeenCalled();
+  });
+});

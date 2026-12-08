@@ -6,7 +6,7 @@
 import type { MouseEvent } from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import type { BreadcrumbItemData } from '@ai27-tech/ui';
-import type { FiltroEstado } from '@/lib/contracts';
+import type { ClavePaso } from '@/features/viajes/pasosViaje';
 import { conservarFiltro } from '@/features/viajes/filtroEstado';
 
 function esClicNormal(evento: MouseEvent): boolean {
@@ -19,7 +19,7 @@ export function useBreadcrumbLinks() {
   const router = useRouter();
   const navigate = useNavigate();
 
-  function historial(estado?: FiltroEstado): BreadcrumbItemData {
+  function historial(estado?: ClavePaso): BreadcrumbItemData {
     const search = conservarFiltro(estado);
     return {
       label: 'Historial de Viajes',
