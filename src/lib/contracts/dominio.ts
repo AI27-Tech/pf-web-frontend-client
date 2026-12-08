@@ -54,21 +54,33 @@ export type IncidenciaCurada = components['schemas']['IncidenciaCurada'];
  */
 
 /**
- * Entrada de creación de un viaje, en la forma del contrato `bff` (CrearViajeEntrada):
- * `{ origen, destinos:[{nombre, numero_envio?}], cliente_id?, fecha_hora_servicio?,
- * tipo_servicio? }`. El estado inicial lo fija el servidor (SOLICITADO), no el cliente.
+ * Entrada de creación de una solicitud, en la forma del contrato `bff`
+ * (CrearSolicitudEntrada, tracer.45+): `{ origen, destinos:[{nombre, numero_envio?, ...}],
+ * fecha_hora_servicio?, tipo_servicio?, tracto? }`. La organización la fija el token, no el
+ * cuerpo (el contrato declara `additionalProperties: false`).
+ *
+ * El cliente ya no crea viajes: crea una solicitud (E1-HU-001, ADR 38). El viaje nace al
+ * aprobarse, con el mismo id (DEC-148 #3). `crearViaje` es solo de Operación y a un Cliente
+ * le responde `403`.
  *
  * El asistente rico de 4 pasos (que capturaba ~20 campos: contactos, accesos, carga,
  * documentación) se desconectó a src/_desconectado/solicitud/ porque el contrato no los
  * modela. La pantalla activa es el formulario mínimo NuevaSolicitudForm.
  * Ver docs/decisiones/2026-recorte-al-contrato-bff.md.
  */
-export type CrearViajeEntrada = components['schemas']['CrearViajeEntrada'];
+export type CrearSolicitudEntrada = components['schemas']['CrearSolicitudEntrada'];
+
+/**
+ * Solicitud tal como la devuelve el `bff` (ADR 38): estado de la solicitud, cotización y
+ * pago vigentes, marca de penalización y avisos. Su `id` es también el del viaje que nace
+ * al aprobarse.
+ */
+export type Solicitud = components['schemas']['Solicitud'];
 
 /**
  * Entrada de una transición de estado pedida por el cliente (E9-T7, AI27-26):
  * `{ a_estado, causa? }`, espejo de `TransicionEntrada` de `operacion`. El cliente solo
- * puede llevar SU viaje a `CANCELADO` o `RECHAZADO_POR_CLIENTE` (DEC-005/DEC-111).
+ * puede llevar SU viaje a `CANCELADO_POR_CLIENTE` (DEC-005/DEC-111, DEC-148 #14).
  */
 export type TransicionEntrada = components['schemas']['TransicionEntrada'];
 

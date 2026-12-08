@@ -1,5 +1,5 @@
 /*
- * Mutación de cancelar/rechazar un viaje por el cliente (E1-HU-002 / E9-T7, AI27-26).
+ * Mutación de cancelar un viaje por el cliente (E1-HU-002 / E9-T7, AI27-26).
  *
  * Este hook es el dueño del lado de ESCRITURA del detalle del viaje: la transición de
  * estado que el cliente puede pedir. La lectura/seguimiento sigue siendo de
@@ -14,7 +14,7 @@
  *   - Tras sembrar, el polling de `useViajeSeguimiento` sigue su cadencia normal: la
  *     próxima lectura confirmará el estado. No se fuerza un refetch inmediato.
  *
- * `causa` (el motivo) es OBLIGATORIA en ambas acciones (DEC-111). La guarda está en la
+ * `causa` (el motivo) es OBLIGATORIA (DEC-111). La guarda está en la
  * UI (el botón de confirmar se deshabilita con el motivo vacío); el wrapper la manda
  * siempre, y si llegara vacía el servidor responde `400` —que esta mutación propaga
  * como error para que la UI lo muestre.
