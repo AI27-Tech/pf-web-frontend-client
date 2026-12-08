@@ -28,13 +28,30 @@ import {
   emergenciasWire,
   mensajesWire,
   sesionWire,
+  solicitudCreadaWire,
+  solicitudesWire,
   viajeDetalleWire,
   viajesWire,
   type MensajeClienteWireMock,
 } from './data';
 
-/** Latencia artificial: sin ella los estados de carga nunca se ven. */
-const LATENCY_MS = 250;
+/**
+ * ¿La petición viene de una sesión cortada (E8-T6)? Antes de servir datos, una sesión cortada
+ * responde 401, igual que /sesion/refresh.
+ */
+function sesionCortada(request: Request): boolean {
+  return (
+    request.headers.get('x-mock-session-cut') === '1' ||
+    request.headers.get('cookie')?.includes('ai27-mock-session-cut=1') === true
+  );
+}
+
+/**
+ * Latencia artificial: sin ella los estados de carga nunca se ven. Debe superar el
+ * `defaultPendingMs` del router (150 ms, ver `app/router.tsx`) para que los esqueletos y la
+ * barra de carga alcancen a pintarse; con menos, la pantalla llega antes de que aparezcan.
+ */
+const LATENCY_MS = 900;
 
 export const handlers = [
   // --- Sesion -------------------------------------------------------------------
@@ -106,10 +123,7 @@ export const handlers = [
     await delay(LATENCY_MS);
     // Corte de sesion revocada (E8-T6): antes de servir datos, una sesion cortada
     // responde 401, igual que /sesion/refresh.
-    if (
-      request.headers.get('x-mock-session-cut') === '1' ||
-      request.headers.get('cookie')?.includes('ai27-mock-session-cut=1')
-    ) {
+    if (sesionCortada(request)) {
       return HttpResponse.json(
         { codigo: 'no_autorizado', mensaje: 'Sesión finalizada' },
         { status: 401 },
@@ -128,15 +142,48 @@ export const handlers = [
     });
   }),
 
-  http.post('*/api/v1/viajes', async ({ request }) => {
+  // Desde tracer.45 el cliente ya no crea viajes: solo Operación (DEC-026). Un Cliente que
+  // llame `POST /viajes` recibe 403, así que el mock lo imita para que una regresión a
+  // `crearViaje` falle en desarrollo y en los e2e en vez de pasar en silencio.
+  http.post('*/api/v1/viajes', async () => {
     await delay(LATENCY_MS);
-    // Devuelve la forma de contrato `ViajeResumen` ({id, estado, origen}). El estado
-    // inicial lo decide `operacion`, no el cliente: siempre SOLICITADO (§C.1).
-    const body = (await request.json().catch(() => ({}))) as { origen?: string };
     return HttpResponse.json(
-      { id: 'viaje-nuevo', estado: 'SOLICITADO', origen: body.origen ?? 'Origen pendiente' },
-      { status: 201 },
+      { codigo: 'prohibido', mensaje: 'El cliente no crea viajes: crea una solicitud.' },
+      { status: 403 },
     );
+  }),
+  // --- Solicitudes (E1-HU-001, E2-HU-011, ADR 38, tracer.45+) --------------------
+  // `listarSolicitudes`: forma de contrato `PaginaSolicitudes`, de cuatro en cuatro como los
+  // viajes. Filtra por `estado` en el servidor y no recibe tenant (P9, P10).
+  http.get('*/api/v1/solicitudes', async ({ request }) => {
+    await delay(LATENCY_MS);
+    if (sesionCortada(request)) {
+      return HttpResponse.json(
+        { codigo: 'no_autorizado', mensaje: 'Sesión finalizada' },
+        { status: 401 },
+      );
+    }
+    const url = new URL(request.url);
+    const estado = url.searchParams.get('estado');
+    const todas =
+      estado === null ? solicitudesWire : solicitudesWire.filter((s) => s.estado === estado);
+    const desde = Number(url.searchParams.get('cursor') ?? '0');
+    const hasta = desde + 4;
+    return HttpResponse.json({
+      items: todas.slice(desde, hasta),
+      cursor_siguiente: hasta < todas.length ? String(hasta) : null,
+    });
+  }),
+  // --- Alta de solicitud (E1-HU-001) --------------------------------------------
+  // El alta del cliente. Devuelve la forma de contrato `Solicitud` con `201`. El estado
+  // inicial lo decide `operacion`, no el cliente: siempre SOLICITADO. La organización la
+  // fija el token: el mock NO la recibe ni la lee (P9, P10).
+  http.post('*/api/v1/solicitudes', async ({ request }) => {
+    await delay(LATENCY_MS);
+    const body = (await request.json().catch(() => ({}))) as Parameters<
+      typeof solicitudCreadaWire
+    >[0];
+    return HttpResponse.json(solicitudCreadaWire(body), { status: 201 });
   }),
 
   http.get('*/api/v1/viajes/:viajeId', async ({ params }) => {
@@ -152,8 +199,8 @@ export const handlers = [
   }),
 
   // --- Transición de estado pedida por el cliente (E1-HU-002, E9-T7) ------------
-  // El cliente solo puede llevar SU viaje a CANCELADO o RECHAZADO_POR_CLIENTE
-  // (DEC-005/DEC-111).
+  // El cliente solo puede llevar SU viaje a CANCELADO_POR_CLIENTE (DEC-005/DEC-111,
+  // DEC-148 #14: ya no puede rechazar el servicio asignado).
   http.post('*/api/v1/viajes/:viajeId/transiciones-cliente', async ({ params, request }) => {
     await delay(LATENCY_MS);
     const viajeId = String(params.viajeId);
@@ -175,7 +222,7 @@ export const handlers = [
 
     const body = (await request.json().catch(() => ({}))) as { a_estado?: string; causa?: string };
     const causa = (body.causa ?? '').trim();
-    // 400: el motivo es OBLIGATORIO en ambas acciones (DEC-111).
+    // 400: el motivo es OBLIGATORIO (DEC-111).
     if (causa === '') {
       return HttpResponse.json(
         { codigo: 'causa_requerida', mensaje: 'El motivo es obligatorio.' },
@@ -184,7 +231,7 @@ export const handlers = [
     }
 
     const aEstado = body.a_estado;
-    if (aEstado !== 'CANCELADO' && aEstado !== 'RECHAZADO_POR_CLIENTE') {
+    if (aEstado !== 'CANCELADO_POR_CLIENTE') {
       // Arista que no corresponde al cliente: fuera del carril normal (403 en contrato).
       return HttpResponse.json(
         { codigo: 'arista_no_permitida', mensaje: 'Transición no disponible para el cliente.' },
@@ -208,7 +255,7 @@ export const handlers = [
     // inmutable `as const`; el detalle es lo que la vista relee).
     detalle.hito = {
       estado: aEstado,
-      etiqueta: aEstado === 'CANCELADO' ? 'Cancelado' : 'Rechazado',
+      etiqueta: 'Servicio cancelado',
     };
 
     // 200: el ViajeSeguimiento YA actualizado (misma forma que GET). Sin segundo GET.

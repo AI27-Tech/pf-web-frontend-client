@@ -7,21 +7,16 @@
  */
 
 import { api } from './client';
-import type {
-  CrearViajeEntrada,
-  EstadoViaje,
-  TransicionEntrada,
-  ViajeSeguimiento,
-} from '../contracts';
+import type { EstadoViaje, TransicionEntrada, ViajeSeguimiento } from '../contracts';
 import type { ViajeResumen } from '../contracts';
 
 /**
- * Las dos aristas que el cliente puede pedir sobre SU viaje (E1-HU-002, DEC-005/DEC-111):
- *   - `CANCELADO`: ya no quiere el servicio (antes de la salida).
- *   - `RECHAZADO_POR_CLIENTE`: no acepta el servicio asignado.
- * Cualquier otra arista la rechaza `operacion` (no es parte del carril del cliente).
+ * La única arista que el cliente puede pedir sobre SU viaje (E1-HU-002, DEC-005/DEC-111):
+ * `CANCELADO_POR_CLIENTE`, ya no quiere el servicio (antes de la salida). Ya no puede
+ * rechazar el servicio asignado: un viaje solo existe si el cliente aceptó y pagó la
+ * cotización (DEC-148 #14). Cualquier otra arista la rechaza el `bff` con `403`.
  */
-export type EstadoDestinoCliente = Extract<EstadoViaje, 'CANCELADO' | 'RECHAZADO_POR_CLIENTE'>;
+export type EstadoDestinoCliente = Extract<EstadoViaje, 'CANCELADO_POR_CLIENTE'>;
 
 /**
  * Filtro del listado. Hoy el contrato `bff` (listarViajes) solo acepta `estado`
@@ -69,24 +64,20 @@ export async function getViaje(viajeId: string, signal?: AbortSignal): Promise<V
   return api.get<ViajeSeguimiento>(`/viajes/${viajeId}`, signal !== undefined ? { signal } : {});
 }
 
-/**
- * Crea un viaje con la forma del contrato (CrearViajeEntrada). Entra en SOLICITADO
- * (§C.1): el estado inicial lo fija el servidor, no el cliente. Devuelve el resumen
- * del viaje creado (ViajeResumen del contrato).
+/*
+ * El cliente ya no crea viajes —solo Operación—: un Cliente que lo llame recibe `403`.
+ * El alta del cliente es `crearSolicitud`, en `./solicitudes`.
  */
-export async function crearViaje(entrada: CrearViajeEntrada): Promise<ViajeResumen> {
-  return api.post<ViajeResumen>('/viajes', entrada);
-}
 
 /**
- * Cancela o rechaza un viaje (audiencia cliente, E1-HU-002 / E9-T7, AI27-26).
+ * Cancela un viaje (audiencia cliente, E1-HU-002 / E9-T7, AI27-26).
  *
  * `POST /viajes/{id}/transiciones-cliente` con `TransicionEntrada = { a_estado, causa }`.
- * El cliente solo puede pedir `CANCELADO` o `RECHAZADO_POR_CLIENTE` (lo fija el tipo
+ * El cliente solo puede pedir `CANCELADO_POR_CLIENTE` (lo fija el tipo
  * `EstadoDestinoCliente`); la máquina de estados y el aislamiento por tenant los valida
- * `operacion`, no el navegador (DEC-005/DEC-111). `causa` (el motivo) es OBLIGATORIA en
- * ambas acciones: la UI la exige antes de habilitar el botón, pero aquí también se manda
- * siempre porque el servidor responde 400 sin ella.
+ * `operacion`, no el navegador (DEC-005/DEC-111). `causa` (el motivo) es OBLIGATORIA: la UI
+ * la exige antes de habilitar el botón, pero aquí también se manda siempre porque el
+ * servidor responde 400 sin ella.
  *
  * Devuelve `ViajeSeguimiento` —la MISMA vista curada que `getViaje`—, ya con el viaje
  * actualizado. Por eso el llamante NO hace un segundo GET: siembra esa respuesta en la

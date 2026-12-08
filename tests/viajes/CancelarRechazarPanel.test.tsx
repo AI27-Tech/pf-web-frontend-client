@@ -1,15 +1,16 @@
 /*
- * CancelarRechazarPanel — cancelar / rechazar el viaje, carril cliente (E1-HU-002 /
- * E9-T7, AI27-26).
+ * CancelarRechazarPanel — cancelar el viaje, carril cliente (E1-HU-002 / E9-T7, AI27-26).
+ * Desde tracer.45 solo hay cancelar: el cliente ya no rechaza el servicio asignado
+ * (DEC-148 #14).
  *
  * Estados obligatorios del ticket cubiertos aquí:
  *   - ventana de cancelación ABIERTA: el botón se ofrece en los estados esperados;
- *   - ventana CERRADA: en EN_EMBARQUE/EN_TRANSITO la acción NO se ofrece y se explica
- *     por qué (no un fallo al pulsar);
- *   - viaje ya TERMINAL: tampoco se ofrece, con su propia explicación;
- *   - rechazar solo donde aplica (ASIGNADO/APTO_PARA_SALIDA), no en SOLICITADO;
+ *   - ventana CERRADA: en EN_EMBARQUE/EN_TRANSITO la tarjeta no se pinta (no hay un fallo
+ *     al pulsar);
+ *   - viaje ya TERMINAL: tampoco se pinta;
+ *   - NO existe la acción «Rechazar servicio» en ningún estado;
  *   - el botón de confirmar EXIGE motivo (deshabilitado mientras esté vacío);
- *   - los dos desenlaces (CANCELADO vs RECHAZADO_POR_CLIENTE) son distinguibles;
+ *   - cancelar manda CANCELADO_POR_CLIENTE;
  *   - en éxito, el 200 refresca la caché `['viaje', id]` SIN un segundo GET;
  *   - carrera con una transición de operación: el 409 muestra un mensaje claro.
  *
@@ -50,43 +51,35 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('CancelarRechazarPanel — ventana de disponibilidad (E9-T7)', () => {
-  it.each(['SOLICITADO', 'APROBADO', 'ASIGNADO', 'APTO_PARA_SALIDA'])(
-    'en %s ofrece CANCELAR',
+  it.each(['APROBADO', 'ASIGNADO', 'APTO_PARA_SALIDA'])('en %s ofrece CANCELAR', (estado) => {
+    renderConQuery(<CancelarRechazarPanel viaje={seguimiento(estado)} />);
+    expect(screen.getByRole('button', { name: 'Cancelar viaje' })).toBeInTheDocument();
+  });
+
+  it.each(['APROBADO', 'ASIGNADO', 'APTO_PARA_SALIDA'])(
+    'en %s NO ofrece rechazar el servicio (DEC-148 #14)',
     (estado) => {
       renderConQuery(<CancelarRechazarPanel viaje={seguimiento(estado)} />);
-      expect(screen.getByRole('button', { name: 'Cancelar viaje' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Rechazar servicio' })).not.toBeInTheDocument();
     },
   );
-
-  it.each(['ASIGNADO', 'APTO_PARA_SALIDA'])('en %s ofrece RECHAZAR', (estado) => {
-    renderConQuery(<CancelarRechazarPanel viaje={seguimiento(estado)} />);
-    expect(screen.getByRole('button', { name: 'Rechazar servicio' })).toBeInTheDocument();
-  });
-
-  it('en SOLICITADO ofrece cancelar pero NO rechazar (rechazar es solo del asignado)', () => {
-    renderConQuery(<CancelarRechazarPanel viaje={seguimiento('SOLICITADO')} />);
-    expect(screen.getByRole('button', { name: 'Cancelar viaje' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Rechazar servicio' })).not.toBeInTheDocument();
-  });
 
   it.each(['EN_EMBARQUE', 'EN_TRANSITO'])(
-    'ventana CERRADA en %s: no ofrece botones y explica que el viaje ya salió',
+    'ventana CERRADA en %s: no pinta la tarjeta ni ofrece botones',
     (estado) => {
       renderConQuery(<CancelarRechazarPanel viaje={seguimiento(estado)} />);
+      // La tarjeta solo existe cuando la acción está permitida.
+      expect(screen.queryByText('Cancelación')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Cancelar viaje' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Rechazar servicio' })).not.toBeInTheDocument();
-      // Se explica por qué ya no aplica, no se deja fallar al pulsar.
-      expect(screen.getByText(/ya salió/i)).toBeInTheDocument();
     },
   );
 
-  it.each(['CERRADO', 'CANCELADO', 'RECHAZADO_POR_CLIENTE', 'RECHAZADO_POR_AI27'])(
-    'viaje TERMINAL en %s: no ofrece botones y explica que ya finalizó',
+  it.each(['CERRADO', 'CANCELADO_POR_CLIENTE'])(
+    'viaje TERMINAL en %s: no pinta la tarjeta ni ofrece botones',
     (estado) => {
       renderConQuery(<CancelarRechazarPanel viaje={seguimiento(estado)} />);
+      expect(screen.queryByText('Cancelación')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Cancelar viaje' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Rechazar servicio' })).not.toBeInTheDocument();
-      expect(screen.getByText(/ya finalizó/i)).toBeInTheDocument();
     },
   );
 });
@@ -94,7 +87,7 @@ describe('CancelarRechazarPanel — ventana de disponibilidad (E9-T7)', () => {
 describe('CancelarRechazarPanel — el motivo es obligatorio (E9-T7, DEC-111)', () => {
   it('el botón de confirmar está deshabilitado mientras el motivo esté vacío', async () => {
     const user = userEvent.setup();
-    renderConQuery(<CancelarRechazarPanel viaje={seguimiento('SOLICITADO')} />);
+    renderConQuery(<CancelarRechazarPanel viaje={seguimiento('APROBADO')} />);
 
     await user.click(screen.getByRole('button', { name: 'Cancelar viaje' }));
 
@@ -114,34 +107,13 @@ describe('CancelarRechazarPanel — el motivo es obligatorio (E9-T7, DEC-111)', 
   });
 });
 
-describe('CancelarRechazarPanel — dos desenlaces distintos (E9-T7)', () => {
-  it('cancelar manda CANCELADO; rechazar manda RECHAZADO_POR_CLIENTE', async () => {
+describe('CancelarRechazarPanel — la acción manda CANCELADO_POR_CLIENTE (E9-T7)', () => {
+  it('cancelar manda CANCELADO_POR_CLIENTE con su propio motivo', async () => {
     transicionarViajeCliente.mockImplementation((_id, aEstado) =>
       Promise.resolve(seguimiento(aEstado)),
     );
     const user = userEvent.setup();
-    // En APTO_PARA_SALIDA caben las DOS acciones.
-    renderConQuery(<CancelarRechazarPanel viaje={seguimiento('APTO_PARA_SALIDA')} />);
-
-    // Rechazar.
-    await user.click(screen.getByRole('button', { name: 'Rechazar servicio' }));
-    await user.type(screen.getByLabelText('Motivo del rechazo'), 'no acepto la unidad');
-    await user.click(screen.getByRole('button', { name: 'Confirmar rechazo' }));
-
-    await waitFor(() => expect(transicionarViajeCliente).toHaveBeenCalledTimes(1));
-    expect(transicionarViajeCliente).toHaveBeenLastCalledWith(
-      'viaje-1',
-      'RECHAZADO_POR_CLIENTE',
-      'no acepto la unidad',
-    );
-  });
-
-  it('cancelar manda CANCELADO con su propio motivo', async () => {
-    transicionarViajeCliente.mockImplementation((_id, aEstado) =>
-      Promise.resolve(seguimiento(aEstado)),
-    );
-    const user = userEvent.setup();
-    renderConQuery(<CancelarRechazarPanel viaje={seguimiento('SOLICITADO')} />);
+    renderConQuery(<CancelarRechazarPanel viaje={seguimiento('APROBADO')} />);
 
     await user.click(screen.getByRole('button', { name: 'Cancelar viaje' }));
     await user.type(screen.getByLabelText('Motivo de la cancelación'), 'cambio de planes');
@@ -150,7 +122,7 @@ describe('CancelarRechazarPanel — dos desenlaces distintos (E9-T7)', () => {
     await waitFor(() => expect(transicionarViajeCliente).toHaveBeenCalledTimes(1));
     expect(transicionarViajeCliente).toHaveBeenLastCalledWith(
       'viaje-1',
-      'CANCELADO',
+      'CANCELADO_POR_CLIENTE',
       'cambio de planes',
     );
   });
@@ -158,10 +130,10 @@ describe('CancelarRechazarPanel — dos desenlaces distintos (E9-T7)', () => {
 
 describe('CancelarRechazarPanel — el 200 refresca la caché sin segundo GET (E9-T7)', () => {
   it('siembra ViajeSeguimiento devuelto en [viaje, id] y no llama a getViaje', async () => {
-    const devuelto = seguimiento('CANCELADO');
+    const devuelto = seguimiento('CANCELADO_POR_CLIENTE');
     transicionarViajeCliente.mockResolvedValue(devuelto);
     const user = userEvent.setup();
-    const { client } = renderConQuery(<CancelarRechazarPanel viaje={seguimiento('SOLICITADO')} />);
+    const { client } = renderConQuery(<CancelarRechazarPanel viaje={seguimiento('APROBADO')} />);
 
     await user.click(screen.getByRole('button', { name: 'Cancelar viaje' }));
     await user.type(screen.getByLabelText('Motivo de la cancelación'), 'ya no');
