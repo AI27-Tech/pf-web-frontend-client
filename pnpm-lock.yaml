@@ -113,8 +113,8 @@ importers:
         specifier: 0.1.0-tracer.52
         version: 0.1.0-tracer.52
       '@ai27-tech/ui':
-        specifier: 0.3.0-beta.1
-        version: 0.3.0-beta.1(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        specifier: 0.3.0-beta.3
+        version: 0.3.0-beta.3(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@fontsource-variable/inter':
         specifier: ^5.3.0
         version: 5.3.0
@@ -227,8 +227,8 @@ packages:
   '@ai27-tech/contracts@0.1.0-tracer.52':
     resolution: {integrity: sha512-ORL7+cmf0ygN1NxtZTvcW2uKvITevPCUVp7MEoFEt/05FDHOIBoAZSfjijEG2cgq17VOaWZuETFPBqXf/esv9g==, tarball: https://npm.pkg.github.com/download/@ai27-tech/contracts/0.1.0-tracer.52/a8689f8ae12400feeaeb036345ee11193a87ca54}
 
-  '@ai27-tech/ui@0.3.0-beta.1':
-    resolution: {integrity: sha512-DYpHL2D5eLZtOePVuElE+j+fn1k5Q17oZgtDV+E18aq+yW6GQx2UHcpCJd8PubMvKo1fMc3x5uowY+cYooxUOA==, tarball: https://npm.pkg.github.com/download/@ai27-tech/ui/0.3.0-beta.1/9cef52f0f47da91056717e61c232157a0ffe3b17}
+  '@ai27-tech/ui@0.3.0-beta.3':
+    resolution: {integrity: sha512-WQnWZcqW60ziVKrYiLJwk6PGoMl8nfDa1USk2vFx2aU+PVZTjWLTx+eG0QRMZmrCngeWau8Kergb9yHVcHMO6w==, tarball: https://npm.pkg.github.com/download/@ai27-tech/ui/0.3.0-beta.3/8bd85a112c3c86cb5fac981c7e8cebecc61fcca7}
     peerDependencies:
       react: ^18.0.0 || ^19.0.0
       react-dom: ^18.0.0 || ^19.0.0
@@ -2125,7 +2125,7 @@ snapshots:
 
   '@ai27-tech/contracts@0.1.0-tracer.52': {}
 
-  '@ai27-tech/ui@0.3.0-beta.1(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
+  '@ai27-tech/ui@0.3.0-beta.3(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
     dependencies:
       react: 19.2.8
       react-dom: 19.2.8(react@19.2.8)

@@ -84,10 +84,46 @@ function solicitudWire(
  * solicitud que NO son viaje (SOLICITADO, COTIZADO, VENCIDA) y una solicitud APROBADO que
  * comparte id con `viaje-4`: el Historial la oculta porque el viaje ya es la fila (DEC-148 #3).
  */
+function vigenteEn(dias: number): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Mexico_City',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(Date.now() + dias * 86_400_000));
+}
+
+function cotizacionWire(dias: number): NonNullable<SolicitudWire['cotizacion']> {
+  return {
+    version: 1,
+    monto: '18500.00',
+    moneda: 'MXN',
+    fecha_hora_servicio: '2026-12-15T15:00:00Z',
+    entregada_en: '2026-12-01T16:00:00Z',
+    vigente_hasta: vigenteEn(dias),
+  };
+}
+
 export const solicitudesWire: SolicitudWire[] = [
-  solicitudWire('solicitud-1', 'SOLICITADO', 'Guadalajara · Zapopan'),
-  solicitudWire('solicitud-2', 'COTIZADO', 'Mérida · Progreso'),
-  solicitudWire('solicitud-3', 'VENCIDA', 'Chihuahua · Parque Industrial'),
+  solicitudWire('solicitud-1', 'SOLICITADO', 'Guadalajara · Zapopan', {
+    destinos: [{ nombre: 'Colima · Manzanillo' }],
+    tracto: { placas: '18-PA-4J', economico: 'T-1171' },
+    fecha_hora_servicio: '2026-12-14T14:00:00Z',
+  }),
+  solicitudWire('solicitud-2', 'COTIZADO', 'Mérida · Progreso', {
+    destinos: [{ nombre: 'Cancún · Zona Industrial' }],
+    tracto: { placas: '42-QB-8K', economico: 'T-1185' },
+    fecha_hora_servicio: '2026-12-15T15:00:00Z',
+    cotizacion: cotizacionWire(3),
+  }),
+  solicitudWire('solicitud-4', 'COTIZADO', 'Puebla · Cuautlancingo', {
+    destinos: [{ nombre: 'Veracruz · Puerto de Veracruz' }],
+    fecha_hora_servicio: '2026-12-18T13:30:00Z',
+    cotizacion: cotizacionWire(8),
+  }),
+  solicitudWire('solicitud-3', 'VENCIDA', 'Chihuahua · Parque Industrial', {
+    destinos: [{ nombre: 'Ciudad Juárez · Aduana' }],
+  }),
   solicitudWire('viaje-4', 'APROBADO', 'Querétaro · Parque Industrial Benito Juárez'),
 ];
 
@@ -149,6 +185,93 @@ export const viajesWire = [
 
 /** Instante relativo a la carga del mock, para que la frescura se vea real (datos sintéticos). */
 const haceMin = (min: number): string => new Date(Date.now() - min * 60_000).toISOString();
+// PROVISIONAL, brecha B1: aparte de `viajesWire` para que éste siga siendo forma de contrato.
+export const viajesProvisionalWire: Readonly<
+  Record<
+    string,
+    {
+      destino: string;
+      tracto: { placas: string; economico: string };
+      fecha_hora_servicio: string;
+    }
+  >
+> = {
+  'viaje-1': {
+    destino: 'Monterrey · Apodaca',
+    tracto: { placas: '84-AF-2K', economico: 'T-1021' },
+    fecha_hora_servicio: '2026-09-07T08:30:00Z',
+  },
+  'viaje-2': {
+    destino: 'Ciudad de México · Vallejo',
+    tracto: { placas: '71-BD-9M', economico: 'T-1034' },
+    fecha_hora_servicio: '2026-09-07T06:00:00Z',
+  },
+  'viaje-3': {
+    destino: 'Guadalajara · El Salto',
+    tracto: { placas: '52-CK-1P', economico: 'T-1040' },
+    fecha_hora_servicio: '2026-09-10T13:00:00Z',
+  },
+  'viaje-4': {
+    destino: 'Laredo · Colombia',
+    tracto: { placas: '33-DL-7R', economico: 'T-1052' },
+    fecha_hora_servicio: '2026-09-11T15:30:00Z',
+  },
+  'viaje-5': {
+    destino: 'Ciudad de México · Azcapotzalco',
+    tracto: { placas: '19-EM-4T', economico: 'T-1066' },
+    fecha_hora_servicio: '2026-09-12T09:00:00Z',
+  },
+  'viaje-6': {
+    destino: 'Veracruz · Puerto de Veracruz',
+    tracto: { placas: '66-FN-3V', economico: 'T-1071' },
+    fecha_hora_servicio: '2026-08-28T07:15:00Z',
+  },
+  'viaje-7': {
+    destino: 'Ensenada · Puerto',
+    tracto: { placas: '28-GP-6X', economico: 'T-1085' },
+    fecha_hora_servicio: '2026-08-30T11:00:00Z',
+  },
+  'viaje-8': {
+    destino: 'Toluca · Lerma',
+    tracto: { placas: '47-HQ-8Z', economico: 'T-1090' },
+    fecha_hora_servicio: '2026-08-25T05:45:00Z',
+  },
+  'viaje-9': {
+    destino: 'Nuevo Laredo · Aduana',
+    tracto: { placas: '90-IR-2B', economico: 'T-1103' },
+    fecha_hora_servicio: '2026-09-07T10:20:00Z',
+  },
+  'viaje-10': {
+    destino: 'Cancún · Zona Industrial',
+    tracto: { placas: '12-JS-5C', economico: 'T-1117' },
+    fecha_hora_servicio: '2026-09-06T16:40:00Z',
+  },
+  'viaje-11': {
+    destino: 'San Luis Potosí · Logistik',
+    tracto: { placas: '38-KT-9D', economico: 'T-1124' },
+    fecha_hora_servicio: '2026-09-08T04:30:00Z',
+  },
+  'viaje-12': {
+    destino: 'Aguascalientes · Parque Industrial',
+    tracto: { placas: '75-LU-1E', economico: 'T-1138' },
+    fecha_hora_servicio: '2026-09-08T08:00:00Z',
+  },
+  'viaje-13': {
+    destino: 'Chihuahua · Nave 4',
+    tracto: { placas: '61-MV-6F', economico: 'T-1142' },
+    fecha_hora_servicio: '2026-09-08T12:10:00Z',
+  },
+  'viaje-14': {
+    destino: 'Monterrey · Santa Catarina',
+    tracto: { placas: '24-NW-3G', economico: 'T-1156' },
+    fecha_hora_servicio: '2026-09-06T09:25:00Z',
+  },
+  'viaje-15': {
+    destino: 'Mérida · Umán',
+    tracto: { placas: '55-OX-7H', economico: 'T-1160' },
+    fecha_hora_servicio: '2026-09-02T14:00:00Z',
+  },
+};
 
 export const viajeDetalleWire: Record<string, Json> = {
   // Forma de contrato `ViajeSeguimiento`: {id, hito, eta, incidencias}. Vista curada
@@ -157,7 +280,13 @@ export const viajeDetalleWire: Record<string, Json> = {
     id: 'viaje-1',
     hito: { estado: 'EN_TRANSITO', etiqueta: 'En tránsito a destino' },
     eta: { valor: '2026-09-07T18:30:00Z', obsoleto: false },
-    incidencias: [],
+    incidencias: [
+      {
+        categoria: 'Retraso/desvío en ruta',
+        estado: 'en_atencion',
+        marca_tiempo: '2026-09-07T14:20:00Z',
+      },
+    ],
     // En camino con dos escoltas: la 1 en vivo (velocidad 0 es valor real) y la 2 stale, sin rumbo.
     // Sintéticos; el contrato no trae placas, número ni ids.
     posiciones: [
@@ -792,15 +921,3 @@ export const emergenciasWire: Record<string, CasoEmergenciaWireMock[]> = {
     },
   ],
 };
-
-/*
- * Tipos de servicio en la forma de `TipoServicioCliente` (`codigo` + `etiqueta`), la única
- * familia de catálogo que el `bff` sirve al cliente en V1 (E9-T4). El handler los pagina
- * de dos en dos para que el portal tenga que seguir `cursor_siguiente`, como contra el
- * `bff` real.
- */
-export const tiposServicioWire: readonly components['schemas']['TipoServicioCliente'][] = [
-  { codigo: 'monitoreo-activo', etiqueta: 'Monitoreo Activo' },
-  { codigo: 'custodia-armada', etiqueta: 'Custodia Armada' },
-  { codigo: 'localizacion-gps', etiqueta: 'Localización GPS' },
-];
