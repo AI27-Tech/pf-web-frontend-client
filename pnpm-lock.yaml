@@ -110,8 +110,8 @@ importers:
   .:
     dependencies:
       '@ai27-tech/contracts':
-        specifier: 0.1.0-tracer.52
-        version: 0.1.0-tracer.52
+        specifier: 0.1.0-tracer.55
+        version: 0.1.0-tracer.55
       '@ai27-tech/ui':
         specifier: 0.3.0-beta.3
         version: 0.3.0-beta.3(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -224,8 +224,8 @@ packages:
   '@adobe/css-tools@4.5.0':
     resolution: {integrity: sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q==}
 
-  '@ai27-tech/contracts@0.1.0-tracer.52':
-    resolution: {integrity: sha512-ORL7+cmf0ygN1NxtZTvcW2uKvITevPCUVp7MEoFEt/05FDHOIBoAZSfjijEG2cgq17VOaWZuETFPBqXf/esv9g==, tarball: https://npm.pkg.github.com/download/@ai27-tech/contracts/0.1.0-tracer.52/a8689f8ae12400feeaeb036345ee11193a87ca54}
+  '@ai27-tech/contracts@0.1.0-tracer.55':
+    resolution: {integrity: sha512-nYU2SepWRWM3Z/UT0KIl3TOPjJYLDuiZhoXa3AUlX1Biw8YBDrFTR1Zb5bsRvDBvc/mRnRXgRJMAPEGpfDOPCQ==, tarball: https://npm.pkg.github.com/download/@ai27-tech/contracts/0.1.0-tracer.55/fa2848f6cd5cc87929c63fd49af2cb01c1883f0e}
 
   '@ai27-tech/ui@0.3.0-beta.3':
     resolution: {integrity: sha512-WQnWZcqW60ziVKrYiLJwk6PGoMl8nfDa1USk2vFx2aU+PVZTjWLTx+eG0QRMZmrCngeWau8Kergb9yHVcHMO6w==, tarball: https://npm.pkg.github.com/download/@ai27-tech/ui/0.3.0-beta.3/8bd85a112c3c86cb5fac981c7e8cebecc61fcca7}
@@ -2123,7 +2123,7 @@ snapshots:
 
   '@adobe/css-tools@4.5.0': {}
 
-  '@ai27-tech/contracts@0.1.0-tracer.52': {}
+  '@ai27-tech/contracts@0.1.0-tracer.55': {}
 
   '@ai27-tech/ui@0.3.0-beta.3(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
     dependencies:

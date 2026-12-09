@@ -12,6 +12,12 @@ const FORMATO_HORA = new Intl.DateTimeFormat('es-MX', {
   hourCycle: 'h23',
 });
 
+const FORMATO_HORA_CORTA = new Intl.DateTimeFormat('es-MX', {
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'America/Mexico_City',
+  hourCycle: 'h23',
+});
 const RELATIVO = new Intl.RelativeTimeFormat('es-MX', { style: 'short', numeric: 'auto' });
 
 /** "30 nov 2026, 14:05"; el valor crudo si no es una fecha. */
@@ -20,6 +26,10 @@ export function formatearHoraPosicion(iso: string): string {
   return Number.isNaN(fecha.getTime()) ? iso : FORMATO_HORA.format(fecha);
 }
 
+export function formatearHoraCorta(iso: string): string {
+  const fecha = new Date(iso);
+  return Number.isNaN(fecha.getTime()) ? iso : FORMATO_HORA_CORTA.format(fecha);
+}
 /** "hace 45 s", "hace 3 min", "hace 2 h", "hace 1 d"; vacío si no es una fecha. */
 export function antiguedadPosicion(iso: string, ahora: Date = new Date()): string {
   const instante = new Date(iso).getTime();

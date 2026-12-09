@@ -13,17 +13,23 @@ import { SeguimientoPosiciones } from '@/features/viajes/posiciones/SeguimientoP
 import {
   antiguedadPosicion,
   etiquetaSinActualizar,
+  formatearHoraCorta,
   formatearHoraPosicion,
   textoRumbo,
   textoVelocidad,
 } from '@/features/viajes/posiciones/formatoPosicion';
+import { estadoPosicion } from '@/features/viajes/posiciones/estadoPosicion';
 import { ATRIBUCION_INEGI, configMapaBase } from '@/features/viajes/posiciones/configMapaBase';
 
 const falla = vi.hoisted(() => ({ mapa: false }));
 vi.mock('@/features/viajes/posiciones/MapaPosiciones', () => ({
-  default: ({ marcas }: { marcas: { etiqueta: string }[] }) => {
+  default: ({ marcas }: { marcas: { etiqueta: string; tono: string }[] }) => {
     if (falla.mapa) throw new Error('chunk del mapa');
-    return <div data-testid="mapa">{marcas.map((m) => m.etiqueta).join('|')}</div>;
+    return (
+      <div data-testid="mapa" data-tonos={marcas.map((m) => m.tono).join('|')}>
+        {marcas.map((m) => m.etiqueta).join('|')}
+      </div>
+    );
   },
 }));
 
@@ -125,6 +131,115 @@ describe('SeguimientoPosiciones', () => {
   });
 });
 
+const HORA_FIJA = '2026-12-03T21:27:00Z';
+const unaPosicion = (extra: Partial<Posiciones[number]>): Posiciones => [
+  {
+    orden: 1,
+    lat: 19.5,
+    lon: -99.2,
+    located_at: HORA_FIJA,
+    velocidad: 0,
+    rumbo: 90,
+    frescura: 'stale',
+    ...extra,
+  },
+];
+
+describe('movimiento de la escolta (DEC-171)', () => {
+  it.each([
+    ['en_marcha', 'En marcha'],
+    ['detenido', 'Detenido'],
+    ['estacionado', 'Estacionado desde 15:27'],
+    ['sin_senal', 'Sin señal desde 15:27'],
+  ] as const)('%s se muestra como «%s» en la lista y en la marca', async (movimiento, texto) => {
+    render(<SeguimientoPosiciones estado="EN_TRANSITO" posiciones={unaPosicion({ movimiento })} />);
+    const mapa = await screen.findByTestId('mapa');
+    expect(screen.getByRole('listitem')).toHaveTextContent(texto);
+    expect(mapa.textContent).toBe(`Escolta 1 · ${texto}`);
+  });
+
+  it('estacionado nunca muestra «Sin actualizar», aunque la posición tenga horas', async () => {
+    render(
+      <SeguimientoPosiciones
+        estado="EN_DESTINO"
+        posiciones={unaPosicion({ movimiento: 'estacionado', located_at: haceMin(180) })}
+      />,
+    );
+    const mapa = await screen.findByTestId('mapa');
+    expect(mapa.textContent).toMatch(/Estacionado desde \d{2}:\d{2}/);
+    expect(screen.getByRole('listitem')).not.toHaveTextContent('Sin actualizar');
+    expect(mapa.textContent).not.toContain('Sin actualizar');
+  });
+
+  it('sin_senal muestra «Sin señal desde HH:MM» y no «Sin actualizar»', async () => {
+    render(
+      <SeguimientoPosiciones
+        estado="EN_TRANSITO"
+        posiciones={unaPosicion({ movimiento: 'sin_senal', located_at: haceMin(9) })}
+      />,
+    );
+    await screen.findByTestId('mapa');
+    expect(screen.getByRole('listitem')).toHaveTextContent(/Sin señal desde \d{2}:\d{2}/);
+    expect(screen.getByRole('listitem')).not.toHaveTextContent('Sin actualizar');
+  });
+
+  it('«En marcha» reemplaza a «En vivo»; la lista conserva velocidad y rumbo', async () => {
+    render(
+      <SeguimientoPosiciones
+        estado="EN_TRANSITO"
+        posiciones={unaPosicion({
+          movimiento: 'en_marcha',
+          frescura: 'en_vivo',
+          velocidad: 62,
+          rumbo: 45,
+        })}
+      />,
+    );
+    await screen.findByTestId('mapa');
+    const fila = screen.getByRole('listitem');
+    expect(fila).toHaveTextContent('En marcha');
+    expect(fila).not.toHaveTextContent('En vivo');
+    expect(fila).toHaveTextContent('62 km/h');
+    expect(fila).toHaveTextContent('45°');
+  });
+
+  it('sin movimiento se conserva «En vivo» y «Sin actualizar · hace N min»', async () => {
+    render(<SeguimientoPosiciones estado="EN_TRANSITO" posiciones={DOS} />);
+    await screen.findByTestId('mapa');
+    const [vivo, stale] = screen.getAllByRole('listitem');
+    expect(vivo).toHaveTextContent('En vivo');
+    expect(stale).toHaveTextContent('Sin actualizar · hace 12 min');
+  });
+
+  it('un movimiento que el portal no conoce cae en frescura y no rompe la pantalla', async () => {
+    const futuro = unaPosicion({ movimiento: 'remolcado' as never, located_at: haceMin(12) });
+    render(<SeguimientoPosiciones estado="EN_TRANSITO" posiciones={futuro} />);
+    await screen.findByTestId('mapa');
+    expect(screen.getByRole('listitem')).toHaveTextContent('Sin actualizar · hace 12 min');
+  });
+
+  it('sin_senal y estacionado tienen tono distinto en la marca (no solo texto)', async () => {
+    const dos: Posiciones = [
+      ...unaPosicion({ movimiento: 'estacionado' }),
+      ...unaPosicion({ orden: 2, movimiento: 'sin_senal' }),
+    ];
+    render(<SeguimientoPosiciones estado="EN_TRANSITO" posiciones={dos} />);
+    const mapa = await screen.findByTestId('mapa');
+    expect(mapa.dataset['tonos']).toBe('inactiva|alerta');
+    expect(estadoPosicion(dos[0]!).tono).not.toBe(estadoPosicion(dos[1]!).tono);
+  });
+
+  it('EN_EMBARQUE no pinta nada aunque el bff mande posiciones (decide el estado del viaje)', () => {
+    const { container } = render(
+      <SeguimientoPosiciones
+        estado="EN_EMBARQUE"
+        posiciones={unaPosicion({ movimiento: 'detenido', frescura: 'en_vivo' })}
+      />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
 describe('estaEnCamino', () => {
   it('los estados del hito «En camino» del bff', () => {
     expect(estaEnCamino('EN_TRANSITO')).toBe(true);
@@ -140,6 +255,11 @@ describe('estaEnCamino', () => {
 describe('formato de una posición', () => {
   it('hora en America/Mexico_City, 24 h: «3 dic 2026, 15:27»', () => {
     expect(formatearHoraPosicion('2026-12-03T21:27:00Z')).toBe('3 dic 2026, 15:27');
+  });
+  it('hora corta HH:MM en America/Mexico_City, 24 h', () => {
+    expect(formatearHoraCorta('2026-12-03T21:27:00Z')).toBe('15:27');
+    expect(formatearHoraCorta('2026-12-03T06:05:00Z')).toBe('00:05');
+    expect(formatearHoraCorta('no es fecha')).toBe('no es fecha');
   });
   it('antigüedad relativa', () => {
     const ahora = new Date('2026-12-03T21:30:00Z');

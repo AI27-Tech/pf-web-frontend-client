@@ -14,12 +14,13 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { configMapaBase } from './configMapaBase';
+import type { TonoPosicion } from './estadoPosicion';
 
 export interface MarcaUnidad {
   readonly orden: number;
-  /** «Escolta 1», más «Sin actualizar · hace N min» si la posición está stale. */
+  /** «Escolta 1», más el estado de la posición («En marcha», «Estacionado desde 15:27»…). */
   readonly etiqueta: string;
-  readonly stale: boolean;
+  readonly tono: TonoPosicion;
   readonly lat: number;
   readonly lon: number;
 }
@@ -32,6 +33,16 @@ function escaparHtml(texto: string): string {
   );
 }
 
+/**
+ * Color Y forma por tono: activa = círculo del color primario; inactiva = círculo gris; alerta (sin
+ * señal) = rombo de advertencia. Solo tokens del tema (sin colores nuevos). Así «sin señal» no se confunde con «estacionado» ni siquiera sin ver el color, y
+ * la etiqueta de la marca repite el estado en texto.
+ */
+const ESTILO_MARCA: Readonly<Record<TonoPosicion, string>> = {
+  activa: 'border-radius:50%;background:var(--ui-color-primary)',
+  inactiva: 'border-radius:50%;background:var(--ui-color-text-muted)',
+  alerta: 'border-radius:2px;transform:rotate(45deg);background:var(--ui-color-warning)',
+};
 export default function MapaPosiciones({ marcas }: { readonly marcas: readonly MarcaUnidad[] }) {
   const contenedor = useRef<HTMLDivElement>(null);
   const mapa = useRef<L.Map | null>(null);
@@ -75,8 +86,7 @@ export default function MapaPosiciones({ marcas }: { readonly marcas: readonly M
             iconAnchor: [8, 8],
             html:
               `<span role="img" aria-label="${nombre}" style="position:absolute;left:-8px;top:-8px;` +
-              'width:16px;height:16px;box-sizing:border-box;border-radius:50%;' +
-              `background:${marca.stale ? '#6b7280' : 'var(--ui-color-primary,#1d4ed8)'};` +
+              `width:16px;height:16px;box-sizing:border-box;${ESTILO_MARCA[marca.tono]};` +
               'border:3px solid var(--ui-color-surface,#fff);' +
               'box-shadow:0 0 0 1.5px var(--ui-color-text,#111),0 1px 4px rgba(0,0,0,.5)"></span>' +
               '<span class="ui-text-body-xs" style="position:absolute;left:22px;top:-6px;' +

@@ -287,8 +287,9 @@ export const viajeDetalleWire: Record<string, Json> = {
         marca_tiempo: '2026-09-07T14:20:00Z',
       },
     ],
-    // En camino con dos escoltas: la 1 en vivo (velocidad 0 es valor real) y la 2 stale, sin rumbo.
-    // Sintéticos; el contrato no trae placas, número ni ids.
+    // En camino con dos escoltas: la 1 «En marcha» y la 2 SIN `movimiento` (stale, velocidad 0 es
+    // valor real, sin rumbo): cae en «Sin actualizar · hace N min». Sintéticos; el contrato no trae
+    // placas, número ni ids.
     posiciones: [
       {
         orden: 1,
@@ -298,6 +299,7 @@ export const viajeDetalleWire: Record<string, Json> = {
         velocidad: 62,
         rumbo: 45,
         frescura: 'en_vivo',
+        movimiento: 'en_marcha',
       },
       {
         orden: 2,
@@ -373,6 +375,30 @@ export const viajeDetalleWire: Record<string, Json> = {
         marca_tiempo: '2026-10-23T09:15:00Z',
       },
     ],
+    // Dos escoltas con estados distintos de `movimiento`: la 1 estacionada hace 3 h («Estacionado
+    // desde HH:MM», nunca «Sin actualizar») y la 2 sin señal («Sin señal desde HH:MM»).
+    posiciones: [
+      {
+        orden: 1,
+        lat: 20.9674,
+        lon: -89.6243,
+        located_at: haceMin(180),
+        velocidad: 0,
+        rumbo: -1,
+        frescura: 'stale',
+        movimiento: 'estacionado',
+      },
+      {
+        orden: 2,
+        lat: 20.9801,
+        lon: -89.6012,
+        located_at: haceMin(9),
+        velocidad: 48,
+        rumbo: 270,
+        frescura: 'stale',
+        movimiento: 'sin_senal',
+      },
+    ],
   },
 
   // --- Una situación por estado del ciclo de vida -------------------------------------
@@ -445,6 +471,20 @@ export const viajeDetalleWire: Record<string, Json> = {
     hito: { estado: 'EN_EMBARQUE', etiqueta: 'Cargando en origen' },
     eta: { valor: '2026-11-11T22:30:00Z', obsoleto: false },
     incidencias: [],
+    // El `bff` ya manda posiciones en EN_EMBARQUE (DEC-159 #16.6), pero el portal decide por el
+    // estado del viaje: aquí no se pinta mapa (DEC-171).
+    posiciones: [
+      {
+        orden: 1,
+        lat: 21.1219,
+        lon: -101.6827,
+        located_at: haceMin(2),
+        velocidad: 0,
+        rumbo: -1,
+        frescura: 'en_vivo',
+        movimiento: 'detenido',
+      },
+    ],
   },
   // viaje-13: PATRULLA_EN_CAMINO, todavía sin ETA calculado.
   'viaje-13': {
@@ -464,6 +504,19 @@ export const viajeDetalleWire: Record<string, Json> = {
         estado: 'en_atencion',
         marca_tiempo: '2026-11-09T20:10:00Z',
         impacto_eta: '+1 h',
+      },
+    ],
+    // Una escolta detenida con el motor encendido («Detenido»).
+    posiciones: [
+      {
+        orden: 1,
+        lat: 22.2903,
+        lon: -97.8685,
+        located_at: haceMin(1),
+        velocidad: 0,
+        rumbo: 90,
+        frescura: 'en_vivo',
+        movimiento: 'detenido',
       },
     ],
   },

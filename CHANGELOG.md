@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## 2026:12:08 18:10
+
+**Resumen:** El mapa de la escolta se integra con `pf-wfc-d` y aplica DEC-171: textos de `movimiento`, «En camino» decidido solo por el estado del viaje y contratos `tracer.55`.
+**Cambios:**
+
+- Merge de `origin/pf-wfc-d` en la rama de la maqueta. `SeguimientoPosiciones` se monta dentro de «Seguimiento» del detalle rediseñado, debajo de «Detalles».
+- `@ai27-tech/contracts` sube a `0.1.0-tracer.55` (`package.json`, `pnpm-lock.yaml`, `minimumReleaseAgeExclude`). `@ai27-tech/ui` queda en `0.3.0-beta.3`.
+- Nuevo `posiciones/estadoPosicion.ts`: un solo lugar decide texto, insignia y tono de marca. Con `movimiento`, manda sobre `frescura`: «En marcha», «Detenido», «Estacionado desde HH:MM» y «Sin señal desde HH:MM» (hora de `located_at` en `America/Mexico_City`, `formatearHoraCorta`). Sin `movimiento` (o con un valor que el portal no conoce) se conserva «Sin actualizar · hace N min» o la insignia de respaldo «En vivo». «En marcha» reemplaza a «En vivo». Con `estacionado` y con `sin_senal` nunca se muestra «Sin actualizar».
+- La marca distingue `sin_senal` de `estacionado` por forma y color (rombo con el color de advertencia del tema frente a círculo gris; solo tokens del tema, sin colores nuevos) y repite el estado en su etiqueta. El «sin_senal» de `movimiento` no es la alerta `SIN_SENAL` del viaje, que el cliente no ve (DEC-166 #8).
+- «En camino» sigue en `enCamino.ts` (EN_TRANSITO, EN_DESTINO y EN_DESCARGA). Decide el estado del viaje, no la presencia de posiciones: en EN_EMBARQUE no hay mapa aunque el `bff` mande posiciones.
+- Mocks: `viaje-1` (En marcha y una escolta sin `movimiento`), `viaje-10` (estacionada y sin señal), `viaje-14` (detenida), `viaje-12` (EN_EMBARQUE con posición, sin mapa) y `viaje-9` (sin posiciones).
+- Pruebas: `SeguimientoPosiciones.test.tsx` cubre los cuatro `movimiento`, el respaldo, un valor desconocido, el tono de marca y EN_EMBARQUE. Nuevo `e2e/mapa-escolta.spec.ts`, con un caso a 375 px y uno solo con teclado (las marcas reciben foco y el Tab no se atrapa).
+  **Pendiente:** proveedor de tiles para producción (DT-34, abierta); tracto/RPA fuera de alcance; revisión visual del mapa en teléfono.
+  **Archivos modificados:**
+- `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `CHANGELOG.md`
+- `src/features/viajes/posiciones/estadoPosicion.ts` (nuevo), `SeguimientoPosiciones.tsx`, `MapaPosiciones.tsx`, `formatoPosicion.ts`
+- `src/mocks/data.ts`
+- `tests/viajes/SeguimientoPosiciones.test.tsx`; `e2e/mapa-escolta.spec.ts` (nuevo)
+
 ## 2026:12:07 17:57
 
 **Resumen:** El portal adopta la propuesta de UI usando solo componentes de `@ai27-tech/ui`, que sube a `0.3.0-beta.3` (publicada). Historial con tarjetas de resumen, pestañas y búsqueda; detalle con acciones en el encabezado y conversación flotante; formulario de alta en dos columnas; versión móvil; y entrada animada al terminar de cargar.

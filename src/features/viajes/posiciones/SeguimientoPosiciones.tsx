@@ -7,8 +7,9 @@
  * «Ubicación no disponible por el momento», sin mapa vacío. El ETA no se toca: sigue siendo
  * el estimado de operación. Nunca se muestra placa, número ni id: el contrato no los trae.
  *
- * «En vivo»: decisión de la maqueta, se muestra una insignia «En vivo» por escolta fresca
- * para que se distinga de la stale sin leer la hora. TODO(Lead/Gonzalo): texto final.
+ * Estado de cada escolta (DEC-171): lo decide `estadoPosicion`. Con `movimiento` manda sobre
+ * `frescura` («En marcha», «Detenido», «Estacionado desde HH:MM», «Sin señal desde HH:MM»);
+ * sin `movimiento` se queda «Sin actualizar · hace N min» o la insignia de respaldo «En vivo».
  */
 
 import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -16,9 +17,9 @@ import { MapPinOff } from 'lucide-react';
 import { Badge, Card, CardBody, CardHeader, EmptyState, Inline, Stack } from '@ai27-tech/ui';
 import type { ViajeSeguimiento } from '@/lib/contracts';
 import { estaEnCamino } from './enCamino';
+import { estadoPosicion, type PosicionEscolta } from './estadoPosicion';
 import {
   antiguedadPosicion,
-  etiquetaSinActualizar,
   formatearHoraPosicion,
   textoRumbo,
   textoVelocidad,
@@ -44,8 +45,6 @@ class LimiteMapa extends Component<{ children: ReactNode }, { fallo: boolean }> 
   }
 }
 
-type Posicion = NonNullable<ViajeSeguimiento['posiciones']>[number];
-
 export function SeguimientoPosiciones({
   estado,
   posiciones,
@@ -68,19 +67,18 @@ export function SeguimientoPosiciones({
   }, []);
   const marcas = useMemo<MarcaUnidad[]>(
     () =>
-      ordenadas.map((p) => ({
-        orden: p.orden,
-        lat: p.lat,
-        lon: p.lon,
-        stale: p.frescura === 'stale',
-        etiqueta:
-          p.frescura === 'stale'
-            ? `Escolta ${p.orden} · ${etiquetaSinActualizar(p.located_at, ahora)}`
-            : `Escolta ${p.orden}`,
-      })),
+      ordenadas.map((p) => {
+        const e = estadoPosicion(p, ahora);
+        return {
+          orden: p.orden,
+          lat: p.lat,
+          lon: p.lon,
+          tono: e.tono,
+          etiqueta: e.enMarca ? `Escolta ${p.orden} · ${e.texto}` : `Escolta ${p.orden}`,
+        };
+      }),
     [ordenadas, ahora],
   );
-
   if (!estaEnCamino(estado)) return null;
 
   return (
@@ -112,24 +110,18 @@ function FilaEscolta({
   posicion: p,
   ahora,
 }: {
-  readonly posicion: Posicion;
+  readonly posicion: PosicionEscolta;
   readonly ahora: Date;
 }) {
-  const stale = p.frescura === 'stale';
+  const estado = estadoPosicion(p, ahora);
   return (
     <li>
       <Stack gap={1}>
         <Inline gap={2} align="center">
           <strong>Escolta {p.orden}</strong>
-          {stale ? (
-            <Badge variant="warning" size="sm">
-              {etiquetaSinActualizar(p.located_at, ahora)}
-            </Badge>
-          ) : (
-            <Badge variant="secure" size="sm">
-              En vivo
-            </Badge>
-          )}
+          <Badge variant={estado.insignia} size="sm">
+            {estado.texto}
+          </Badge>
         </Inline>
         <span>
           {formatearHoraPosicion(p.located_at)} ({antiguedadPosicion(p.located_at, ahora)}) ·{' '}
