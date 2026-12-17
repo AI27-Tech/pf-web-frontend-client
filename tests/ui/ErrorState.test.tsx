@@ -35,6 +35,7 @@ describe('ErrorState', () => {
     renderConRouter(
       <ErrorState error={new ApiError('noAutorizado', 'GET /viajes/x', 401, null)} />,
     );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vuelve a iniciar sesión.');
     await user.click(await screen.findByRole('button', { name: 'Iniciar sesión' }));
     expect(await screen.findByText('Destino /login')).toBeInTheDocument();
   });
@@ -49,6 +50,10 @@ describe('ErrorState', () => {
       <ErrorState error={new ApiError('noAutorizado', 'GET /viajes/x', 403, null)} />,
     );
     expect(await screen.findByRole('alert')).toHaveTextContent('Tu sesión no permite ver esto');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Tu cuenta no tiene acceso a este contenido.',
+    );
+    expect(screen.queryByText(/Vuelve a iniciar sesión/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Iniciar sesión' })).toBeNull();
   });
   it('los demás errores no ofrecen «Iniciar sesión»', () => {

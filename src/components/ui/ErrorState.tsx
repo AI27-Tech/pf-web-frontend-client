@@ -49,7 +49,9 @@ export function ErrorState({
   const detail = degradado
     ? 'Un servicio del que dependemos no está respondiendo. No es que el dato no exista: es que no lo tenemos en este momento.'
     : noAutorizado
-      ? 'Vuelve a iniciar sesión. Si el problema sigue, tu acceso pudo haber cambiado.'
+      ? sesionInvalida
+        ? 'Vuelve a iniciar sesión. Si el problema sigue, tu acceso pudo haber cambiado.'
+        : 'Tu cuenta no tiene acceso a este contenido. Si crees que es un error, avisa al equipo de AI27.'
       : noEncontrado
         ? 'Revisa el enlace o vuelve a tu lista de viajes.'
         : 'Se registró el fallo. Puedes reintentar.';

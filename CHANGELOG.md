@@ -9,7 +9,7 @@
 - Solicitud enviada: la pantalla se anuncia con `role="status"`. No hay enlace al detalle: lo creado es una solicitud y `/viajes/{id}` respondería 404 hasta que se apruebe (ADR 39). El ID se deja como está; el folio legible depende de Producto.
 - Página inexistente: acción «Ir al historial» hacia `/viajes`.
 - Historial sin viajes (cuenta vacía, no pestaña filtrada): acción «Solicitar servicio» hacia `/viajes/new`.
-- Sesión no autorizada (`ErrorState`): botón «Iniciar sesión» hacia `/login` con `redirect` a la página actual y sin `motivo`, para no duplicar el aviso «Tu sesión finalizó» del corte de sesión. El botón solo aparece con 401 (incluido el corte de sesión); con 403 y sesión vigente no se muestra, porque un login nuevo sobrescribiría los tokens sin cerrar la sesión.
+- Sesión no autorizada (`ErrorState`): botón «Iniciar sesión» hacia `/login` con `redirect` a la página actual y sin `motivo`, para no duplicar el aviso «Tu sesión finalizó» del corte de sesión. El botón solo aparece con 401 (incluido el corte de sesión); con 403 y sesión vigente no se muestra, porque un login nuevo sobrescribiría los tokens sin cerrar la sesión. Con 403 el texto cambia a «Tu cuenta no tiene acceso a este contenido. Si crees que es un error, avisa al equipo de AI27.»; con 401 sigue «Vuelve a iniciar sesión…».
   **Verificación:** `typecheck`, `lint`, `format:check` y `vitest` (345 pruebas) y `test:e2e` (92 en verde, 12 omitidas en `panel.spec.ts`) en verde.
   **Archivos modificados:**
 - `src/features/viajes/ActivarEmergenciaAccion.tsx`, `NuevaSolicitudForm.tsx`, `historial/HistorialViajesTable.tsx`; `src/routes/__root.tsx`; `src/components/ui/ErrorState.tsx`; `src/lib/constants.ts`
