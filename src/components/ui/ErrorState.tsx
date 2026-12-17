@@ -2,27 +2,8 @@
  * ErrorState: traduce un error del cliente al aviso que ve el usuario.
  */
 
-import { useRouter } from '@tanstack/react-router';
 import { Alert, Button, Stack } from '@ai27-tech/ui';
 import { isApiError } from '@/lib/api/errors';
-
-function BotonIniciarSesion() {
-  const router = useRouter();
-  return (
-    <Button
-      variant="secondary"
-      size="sm"
-      onClick={() =>
-        void router.navigate({
-          to: '/login',
-          search: { redirect: router.state.location.href },
-        })
-      }
-    >
-      Iniciar sesión
-    </Button>
-  );
-}
 
 export function ErrorState({
   error,
@@ -60,7 +41,6 @@ export function ErrorState({
             Reintentar
           </Button>
         )}
-        {noAutorizado && <BotonIniciarSesion />}
       </Stack>
     </Alert>
   );

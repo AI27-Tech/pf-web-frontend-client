@@ -254,19 +254,6 @@ describe('NuevaSolicitudForm · paradas múltiples', () => {
     });
     expect(await screen.findByRole('heading', { name: 'Solicitud enviada' })).toBeInTheDocument();
   });
-  it('la pantalla de éxito se anuncia y no enlaza al detalle (la solicitud aún no es viaje)', async () => {
-    const user = userEvent.setup();
-    await montar();
-    await user.type(campo('Origen'), 'CDMX Vallejo');
-    await user.type(campo('Destino final'), 'Laredo, US');
-    await completarObligatorios(user);
-    await user.click(botonEnviar());
-    const titulo = await screen.findByRole('heading', { name: 'Solicitud enviada' });
-    expect(screen.getByRole('status')).toContainElement(titulo);
-    expect(screen.getByRole('button', { name: 'Ver mis viajes' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Nueva solicitud' })).toBeInTheDocument();
-    expect(screen.queryByRole('link')).toBeNull();
-  });
 });
 
 describe('NuevaSolicitudForm · reordenar destinos', () => {

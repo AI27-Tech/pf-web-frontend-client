@@ -25,7 +25,7 @@ import {
 } from '@tanstack/react-router';
 
 /** Destinos que los componentes del panel enlazan. Ampliar cuando aparezcan mas. */
-const RUTAS_DE_PRUEBA = ['/viajes', '/viajes/new', '/viajes/$viajeId', '/login'] as const;
+const RUTAS_DE_PRUEBA = ['/viajes', '/viajes/new', '/viajes/$viajeId'] as const;
 
 export function renderConRouter(ui: ReactNode, client: QueryClient = makeTestQueryClient()) {
   const rootRoute = createRootRoute({ component: () => <Outlet /> });

@@ -263,11 +263,6 @@ export function HistorialViajesTable({
         icon={<Truck />}
         title="No hay viajes en el historial"
         description="Cuando se registren solicitudes o viajes aparecerán aquí."
-        action={
-          <Button variant="primary" onClick={() => void navigate({ to: '/viajes/new' })}>
-            Solicitar servicio
-          </Button>
-        }
       />
     );
   }
