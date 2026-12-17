@@ -42,6 +42,7 @@ import {
 import { EstadoViajeChip } from './EstadoViajeChip';
 import { recorridoDelViaje, type ClavePaso } from './pasosViaje';
 import { textoOSinDato, textoTracto } from './historial/formatoCeldas';
+import { SeguimientoPosiciones } from './posiciones/SeguimientoPosiciones';
 import { useEmergencias } from './useEmergencias';
 import { useViajeResumen } from './useViajeResumen';
 import { revelar, revelarPropio } from '@/lib/revelar';
@@ -221,6 +222,10 @@ export function ViajeDetailSection({
                   />
                 </CardBody>
               </Card>
+              {/* ETA arriba, estimado y sin recalcular; la ubicación va aparte (DEC-159 #16.12). */}
+              {viaje !== undefined && hito !== undefined && (
+                <SeguimientoPosiciones estado={hito.estado} posiciones={viaje.posiciones} />
+              )}
             </Stack>
           </Section>
 
