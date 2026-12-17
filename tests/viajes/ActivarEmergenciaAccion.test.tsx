@@ -129,6 +129,55 @@ describe('ActivarEmergenciaAccion: confirmación anunciada', () => {
   });
 });
 
+describe('ActivarEmergenciaAccion: el modal no se cierra con el envío en curso', () => {
+  function pendiente<T>() {
+    let resolver!: (valor: T) => void;
+    let rechazar!: (error: unknown) => void;
+    const promesa = new Promise<T>((res, rej) => {
+      resolver = res;
+      rechazar = rej;
+    });
+    return { promesa, resolver, rechazar };
+  }
+
+  it('con la nota en vuelo, «Cancelar», Escape y la × no cierran; si falla, ofrece reintentar', async () => {
+    const nota = pendiente<undefined>();
+    agregarNotaEmergencia.mockReturnValue(nota.promesa);
+    const user = userEvent.setup();
+    renderConQuery(<ActivarEmergenciaAccion viajeId="viaje-1" estadoViaje="EN_TRANSITO" />);
+    await abrirYActivar(user, 'sin señal');
+    await waitFor(() => expect(agregarNotaEmergencia).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /cerrar/i })).toBeNull();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeVisible();
+    await act(async () => {
+      nota.rechazar(new Error('boom'));
+      await nota.promesa.catch(() => undefined);
+    });
+    expect(await screen.findByText(/La emergencia ya se activó/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Reintentar nota' })).toBeVisible();
+  });
+
+  it('con la activación en vuelo, «Cancelar» está deshabilitado y Escape no cierra', async () => {
+    const activacion = pendiente<EmergenciaCliente>();
+    activarEmergencia.mockReturnValue(activacion.promesa);
+    const user = userEvent.setup();
+    renderConQuery(<ActivarEmergenciaAccion viajeId="viaje-1" estadoViaje="EN_TRANSITO" />);
+    await abrirYActivar(user);
+    await waitFor(() => expect(activarEmergencia).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeVisible();
+    await act(async () => {
+      activacion.resolver(CASO_NUEVO);
+      await activacion.promesa;
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent('Emergencia activada.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
 describe('ActivarEmergenciaAccion: nota opcional al activar', () => {
   it('sin nota activa y no envía ninguna', async () => {
     const user = userEvent.setup();

@@ -54,6 +54,10 @@ export function ActivarEmergenciaAccion({
 
   if (!visible && !confirmando && aviso === null) return null;
 
+  // Con el envío en curso el modal no se cierra: la emergencia ya está en marcha y, si la nota
+  // falla, el aviso y el reintento viven dentro del modal. Cerrarlo perdería la nota sin advertir.
+  const enviando = activar.isPending || agregarNota.isPending;
+
   function abrir(): void {
     activar.reset();
     agregarNota.reset();
@@ -118,20 +122,25 @@ export function ActivarEmergenciaAccion({
       )}
       <Modal
         open={confirmando}
-        onClose={casoSinNota === null ? cerrar : () => cerrarActivada('sinNota')}
+        onClose={
+          enviando
+            ? () => undefined
+            : casoSinNota === null
+              ? cerrar
+              : () => cerrarActivada('sinNota')
+        }
+        closeOnOverlayClick={!enviando}
+        closeOnEsc={!enviando}
+        showCloseButton={!enviando}
         title="Activar emergencia"
         footer={
           <Inline gap={3} justify="end">
             {casoSinNota === null ? (
               <>
-                <Button variant="ghost" onClick={cerrar}>
+                <Button variant="ghost" onClick={cerrar} disabled={enviando}>
                   Cancelar
                 </Button>
-                <Button
-                  variant="danger"
-                  onClick={confirmarActivacion}
-                  loading={activar.isPending || agregarNota.isPending}
-                >
+                <Button variant="danger" onClick={confirmarActivacion} loading={enviando}>
                   Activar ahora
                 </Button>
               </>
