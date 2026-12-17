@@ -1,4 +1,4 @@
-import { Outlet, createRootRoute } from '@tanstack/react-router';
+import { Link, Outlet, createRootRoute } from '@tanstack/react-router';
 import { EmptyState } from '@ai27-tech/ui';
 import { FileQuestion } from 'lucide-react';
 import { PageProgress } from '@/app/shell/PageProgress';
@@ -22,6 +22,11 @@ export const Route = createRootRoute({
         icon={<FileQuestion />}
         title="Esta página no existe"
         description="Revisa el enlace o vuelve a tu historial de viajes."
+        action={
+          <Link to="/viajes" className="text-primary font-semibold hover:underline">
+            Ir al historial
+          </Link>
+        }
       />
     </div>
   ),

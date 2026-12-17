@@ -131,6 +131,20 @@ describe('HistorialViajesTable', () => {
     expect(await screen.findByText('No hay viajes en el historial')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
+  it('la cuenta sin viajes ofrece «Solicitar servicio» y lleva al alta', async () => {
+    navigateMock.mockReset();
+    const user = userEvent.setup();
+    renderConRouter(<HistorialViajesTable viajes={[]} />);
+    await user.click(await screen.findByRole('button', { name: 'Solicitar servicio' }));
+    expect(navigateMock).toHaveBeenCalledWith({ to: '/viajes/new' });
+  });
+  it('una pestaña filtrada sin resultados NO ofrece «Solicitar servicio»', async () => {
+    renderConRouter(
+      <HistorialViajesTable viajes={[viaje(1, EstadoViaje.EnTransito)]} estado="entregado" />,
+    );
+    expect(await screen.findByText('Sin resultados')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Solicitar servicio' })).toBeNull();
+  });
 });
 
 /*
