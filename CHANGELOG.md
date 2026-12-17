@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 2026:12:17 13:30
+
+**Resumen:** Confirmaciones anunciadas y salidas en pantallas sin siguiente paso (ticket «Portal del cliente: confirmaciones que se anuncian y pantallas sin salida»).
+**Cambios:**
+
+- Activar emergencia: al activarse se muestra «Emergencia activada. El equipo de AI27 fue notificado.» como `Alert success` (`role="status"`) junto al encabezado, sin mover el foco y visible aunque el botón ya no se renderice. Si la nota no se guardó y el usuario cierra el modal, el aviso es de advertencia («…pero tu nota no se guardó.»); nunca se anuncia un éxito completo falso.
+- Solicitud enviada: la pantalla se anuncia con `role="status"`. No hay enlace al detalle: lo creado es una solicitud y `/viajes/{id}` respondería 404 hasta que se apruebe (ADR 39). El ID se deja como está; el folio legible depende de Producto.
+- Página inexistente: acción «Ir al historial» hacia `/viajes`.
+- Historial sin viajes (cuenta vacía, no pestaña filtrada): acción «Solicitar servicio» hacia `/viajes/new`.
+- Sesión no autorizada (`ErrorState`): botón «Iniciar sesión» hacia `/login` con `redirect` a la página actual y sin `motivo`, para no duplicar el aviso «Tu sesión finalizó» del corte de sesión.
+  **Verificación:** `typecheck`, `lint`, `format:check` y `vitest` (339 pruebas) en verde. No se corrió e2e.
+  **Archivos modificados:**
+- `src/features/viajes/ActivarEmergenciaAccion.tsx`, `NuevaSolicitudForm.tsx`, `historial/HistorialViajesTable.tsx`; `src/routes/__root.tsx`; `src/components/ui/ErrorState.tsx`
+- `tests/support/router.tsx`, `tests/ui/ErrorState.test.tsx`, `tests/ui/rootNotFound.test.tsx` (nuevo), `tests/viajes/ActivarEmergenciaAccion.test.tsx`, `NuevaSolicitudForm.test.tsx`, `HistorialViajesTable.test.tsx`
+
 ## 2026:12:07 17:57
 
 **Resumen:** El portal adopta la propuesta de UI usando solo componentes de `@ai27-tech/ui`, que sube a `0.3.0-beta.3` (publicada). Historial con tarjetas de resumen, pestañas y búsqueda; detalle con acciones en el encabezado y conversación flotante; formulario de alta en dos columnas; versión móvil; y entrada animada al terminar de cargar.

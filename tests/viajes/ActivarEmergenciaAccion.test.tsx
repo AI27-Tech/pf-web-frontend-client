@@ -42,6 +42,59 @@ beforeEach(() => {
   agregarNotaEmergencia.mockReset().mockResolvedValue(undefined);
 });
 
+describe('ActivarEmergenciaAccion: confirmación anunciada', () => {
+  it('al activar sin nota muestra la confirmación como status, aunque el botón ya no se renderice', async () => {
+    const user = userEvent.setup();
+    listEmergencias
+      .mockResolvedValueOnce({ emergencia_activa: false, casos: [] })
+      .mockResolvedValue({ emergencia_activa: true, casos: [] });
+    renderConQuery(<ActivarEmergenciaAccion viajeId="viaje-1" estadoViaje="EN_TRANSITO" />);
+    await abrirYActivar(user);
+    const aviso = await screen.findByRole('status');
+    expect(aviso).toHaveTextContent('Emergencia activada. El equipo de AI27 fue notificado.');
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Activar emergencia' })).toBeNull(),
+    );
+    expect(screen.getByRole('status')).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('con nota guardada también confirma', async () => {
+    const user = userEvent.setup();
+    renderConQuery(<ActivarEmergenciaAccion viajeId="viaje-1" estadoViaje="EN_TRANSITO" />);
+    await abrirYActivar(user, 'unidad detenida');
+    expect(await screen.findByRole('status')).toHaveTextContent('Emergencia activada.');
+  });
+  it('si la nota falla no anuncia un éxito completo', async () => {
+    agregarNotaEmergencia.mockRejectedValueOnce(new Error('boom'));
+    const user = userEvent.setup();
+    renderConQuery(<ActivarEmergenciaAccion viajeId="viaje-1" estadoViaje="EN_TRANSITO" />);
+    await abrirYActivar(user, 'sin señal');
+    await screen.findByText(/La emergencia ya se activó/);
+    expect(screen.queryByRole('status')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }));
+    const aviso = await screen.findByRole('alert');
+    expect(aviso).toHaveTextContent('tu nota no se guardó');
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+  it('si el reintento de la nota funciona, confirma por completo', async () => {
+    agregarNotaEmergencia.mockRejectedValueOnce(new Error('boom'));
+    const user = userEvent.setup();
+    renderConQuery(<ActivarEmergenciaAccion viajeId="viaje-1" estadoViaje="EN_TRANSITO" />);
+    await abrirYActivar(user, 'sin señal');
+    await screen.findByText(/La emergencia ya se activó/);
+    await user.click(screen.getByRole('button', { name: 'Reintentar nota' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Emergencia activada.');
+  });
+  it('si activar falla, no hay confirmación', async () => {
+    activarEmergencia.mockRejectedValue(new Error('boom'));
+    const user = userEvent.setup();
+    renderConQuery(<ActivarEmergenciaAccion viajeId="viaje-1" estadoViaje="EN_TRANSITO" />);
+    await abrirYActivar(user);
+    await screen.findByText('No pudimos activar la emergencia. Intenta de nuevo.');
+    expect(screen.queryByText(/El equipo de AI27 fue notificado/)).toBeNull();
+  });
+});
+
 describe('ActivarEmergenciaAccion: nota opcional al activar', () => {
   it('sin nota activa y no envía ninguna', async () => {
     const user = userEvent.setup();

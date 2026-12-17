@@ -37,6 +37,7 @@ export function ActivarEmergenciaAccion({
   const [nota, setNota] = useState('');
   // Caso ya creado cuya nota no se pudo guardar: permite reintentar la nota sin crear otro caso.
   const [casoSinNota, setCasoSinNota] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<'completo' | 'sinNota' | null>(null);
 
   const emergenciaActiva = consulta.data?.emergencia_activa ?? false;
   const enRecorrido = ESTADOS_CON_EMERGENCIA.includes(estadoViaje);
@@ -44,13 +45,14 @@ export function ActivarEmergenciaAccion({
   // Si la lectura de casos falla, el botón se ofrece igual: activar no depende de esa lista.
   const visible = puedeActivar && !consulta.isPending;
 
-  if (!visible && !confirmando) return null;
+  if (!visible && !confirmando && aviso === null) return null;
 
   function abrir(): void {
     activar.reset();
     agregarNota.reset();
     setNota('');
     setCasoSinNota(null);
+    setAviso(null);
     setConfirmando(true);
   }
 
@@ -59,10 +61,15 @@ export function ActivarEmergenciaAccion({
     setCasoSinNota(null);
   }
 
+  function cerrarActivada(resultado: 'completo' | 'sinNota'): void {
+    setAviso(resultado);
+    cerrar();
+  }
+
   function enviarNota(emergenciaId: string, cuerpo: string): void {
     agregarNota.mutate(
       { emergenciaId, cuerpo },
-      { onSuccess: cerrar, onError: () => setCasoSinNota(emergenciaId) },
+      { onSuccess: () => cerrarActivada('completo'), onError: () => setCasoSinNota(emergenciaId) },
     );
   }
 
@@ -74,7 +81,7 @@ export function ActivarEmergenciaAccion({
       {
         onSuccess: (caso) => {
           // Vacío o solo espacios: no se envía nota (DEC-027 #6).
-          if (cuerpo === '') cerrar();
+          if (cuerpo === '') cerrarActivada('completo');
           else enviarNota(caso.id, cuerpo);
         },
       },
@@ -83,6 +90,14 @@ export function ActivarEmergenciaAccion({
 
   return (
     <>
+      {aviso === 'completo' && (
+        <Alert variant="success">Emergencia activada. El equipo de AI27 fue notificado.</Alert>
+      )}
+      {aviso === 'sinNota' && (
+        <Alert variant="warning">
+          Emergencia activada. El equipo de AI27 fue notificado, pero tu nota no se guardó.
+        </Alert>
+      )}
       {visible && (
         <Button
           variant="danger"
@@ -96,7 +111,7 @@ export function ActivarEmergenciaAccion({
       )}
       <Modal
         open={confirmando}
-        onClose={cerrar}
+        onClose={casoSinNota === null ? cerrar : () => cerrarActivada('sinNota')}
         title="Activar emergencia"
         footer={
           <Inline gap={3} justify="end">
@@ -115,7 +130,7 @@ export function ActivarEmergenciaAccion({
               </>
             ) : (
               <>
-                <Button variant="ghost" onClick={cerrar}>
+                <Button variant="ghost" onClick={() => cerrarActivada('sinNota')}>
                   Cerrar
                 </Button>
                 <Button
