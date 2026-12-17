@@ -30,13 +30,26 @@ describe('ErrorState', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('No podemos mostrar esto ahora mismo');
     expect(screen.queryByText('Algo se rompió')).toBeNull();
   });
-  it('una sesión no autorizada ofrece «Iniciar sesión» y lleva a /login', async () => {
+  it('una sesión que ya no sirve (401) ofrece «Iniciar sesión» y lleva a /login', async () => {
     const user = userEvent.setup();
     renderConRouter(
-      <ErrorState error={new ApiError('noAutorizado', 'GET /viajes/x', 403, null)} />,
+      <ErrorState error={new ApiError('noAutorizado', 'GET /viajes/x', 401, null)} />,
     );
     await user.click(await screen.findByRole('button', { name: 'Iniciar sesión' }));
     expect(await screen.findByText('Destino /login')).toBeInTheDocument();
+  });
+  it('un corte de sesión (sesionFinalizada) también ofrece «Iniciar sesión»', async () => {
+    renderConRouter(
+      <ErrorState error={new ApiError('sesionFinalizada', 'La sesión finalizó.', 401, null)} />,
+    );
+    expect(await screen.findByRole('button', { name: 'Iniciar sesión' })).toBeInTheDocument();
+  });
+  it('un 403 con sesión vigente NO ofrece «Iniciar sesión»', async () => {
+    renderConRouter(
+      <ErrorState error={new ApiError('noAutorizado', 'GET /viajes/x', 403, null)} />,
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tu sesión no permite ver esto');
+    expect(screen.queryByRole('button', { name: 'Iniciar sesión' })).toBeNull();
   });
   it('los demás errores no ofrecen «Iniciar sesión»', () => {
     render(<ErrorState error={new ApiError('roto', 'GET /viajes/x', 500, null)} />);

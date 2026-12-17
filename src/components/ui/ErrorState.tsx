@@ -33,6 +33,9 @@ export function ErrorState({
 }) {
   const degradado = isApiError(error) && error.esDegradacion;
   const noAutorizado = isApiError(error) && error.kind === 'noAutorizado';
+  // Solo con 401: la sesión ya no sirve. Con 403 la sesión sigue vigente y un login nuevo
+  // sobrescribiría los tokens sin cerrarla.
+  const sesionInvalida = isApiError(error) && error.status === 401;
   const noEncontrado = isApiError(error) && error.kind === 'noEncontrado';
 
   const title = degradado
@@ -60,7 +63,7 @@ export function ErrorState({
             Reintentar
           </Button>
         )}
-        {noAutorizado && <BotonIniciarSesion />}
+        {sesionInvalida && <BotonIniciarSesion />}
       </Stack>
     </Alert>
   );

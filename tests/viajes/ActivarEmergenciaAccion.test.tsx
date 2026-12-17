@@ -5,8 +5,9 @@
  * sustituye por dobles: se fija QUÉ se envía y cuándo, no la pila HTTP.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AVISO_EMERGENCIA_MS } from '@/lib/constants';
 import type { EmergenciaCliente } from '@/lib/contracts';
 
 const listEmergencias = vi.fn();
@@ -57,6 +58,39 @@ describe('ActivarEmergenciaAccion: confirmación anunciada', () => {
     );
     expect(screen.getByRole('status')).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('la confirmación completa se oculta sola tras unos segundos', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      renderConQuery(<ActivarEmergenciaAccion viajeId="viaje-1" estadoViaje="EN_TRANSITO" />);
+      await abrirYActivar(user);
+      expect(await screen.findByRole('status')).toBeVisible();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(AVISO_EMERGENCIA_MS + 100);
+      });
+      expect(screen.queryByRole('status')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('la advertencia de nota no guardada NO se oculta sola', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      agregarNotaEmergencia.mockRejectedValueOnce(new Error('boom'));
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      renderConQuery(<ActivarEmergenciaAccion viajeId="viaje-1" estadoViaje="EN_TRANSITO" />);
+      await abrirYActivar(user, 'sin señal');
+      await screen.findByText(/La emergencia ya se activó/);
+      await user.click(screen.getByRole('button', { name: 'Cerrar' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('tu nota no se guardó');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(AVISO_EMERGENCIA_MS * 2);
+      });
+      expect(screen.getByRole('alert')).toHaveTextContent('tu nota no se guardó');
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('con nota guardada también confirma', async () => {
     const user = userEvent.setup();

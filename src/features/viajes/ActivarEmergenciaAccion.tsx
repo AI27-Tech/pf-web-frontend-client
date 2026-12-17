@@ -4,10 +4,10 @@
  * ese caso. Si la nota falla, el caso ya existe y no se revierte. El portal no muestra la nota de
  * vuelta (DEC-027 #7). El cliente no agrega notas después de activar ni elige caso (DEC-168).
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Button, FormField, Inline, Modal, Stack, Textarea } from '@ai27-tech/ui';
 import { isApiError } from '@/lib/api/errors';
-import { NOTA_EMERGENCIA_MAX_CHARS } from '@/lib/constants';
+import { AVISO_EMERGENCIA_MS, NOTA_EMERGENCIA_MAX_CHARS } from '@/lib/constants';
 import { EstadoViaje } from '@/lib/contracts';
 import { revelarPropio } from '@/lib/revelar';
 import { useEmergencias } from './useEmergencias';
@@ -38,6 +38,13 @@ export function ActivarEmergenciaAccion({
   // Caso ya creado cuya nota no se pudo guardar: permite reintentar la nota sin crear otro caso.
   const [casoSinNota, setCasoSinNota] = useState<string | null>(null);
   const [aviso, setAviso] = useState<'completo' | 'sinNota' | null>(null);
+
+  // La confirmación completa se oculta sola.
+  useEffect(() => {
+    if (aviso !== 'completo') return;
+    const temporizador = setTimeout(() => setAviso(null), AVISO_EMERGENCIA_MS);
+    return () => clearTimeout(temporizador);
+  }, [aviso]);
 
   const emergenciaActiva = consulta.data?.emergencia_activa ?? false;
   const enRecorrido = ESTADOS_CON_EMERGENCIA.includes(estadoViaje);
