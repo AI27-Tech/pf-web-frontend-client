@@ -16,6 +16,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type {
@@ -24,7 +25,7 @@ import type {
   ViajeResumen,
   ViajeSeguimiento,
 } from '@/lib/contracts';
-import { listEmergencias } from '@/lib/api/emergencias';
+import { activarEmergencia, listEmergencias } from '@/lib/api/emergencias';
 import { listViajes } from '@/lib/api/viajes';
 import { ViajeDetailSection } from '@/features/viajes/ViajeDetailSection';
 import { renderConRouter } from '../support/router';
@@ -810,5 +811,36 @@ describe('ViajeDetailSection — panel de mensajes flotante (burbuja)', () => {
     expect(screen.getByRole('region', { name: 'Seguimiento' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Incidencias' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Activar emergencia' })).toBeInTheDocument();
+  });
+});
+
+describe('ViajeDetailSection — emergencia al cambiar de viaje', () => {
+  it('el aviso de «Emergencia activada» de un viaje no se queda en el siguiente', async () => {
+    vi.mocked(activarEmergencia).mockResolvedValue({
+      id: 'emg-1',
+      estado: 'abierta',
+      activada_en: '2026-10-23T14:05:00Z',
+    });
+    function Cambiante() {
+      const [viaje, setViaje] = useState(seguimiento([]));
+      return (
+        <>
+          <button onClick={() => setViaje({ ...seguimiento([]), id: 'viaje-2' })}>
+            Ir al otro viaje
+          </button>
+          <ViajeDetailSection viaje={viaje} />
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    await render(<Cambiante />);
+    await user.click(await screen.findByRole('button', { name: 'Activar emergencia' }));
+    await user.click(screen.getByRole('button', { name: 'Activar ahora' }));
+    expect(await screen.findByText(/Emergencia activada\./)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Ir al otro viaje' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /Viaje viaje-2/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Emergencia activada\./)).toBeNull();
   });
 });

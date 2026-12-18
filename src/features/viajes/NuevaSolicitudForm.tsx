@@ -197,8 +197,13 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
   }
 
   if (creado !== null) {
+    /*
+     * Lo creado es una solicitud, no un viaje: el viaje nace solo al aprobarse (ADR 39) y
+     * `/viajes/{id}` respondería 404. Por eso no hay enlace al detalle; el seguimiento está en
+     * el historial.
+     */
     return (
-      <div className="mx-auto w-full max-w-xl" {...revelar()}>
+      <div className="mx-auto w-full max-w-xl" role="status" {...revelar()}>
         <Card variant="outlined" padding="lg" className="w-full">
           <CardBody>
             <EmptyState
