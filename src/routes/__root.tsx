@@ -2,11 +2,13 @@ import { Link, Outlet, createRootRoute } from '@tanstack/react-router';
 import { EmptyState } from '@ai27-tech/ui';
 import { FileQuestion } from 'lucide-react';
 import { PageProgress } from '@/app/shell/PageProgress';
+import { ScreenAccessibility } from '@/app/shell/ScreenAccessibility';
 import { ErrorState } from '@/components/ui/ErrorState';
 
 export const Route = createRootRoute({
   component: () => (
     <>
+      <ScreenAccessibility />
       <PageProgress />
       <Outlet />
     </>
@@ -17,7 +19,7 @@ export const Route = createRootRoute({
     </div>
   ),
   notFoundComponent: () => (
-    <div className="mx-auto max-w-2xl p-6">
+    <main id="contenido" className="mx-auto max-w-2xl p-6">
       <EmptyState
         icon={<FileQuestion />}
         title="Esta página no existe"
@@ -28,6 +30,6 @@ export const Route = createRootRoute({
           </Link>
         }
       />
-    </div>
+    </main>
   ),
 });
