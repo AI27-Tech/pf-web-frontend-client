@@ -44,6 +44,9 @@ describe('ErrorState', () => {
       <ErrorState error={new ApiError('sesionFinalizada', 'La sesión finalizó.', 401, null)} />,
     );
     expect(await screen.findByRole('button', { name: 'Iniciar sesión' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Tu sesión no permite ver esto');
+    expect(screen.getByRole('alert')).toHaveTextContent('Vuelve a iniciar sesión.');
+    expect(screen.queryByText('Algo se rompió')).toBeNull();
   });
   it('un 403 con sesión vigente NO ofrece «Iniciar sesión»', async () => {
     renderConRouter(

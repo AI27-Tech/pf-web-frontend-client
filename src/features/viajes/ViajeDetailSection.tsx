@@ -179,7 +179,11 @@ export function ViajeDetailSection({
                 actions: (
                   <>
                     <CancelarServicioAccion viaje={viaje} />
-                    <ActivarEmergenciaAccion viajeId={viaje.id} estadoViaje={hito.estado} />
+                    <ActivarEmergenciaAccion
+                      key={viaje.id}
+                      viajeId={viaje.id}
+                      estadoViaje={hito.estado}
+                    />
                   </>
                 ),
               }

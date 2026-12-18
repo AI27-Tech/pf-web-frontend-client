@@ -38,9 +38,10 @@ export function ErrorState({
   const sesionInvalida = isApiError(error) && error.status === 401;
   const noEncontrado = isApiError(error) && error.kind === 'noEncontrado';
 
+  const deAcceso = noAutorizado || sesionInvalida;
   const title = degradado
     ? 'No podemos mostrar esto ahora mismo'
-    : noAutorizado
+    : deAcceso
       ? 'Tu sesión no permite ver esto'
       : noEncontrado
         ? 'No encontramos lo que buscas'
@@ -48,7 +49,7 @@ export function ErrorState({
 
   const detail = degradado
     ? 'Un servicio del que dependemos no está respondiendo. No es que el dato no exista: es que no lo tenemos en este momento.'
-    : noAutorizado
+    : deAcceso
       ? sesionInvalida
         ? 'Vuelve a iniciar sesión. Si el problema sigue, tu acceso pudo haber cambiado.'
         : 'Tu cuenta no tiene acceso a este contenido. Si crees que es un error, avisa al equipo de AI27.'
