@@ -35,6 +35,8 @@ export const VIAJE_POLLING_INTERVAL_MS = 15_000;
 /** Margen con el que se refresca la sesion antes de que el token expire. */
 export const SESSION_REFRESH_MARGIN_MS = 60_000;
 
+/** Tiempo que se muestra la confirmación de emergencia activada antes de ocultarse (ms). */
+export const AVISO_EMERGENCIA_MS = 8_000;
 export const ETA_MAX_CHARS = 18;
 
 /*

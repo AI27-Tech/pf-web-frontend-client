@@ -1,11 +1,3 @@
-/*
- * ConversacionPanel — la conversación de UN viaje, como contenido del panel lateral del
- * shell (E9-T8 / E3-HU-014, AI27-27). Solo existe en el detalle del viaje: carga únicamente
- * los mensajes de ese viaje. El panel (columna fija a la derecha, con su título y su botón de
- * cierre) lo monta y lo oculta `ViajeDetailSection`; al ocultarse, este componente se
- * desmonta (deja de consultar) y al mostrarse retoma la historia de la caché.
- */
-
 import { useMemo, useState } from 'react';
 import { MessageSquare } from 'lucide-react';
 import {
@@ -14,6 +6,7 @@ import {
   EmptyState,
   MessageComposer,
   MessageThread,
+  Skeleton,
   Stack,
   type EnviarMensajeEntrada,
   type MensajePendiente,
@@ -90,6 +83,7 @@ export function ConversacionPanel({ viajeId }: { readonly viajeId: string }) {
     }
   }
 
+  const cargando = conversacion.isPending || mensajes.isPending;
   const estado = conversacion.data?.estado;
   const razon = estado !== undefined ? razonSoloLectura(estado) : null;
 
@@ -132,10 +126,11 @@ export function ConversacionPanel({ viajeId }: { readonly viajeId: string }) {
       )}
       <div className="flex min-h-0 flex-1 flex-col">
         <MessageThread
+          variant="integrated"
           mensajes={lista}
           isOwn={esMensajePropio}
           pendientes={pendientes}
-          loading={conversacion.isPending || mensajes.isPending}
+          loading={cargando}
           hayMas={hayMas !== false && lista.length > 0}
           onCargarAnteriores={() => void cargarAnteriores()}
           loadingPrevious={cargandoAnteriores}
@@ -147,14 +142,23 @@ export function ConversacionPanel({ viajeId }: { readonly viajeId: string }) {
             )
           }
         />
-        <MessageComposer
-          value={borrador}
-          onChange={setBorrador}
-          onSend={enviarEntrada}
-          sending={enviar.isPending}
-          disabled={conversacion.data === undefined}
-          {...(estado !== undefined ? { estadoConversacion: estado } : {})}
-        />
+        {cargando ? (
+          <Skeleton
+            variant="rect"
+            height="5.375rem"
+            style={{ borderRadius: 'var(--ui-radius-2xl)' }}
+          />
+        ) : (
+          <MessageComposer
+            variant="integrated"
+            value={borrador}
+            onChange={setBorrador}
+            onSend={enviarEntrada}
+            sending={enviar.isPending}
+            disabled={conversacion.data === undefined}
+            {...(estado !== undefined ? { estadoConversacion: estado } : {})}
+          />
+        )}
       </div>
     </div>
   );

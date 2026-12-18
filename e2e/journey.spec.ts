@@ -76,21 +76,34 @@ test.describe('viajes', () => {
     // El encabezado usa el id (ya no el folio, que no está en el contrato), y las
     // incidencias se listan por categoría curada, no por tipo interno.
     await expect(page.getByRole('heading', { name: 'Viaje viaje-2' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Incidencias' })).toBeVisible();
+    // El título de la sección de la librería no es un encabezado: la sección es una región con nombre.
+    await expect(page.getByRole('region', { name: 'Incidencias' })).toBeVisible();
     await expect(page.getByText(/Incidencia de seguridad/i)).toBeVisible();
     // El ETA de viaje-2 está marcado obsoleto.
     await expect(page.getByText('Obsoleto')).toBeVisible();
+  });
+
+  test('«Detalles» muestra origen, destino, tracto y fecha del servicio, junto al hito y al ETA', async ({
+    page,
+  }) => {
+    await login(page);
+    await page.goto('/viajes/viaje-1');
+    const seguimiento = page.getByRole('region', { name: 'Seguimiento' });
+    await expect(seguimiento.getByRole('heading', { name: 'Detalles' })).toBeVisible();
+
+    // Mientras llega el listado se ven barras, no «—».
+    await expect(seguimiento.getByText('CDMX · Vallejo')).toBeVisible({ timeout: 20_000 });
+    await expect(seguimiento.getByText('Monterrey · Apodaca')).toBeVisible();
+    await expect(seguimiento.getByText('T-1021 · 84-AF-2K')).toBeVisible();
+    await expect(seguimiento.getByText(/7 sep 2026, 2:30/)).toBeVisible();
+    await expect(seguimiento.getByText('Hito actual')).toBeVisible();
+    await expect(seguimiento.getByText('ETA estimado')).toBeVisible();
   });
 
   test('solicitar un servicio abre el formulario mínimo de alta', async ({ page }) => {
     await login(page);
     await page.goto('/viajes/new');
 
-    /*
-     * Recorte al contrato: el alta es un formulario mínimo con los campos de
-     * `CrearSolicitudEntrada` (origen, destino, tipo de servicio, fecha). El asistente
-     * rico se conservó desconectado; su recorrido vive en pruebas unitarias.
-     */
     await expect(
       page.getByRole('heading', { name: 'Solicitar nuevo servicio', level: 1 }),
     ).toBeVisible();

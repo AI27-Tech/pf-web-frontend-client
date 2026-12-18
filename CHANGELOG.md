@@ -1,5 +1,71 @@
 # CHANGELOG
 
+## 2026:12:18 12:30
+
+**Resumen:** Título de la pestaña por pantalla y foco al encabezado al cambiar de pantalla (ticket «[Cliente] Título de la pestaña y foco al cambiar de pantalla»).
+**Cambios:**
+
+- Título por ruta con formato `{Pantalla} · AI27`, tomado solo del pathname (sin esperar datos). Los textos viven en una sola tabla, `NOMBRES_DE_PANTALLA` de `src/lib/navigation/screenMetadata.ts`: «Iniciar sesión», «Historial de Viajes», «Solicitar nuevo servicio», «Configuración», «Viaje {id}» y «Esta página no existe». El id se decodifica y, si viene mal formado, se usa tal cual. La raíz (`/`, que redirige) conserva «AI27 · Portal de cliente»; `index.html` no cambia.
+- Nombres de pantalla y formato aprobados por el Lead. El detalle usa el ID del viaje como referencia, igual que su encabezado y el historial, porque el contrato no publica folio; se retoma cuando lo publique.
+- Foco: `ScreenAccessibility` (sin UI, montado en la raíz) lleva el foco al `h1` de la pantalla nueva, o a `main#contenido` con `tabIndex={-1}` si no hay `h1`, solo cuando la persona provoca el cambio (clic, teclado, atrás/adelante). No lo mueve en la carga inicial, en redirecciones, con el polling del detalle ni al cambiar filtro o pestaña del historial: la identidad de la pantalla es la ruta y los query params no la cambian. El foco es instantáneo, sin scroll animado.
+- Revisión del PR #39: la autorización de una acción de la persona vence a los 10 s (`VENTANA_ACCION_MS`) si no empieza ninguna navegación. Un clic que no navega (abrir Ajustes) ya no hace que un corte de sesión posterior mueva el foco al login. Si la navegación ya empezó, se conserva hasta que termine de pintar, y las acciones que navegan tras esperar a la red (iniciar y cerrar sesión) siguen moviendo el foco.
+- `id="contenido"` en el `main` del login y de la página inexistente (el de `AppShell` ya lo tenía). La página inexistente ahora es un `main`; como `EmptyState` usa `h3`, ahí el foco cae al contenedor.
+  **Verificación:** `typecheck`, `lint`, `format:check`, `vitest` (375 pruebas) y `test:e2e` (92 en verde, 12 omitidas en `panel.spec.ts`) en verde. Sin probar con un lector de pantalla real.
+  **Pendiente:** la referencia legible del viaje (folio) depende de que el contrato la publique.
+  **Archivos modificados:**
+- `src/lib/navigation/screenMetadata.ts` (nuevo), `src/app/shell/ScreenAccessibility.tsx` (nuevo); `src/routes/__root.tsx`, `src/routes/(auth)/login.tsx`
+- `tests/layout/screenMetadata.test.ts` (nuevo), `tests/layout/ScreenAccessibility.test.tsx` (nuevo)
+
+## 2026:12:17 13:30
+
+**Resumen:** Confirmaciones anunciadas y salidas en pantallas sin siguiente paso (ticket «Portal del cliente: confirmaciones que se anuncian y pantallas sin salida»).
+**Cambios:**
+
+- Activar emergencia: al activarse se muestra «Emergencia activada. El equipo de AI27 fue notificado.» como `Alert success` (`role="status"`) junto al encabezado, sin mover el foco y visible aunque el botón ya no se renderice. La confirmación se oculta sola a los 8 s (`AVISO_EMERGENCIA_MS`); la advertencia de nota no guardada se queda. Al cambiar de viaje en el detalle, `ActivarEmergenciaAccion` se vuelve a montar (`key={viaje.id}`) y no arrastra el aviso ni el modal del anterior. Mientras se envía la activación o la nota, el modal no se cierra (Cancelar deshabilitado; Escape, clic fuera y × desactivados), para no perder sin aviso una nota que falle. Si la nota no se guardó y el usuario cierra el modal, el aviso es de advertencia («…pero tu nota no se guardó.»); nunca se anuncia un éxito completo falso.
+- Solicitud enviada: la pantalla se anuncia con `role="status"`. No hay enlace al detalle: lo creado es una solicitud y `/viajes/{id}` respondería 404 hasta que se apruebe (ADR 39). El ID se deja como está; el folio legible depende de Producto.
+- Página inexistente: acción «Ir al historial» hacia `/viajes`.
+- Historial sin viajes (cuenta vacía, no pestaña filtrada): acción «Solicitar servicio» hacia `/viajes/new`.
+- Sesión no autorizada (`ErrorState`): botón «Iniciar sesión» hacia `/login` con `redirect` a la página actual y sin `motivo`, para no duplicar el aviso «Tu sesión finalizó» del corte de sesión. El botón solo aparece con 401 (incluido el corte de sesión); con 403 y sesión vigente no se muestra, porque un login nuevo sobrescribiría los tokens sin cerrar la sesión. Con 403 el texto cambia a «Tu cuenta no tiene acceso a este contenido. Si crees que es un error, avisa al equipo de AI27.»; con 401 sigue «Vuelve a iniciar sesión…». Un corte de sesión (`sesionFinalizada`, 401 con kind propio) lleva el mismo texto de sesión y ya no cae en «Algo se rompió».
+  **Verificación:** `typecheck`, `lint`, `format:check` y `vitest` (346 pruebas) y `test:e2e` (92 en verde, 12 omitidas en `panel.spec.ts`) en verde.
+  **Archivos modificados:**
+- `src/features/viajes/ActivarEmergenciaAccion.tsx`, `ViajeDetailSection.tsx`, `NuevaSolicitudForm.tsx`, `historial/HistorialViajesTable.tsx`; `src/routes/__root.tsx`; `src/components/ui/ErrorState.tsx`; `src/lib/constants.ts`
+- `tests/support/router.tsx`, `tests/ui/ErrorState.test.tsx`, `tests/ui/rootNotFound.test.tsx` (nuevo), `tests/viajes/ActivarEmergenciaAccion.test.tsx`, `ViajeDetailSection.test.tsx`, `NuevaSolicitudForm.test.tsx`, `HistorialViajesTable.test.tsx`
+
+## 2026:12:07 17:57
+
+**Resumen:** El portal adopta la propuesta de UI usando solo componentes de `@ai27-tech/ui`, que sube a `0.3.0-beta.3` (publicada). Historial con tarjetas de resumen, pestañas y búsqueda; detalle con acciones en el encabezado y conversación flotante; formulario de alta en dos columnas; versión móvil; y entrada animada al terminar de cargar.
+
+**Cambios:**
+
+- `@ai27-tech/ui` sube de `0.3.0-beta.1` a `0.3.0-beta.3` (`package.json`, `pnpm-lock.yaml` y `minimumReleaseAgeExclude`).
+- Historial: cuatro tarjetas de resumen (`Stat variant="gradient"`, solo desde 1024 px), pestañas por paso del recorrido con conteo (`Tabs variant="line"`), búsqueda por ID, orden por columna (`allowUnsort`) y columnas Destino, Tracto, Fecha del servicio e Incidencias. «Cotizaciones por revisar» sale de las solicitudes del propio listado. En teléfono la tabla es un acordeón (`responsive="accordion"`): cerrada muestra ID y estado; abierta, los datos y «Ver detalle». La pestaña activa viaja en `?estado=` como clave de paso (`en-transito`, …), no como estado del contrato.
+- Detalle del viaje: «Cancelar servicio» y «Activar emergencia» pasan al encabezado (a todo el ancho en teléfono) y se retiran `CancelarRechazarPanel`, `EmergenciaPanel` y `ViajeDetailPendiente`. Nueva sección «Detalles» (origen, destino, tracto, fecha, hito y ETA) e «Incidencias» con las emergencias primero; la que sigue en atención parpadea (`Alert blink`). El recorrido usa `Timeline fit="fill"` y la pantalla se pinta entera al llegar todas sus lecturas (`useDetalleListo`).
+- Conversación: panel flotante de la librería (`MessagePanel variant="floating"`, burbuja) en lugar de `PanelLateral`, con hilo y compositor integrados (`variant="integrated"`). Sin aviso de mensajes sin leer por ahora.
+- Alta de servicio: `Form size="lg"`, destinos intermedios con `SortableFieldList`, interruptor de múltiples destinos junto a la etiqueta del destino final (`labelEnd`) y resumen en vivo a la derecha. Se retira `DestinosIntermedios`.
+- Entrada animada (`lib/revelar.ts` y `globals.css`): solo lo que reemplaza un esqueleto sube y aparece al terminar de cargar; cabeceras y marcos quedan quietos. Sin animación con movimiento reducido. No aplica a la barra lateral ni al panel de mensajes.
+- Shell: barra lateral de la librería con el logo de AI27, cajón en teléfono y «Configuración» en un modal con «Cerrar sesión».
+- Notas de emergencia: se conservan según DEC-168, que enmienda DEC-027 #4, #5, #13 y #17: el cliente deja una sola nota, al activar. Va en el modal de «Activar emergencia». Campo opcional de hasta 1000 caracteres (con contador y recorte): el caso se crea primero y, si hay nota, se envía después al caso devuelto. Si la nota falla, el caso queda activado, se avisa y se puede reintentar solo la nota. El portal no la muestra de vuelta (DEC-027 #7). Se restauran `agregarNotaEmergencia`, `NOTA_EMERGENCIA_MAX_CHARS`, la mutación `agregarNota` de `useEmergencias`, `NotaEmergenciaClienteEntrada` en el barrel y el handler `POST …/notas` del mock.
+- Limpieza: se retiran el catálogo `tipos-servicio` (`lib/api/catalogos.ts`), `backoffWithJitter`, `formatRelativeTime`, y `optionalNumber`, todos sin uso.
+- Mocks: destino, tracto y fecha provisionales por viaje (`viajesProvisionalWire`), solicitudes con cotización y una incidencia en atención en `viaje-1`.
+- Pruebas unitarias y e2e adaptadas: opciones del `Select` como `role="option"`, teclado de `SortableFieldList`, acordeón y nuevo `e2e/movil.spec.ts` y `e2e/historial-resumen.spec.ts`.
+
+**Verificación:** `typecheck`, `lint`, `format:check`, `vitest` (321 pruebas) y `pnpm test:e2e` (90 pruebas) en verde con `0.3.0-beta.3` publicada.
+
+**Pendiente:** destino, tracto y fecha en el listado y el detalle, el indicador de incidencias por fila y los totales de la cuenta dependen del contrato (brechas B1 a B4); mientras tanto se ven «—» contra un `bff` real y las incidencias cuestan dos lecturas por viaje. El tipo de escolta y la sobreescolta se capturan pero no se envían (B6). El agrupamiento de estados en pasos y los textos de estado siguen pendientes de validar con Product Management.
+
+**Archivos modificados:**
+
+- `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `playwright.config.ts`, `CHANGELOG.md`
+- `src/app/shell/AppShell.tsx`, `useBreadcrumbLinks.ts`; `src/app/assets/ai27_logo_v1.png` (nuevo); `PanelLateral.tsx` (eliminado)
+- `src/features/conversacion/ConversacionPanel.tsx`; `ConversacionLateral.tsx` (nuevo)
+- `src/features/viajes/ViajeDetailSection.tsx`, `NuevaSolicitudForm.tsx`, `SolicitudVistaPrevia.tsx`, `EstadoViajeChip.tsx`, `EstadoSolicitudChip.tsx`, `filtroEstado.ts`, `pasosViaje.ts`, `detalleLayout.ts`, `useEmergencias.ts`; `ActivarEmergenciaAccion.tsx`, `CancelarServicioAccion.tsx`, `ViajeDetalle.tsx`, `useDetalleListo.ts`, `useViajeResumen.ts`, `etiquetaEstado.ts` (nuevos); `CancelarRechazarPanel.tsx`, `EmergenciaPanel.tsx`, `DestinosIntermedios.tsx`, `ViajeDetailPendiente.tsx` (eliminados)
+- `src/features/viajes/historial/HistorialViajesSection.tsx`, `HistorialViajesTable.tsx`; `HistorialStats.tsx`, `IndicadorViaje.tsx`, `cotizacionesPorRevisar.ts`, `formatoCeldas.tsx`, `ordenViajes.ts`, `resumenVisible.ts`, `useIncidenciasActuales.ts`, `useIndicadorViaje.ts`, `useIndicadoresPorViaje.ts`, `viajesPorPaso.ts` (nuevos)
+- `src/lib/api/historial.ts`, `emergencias.ts`, `client.ts`; `catalogos.ts` (eliminado); `src/lib/contracts/dominio.ts`, `index.ts`; `src/lib/utils.ts`, `constants.ts`, `wire/readers.ts`; `src/lib/pantallaAngosta.ts`, `revelar.ts` (nuevos)
+- `src/routes/_private/viajes/index.tsx`, `new.tsx`, `$viajeId/index.tsx`, `src/routes/_private/configuracion/index.tsx`, `src/styles/globals.css`
+- `src/mocks/data.ts`, `handlers.ts`; `latencia.ts` (nuevo)
+- `tests/conversacion/ConversacionPanel.test.tsx`, `tests/viajes/*` (`CancelarServicioAccion`, `HistorialViajesSection`, `HistorialViajesTable`, `NuevaSolicitudForm`, `ViajeDetailSection`, `emergencias`, `listHistorial`); `tests/viajes/catalogos.test.ts`, `EmergenciaPanel.test.tsx` y `tests/support/panelLateral.tsx` (eliminados); `src/_desconectado/solicitud/__tests__/*`
+- `e2e/cancelar-rechazar`, `conversacion`, `emergencia`, `historial`, `journey`, `solicitud`; `e2e/historial-resumen` y `movil` (nuevos)
+
 ## 2026:12:01 16:55
 
 **Resumen:** El Historial de Viajes muestra también las solicitudes que todavía no son viaje, en un solo listado (E2-HU-011 V2, DEC-148 #32 y #72). Antes, una solicitud recién creada no aparecía en ningún lado.

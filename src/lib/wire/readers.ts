@@ -60,11 +60,6 @@ export function requireNumber(source: Record<string, unknown>, key: string): num
   return value;
 }
 
-export function optionalNumber(source: Record<string, unknown>, key: string): number | null {
-  const value = source[key];
-  return typeof value === 'number' ? value : null;
-}
-
 /**
  * Lee un campo que el servidor puede marcar como ausente por degradacion.
  *

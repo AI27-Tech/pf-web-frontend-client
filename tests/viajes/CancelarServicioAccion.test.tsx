@@ -1,5 +1,5 @@
 /*
- * CancelarRechazarPanel — cancelar el viaje, carril cliente (E1-HU-002 / E9-T7, AI27-26).
+ * CancelarServicioAccion — cancelar el viaje, carril cliente (E1-HU-002 / E9-T7, AI27-26).
  * Desde tracer.45 solo hay cancelar: el cliente ya no rechaza el servicio asignado
  * (DEC-148 #14).
  *
@@ -35,7 +35,7 @@ vi.mock('@/lib/api/viajes', async () => {
   };
 });
 
-const { CancelarRechazarPanel } = await import('@/features/viajes/CancelarRechazarPanel');
+const { CancelarServicioAccion } = await import('@/features/viajes/CancelarServicioAccion');
 const { renderConQuery } = await import('../support/query');
 const { viajeQueryKey } = await import('@/features/viajes/useViajeSeguimiento');
 
@@ -50,16 +50,16 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('CancelarRechazarPanel — ventana de disponibilidad (E9-T7)', () => {
+describe('CancelarServicioAccion — ventana de disponibilidad (E9-T7)', () => {
   it.each(['APROBADO', 'ASIGNADO', 'APTO_PARA_SALIDA'])('en %s ofrece CANCELAR', (estado) => {
-    renderConQuery(<CancelarRechazarPanel viaje={seguimiento(estado)} />);
-    expect(screen.getByRole('button', { name: 'Cancelar viaje' })).toBeInTheDocument();
+    renderConQuery(<CancelarServicioAccion viaje={seguimiento(estado)} />);
+    expect(screen.getByRole('button', { name: 'Cancelar servicio' })).toBeInTheDocument();
   });
 
   it.each(['APROBADO', 'ASIGNADO', 'APTO_PARA_SALIDA'])(
     'en %s NO ofrece rechazar el servicio (DEC-148 #14)',
     (estado) => {
-      renderConQuery(<CancelarRechazarPanel viaje={seguimiento(estado)} />);
+      renderConQuery(<CancelarServicioAccion viaje={seguimiento(estado)} />);
       expect(screen.queryByRole('button', { name: 'Rechazar servicio' })).not.toBeInTheDocument();
     },
   );
@@ -67,29 +67,29 @@ describe('CancelarRechazarPanel — ventana de disponibilidad (E9-T7)', () => {
   it.each(['EN_EMBARQUE', 'EN_TRANSITO'])(
     'ventana CERRADA en %s: no pinta la tarjeta ni ofrece botones',
     (estado) => {
-      renderConQuery(<CancelarRechazarPanel viaje={seguimiento(estado)} />);
+      renderConQuery(<CancelarServicioAccion viaje={seguimiento(estado)} />);
       // La tarjeta solo existe cuando la acción está permitida.
       expect(screen.queryByText('Cancelación')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Cancelar viaje' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Cancelar servicio' })).not.toBeInTheDocument();
     },
   );
 
   it.each(['CERRADO', 'CANCELADO_POR_CLIENTE'])(
     'viaje TERMINAL en %s: no pinta la tarjeta ni ofrece botones',
     (estado) => {
-      renderConQuery(<CancelarRechazarPanel viaje={seguimiento(estado)} />);
+      renderConQuery(<CancelarServicioAccion viaje={seguimiento(estado)} />);
       expect(screen.queryByText('Cancelación')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Cancelar viaje' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Cancelar servicio' })).not.toBeInTheDocument();
     },
   );
 });
 
-describe('CancelarRechazarPanel — el motivo es obligatorio (E9-T7, DEC-111)', () => {
+describe('CancelarServicioAccion — el motivo es obligatorio (E9-T7, DEC-111)', () => {
   it('el botón de confirmar está deshabilitado mientras el motivo esté vacío', async () => {
     const user = userEvent.setup();
-    renderConQuery(<CancelarRechazarPanel viaje={seguimiento('APROBADO')} />);
+    renderConQuery(<CancelarServicioAccion viaje={seguimiento('APROBADO')} />);
 
-    await user.click(screen.getByRole('button', { name: 'Cancelar viaje' }));
+    await user.click(screen.getByRole('button', { name: 'Cancelar servicio' }));
 
     // El botón de confirmar del diálogo («Confirmar cancelación») empieza inerte: falta
     // el motivo. Su etiqueta es distinta del disparador, así que no hay ambigüedad.
@@ -107,15 +107,15 @@ describe('CancelarRechazarPanel — el motivo es obligatorio (E9-T7, DEC-111)', 
   });
 });
 
-describe('CancelarRechazarPanel — la acción manda CANCELADO_POR_CLIENTE (E9-T7)', () => {
+describe('CancelarServicioAccion — la acción manda CANCELADO_POR_CLIENTE (E9-T7)', () => {
   it('cancelar manda CANCELADO_POR_CLIENTE con su propio motivo', async () => {
     transicionarViajeCliente.mockImplementation((_id, aEstado) =>
       Promise.resolve(seguimiento(aEstado)),
     );
     const user = userEvent.setup();
-    renderConQuery(<CancelarRechazarPanel viaje={seguimiento('APROBADO')} />);
+    renderConQuery(<CancelarServicioAccion viaje={seguimiento('APROBADO')} />);
 
-    await user.click(screen.getByRole('button', { name: 'Cancelar viaje' }));
+    await user.click(screen.getByRole('button', { name: 'Cancelar servicio' }));
     await user.type(screen.getByLabelText('Motivo de la cancelación'), 'cambio de planes');
     await user.click(screen.getByRole('button', { name: 'Confirmar cancelación' }));
 
@@ -128,14 +128,14 @@ describe('CancelarRechazarPanel — la acción manda CANCELADO_POR_CLIENTE (E9-T
   });
 });
 
-describe('CancelarRechazarPanel — el 200 refresca la caché sin segundo GET (E9-T7)', () => {
+describe('CancelarServicioAccion — el 200 refresca la caché sin segundo GET (E9-T7)', () => {
   it('siembra ViajeSeguimiento devuelto en [viaje, id] y no llama a getViaje', async () => {
     const devuelto = seguimiento('CANCELADO_POR_CLIENTE');
     transicionarViajeCliente.mockResolvedValue(devuelto);
     const user = userEvent.setup();
-    const { client } = renderConQuery(<CancelarRechazarPanel viaje={seguimiento('APROBADO')} />);
+    const { client } = renderConQuery(<CancelarServicioAccion viaje={seguimiento('APROBADO')} />);
 
-    await user.click(screen.getByRole('button', { name: 'Cancelar viaje' }));
+    await user.click(screen.getByRole('button', { name: 'Cancelar servicio' }));
     await user.type(screen.getByLabelText('Motivo de la cancelación'), 'ya no');
     await user.click(screen.getByRole('button', { name: 'Confirmar cancelación' }));
 
@@ -147,15 +147,15 @@ describe('CancelarRechazarPanel — el 200 refresca la caché sin segundo GET (E
   });
 });
 
-describe('CancelarRechazarPanel — carrera con operación (409) (E9-T7)', () => {
+describe('CancelarServicioAccion — carrera con operación (409) (E9-T7)', () => {
   it('un 409 muestra un mensaje claro de que el viaje cambió de estado', async () => {
     transicionarViajeCliente.mockRejectedValue(
       new ApiError('conflicto', 'POST respondió 409', 409, 'transicion_no_permitida'),
     );
     const user = userEvent.setup();
-    renderConQuery(<CancelarRechazarPanel viaje={seguimiento('APTO_PARA_SALIDA')} />);
+    renderConQuery(<CancelarServicioAccion viaje={seguimiento('APTO_PARA_SALIDA')} />);
 
-    await user.click(screen.getByRole('button', { name: 'Cancelar viaje' }));
+    await user.click(screen.getByRole('button', { name: 'Cancelar servicio' }));
     await user.type(screen.getByLabelText('Motivo de la cancelación'), 'cambio de planes');
     await user.click(screen.getByRole('button', { name: 'Confirmar cancelación' }));
 

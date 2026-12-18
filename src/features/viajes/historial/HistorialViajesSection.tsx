@@ -1,16 +1,12 @@
-/*
- * HistorialViajesSection: la `*Section` del Historial de Viajes.
- *
- * Presentacional: recibe las filas (solicitudes y viajes) por props y NO llama a la API. El fetch lo hace el
- * `loader` de la ruta, que es la frontera. Aqui solo hay composicion: encabezado y el
- * listado (filtros, tabla y paginacion).
- *
- */
-
 import { PageHeader, Stack } from '@ai27-tech/ui';
-import type { FiltroEstado } from '@/lib/contracts';
-import type { FilaHistorial } from '@/lib/api/historial';
+import { esSolicitud, type FilaHistorial } from '@/lib/api/historial';
+import type { ViajeResumen } from '@/lib/contracts';
+import type { ClavePaso } from '@/features/viajes/pasosViaje';
+import { resumirCotizacionesPorRevisar } from './cotizacionesPorRevisar';
+import { HistorialStats } from './HistorialStats';
 import { HistorialViajesTable } from './HistorialViajesTable';
+import { CLASE_RESUMEN } from './resumenVisible';
+import { useIncidenciasActuales } from './useIncidenciasActuales';
 
 export function HistorialViajesSection({
   viajes,
@@ -18,17 +14,40 @@ export function HistorialViajesSection({
   cargando = false,
 }: {
   readonly viajes: readonly FilaHistorial[];
-  /** Estado seleccionado hoy, leido del search param de la ruta. */
-  readonly estado?: FiltroEstado | undefined;
+  readonly estado?: ClavePaso | undefined;
   readonly cargando?: boolean;
 }) {
+  const soloViajes = viajes.filter((fila): fila is ViajeResumen => !esSolicitud(fila));
+  const actuales = useIncidenciasActuales(soloViajes);
+  const listas = !cargando && actuales.estado === 'listo' ? actuales : null;
+  const enCarga = listas === null;
+
   return (
     <Stack gap={6}>
       <PageHeader
         title="Historial de Viajes"
         description="Consulta los registros detallados de todas las operaciones logísticas y reportes de seguridad asociados."
       />
-      <HistorialViajesTable viajes={viajes} estado={estado} cargando={cargando} />
+      <Stack
+        gap={6}
+        {...(enCarga ? { role: 'status', 'aria-label': 'Cargando historial de viajes' } : {})}
+      >
+        {(enCarga || viajes.length > 0) && (
+          <div className={CLASE_RESUMEN}>
+            <HistorialStats
+              viajes={viajes}
+              actuales={listas ?? undefined}
+              cotizaciones={
+                enCarga
+                  ? { estado: 'cargando' }
+                  : { estado: 'listo', ...resumirCotizacionesPorRevisar(viajes) }
+              }
+              cargando={enCarga}
+            />
+          </div>
+        )}
+        <HistorialViajesTable viajes={viajes} estado={estado} cargando={enCarga} />
+      </Stack>
     </Stack>
   );
 }
