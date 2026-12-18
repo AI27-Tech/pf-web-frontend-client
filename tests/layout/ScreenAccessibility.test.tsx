@@ -17,7 +17,7 @@ import {
   createRouter,
   redirect,
 } from '@tanstack/react-router';
-import { ScreenAccessibility } from '@/app/shell/ScreenAccessibility';
+import { ScreenAccessibility, VENTANA_ACCION_MS } from '@/app/shell/ScreenAccessibility';
 import { Route as RutaRaiz } from '@/routes/__root';
 
 function Pantalla({ titulo, children }: { readonly titulo: string; readonly children?: unknown }) {
@@ -38,6 +38,9 @@ function ConPolling() {
   }, []);
   return <p data-testid="ticks">{ticks}</p>;
 }
+
+/** Carga de `/lenta`: la prueba decide cuándo termina. */
+let terminarCargaLenta: () => void = () => {};
 
 function crearRouter(inicial: string) {
   const raiz = createRootRoute({
@@ -79,6 +82,7 @@ function crearRouter(inicial: string) {
           <Link to="/viajes/$viajeId" params={{ viajeId: 'VJ-2' }}>
             Ver VJ-2
           </Link>
+          <Link to={'/lenta' as '/'}>Ir a lenta</Link>
           <Link to={'/sin-ruta' as '/'}>Ruta rota</Link>
         </nav>
         <Outlet />
@@ -113,6 +117,15 @@ function crearRouter(inicial: string) {
       </Pantalla>
     ),
   });
+  const lenta = createRoute({
+    getParentRoute: () => privada,
+    path: '/lenta',
+    loader: () =>
+      new Promise<void>((resolver) => {
+        terminarCargaLenta = resolver;
+      }),
+    component: () => <Pantalla titulo="Pantalla lenta" />,
+  });
   const sinH1 = createRoute({
     getParentRoute: () => privada,
     path: '/configuracion',
@@ -122,7 +135,7 @@ function crearRouter(inicial: string) {
     routeTree: raiz.addChildren([
       indice,
       login,
-      privada.addChildren([historial, nueva, detalle, sinH1]),
+      privada.addChildren([historial, nueva, detalle, lenta, sinH1]),
     ]),
     history: createMemoryHistory({ initialEntries: [inicial] }),
   });
@@ -146,6 +159,7 @@ beforeEach(() => {
   document.title = '';
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   document.title = '';
 });
@@ -265,13 +279,40 @@ describe('foco al cambiar de pantalla', () => {
     expect(screen.getByRole('heading', { level: 1 })).not.toHaveFocus();
   });
 
-  it('no arrastra la autorización de un clic anterior a una navegación posterior sin acción', async () => {
+  it('un clic que no navega vence: una navegación automática posterior no mueve el foco', async () => {
+    // Caso del corte de sesión: la persona abrió Ajustes (clic sin navegar) y, mucho
+    // después, el router navega solo.
     const router = await montar('/viajes');
-    fireEvent.click(screen.getByRole('link', { name: 'En tránsito' }));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(screen.getByRole('navigation'));
+    vi.advanceTimersByTime(VENTANA_ACCION_MS + 1);
+    vi.useRealTimers();
+
+    await act(() => router.navigate({ to: '/login' }));
     await siguienteCuadro();
-    // Navegación sin acción de la persona (como una redirección), tras el clic del filtro.
-    await act(() => router.navigate({ to: '/viajes/new' }));
-    await siguienteCuadro();
+    expect(document.title).toBe('Iniciar sesión · AI27');
     expect(screen.getByRole('heading', { level: 1 })).not.toHaveFocus();
+  });
+
+  it('una acción que navega después de esperar a la red (iniciar sesión) sigue moviendo el foco', async () => {
+    const router = await montar('/login');
+    fireEvent.click(screen.getByRole('main'));
+    await siguienteCuadro();
+
+    await act(() => router.navigate({ to: '/viajes' }));
+    const h1 = await screen.findByRole('heading', { name: 'Historial de Viajes' });
+    await waitFor(() => expect(h1).toHaveFocus());
+  });
+
+  it('una navegación en curso conserva la autorización aunque la carga tarde más que la ventana', async () => {
+    await montar('/viajes');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(screen.getByRole('link', { name: 'Ir a lenta' }));
+    await vi.advanceTimersByTimeAsync(VENTANA_ACCION_MS + 1);
+    vi.useRealTimers();
+
+    await act(async () => terminarCargaLenta());
+    const h1 = await screen.findByRole('heading', { name: 'Pantalla lenta' });
+    await waitFor(() => expect(h1).toHaveFocus());
   });
 });

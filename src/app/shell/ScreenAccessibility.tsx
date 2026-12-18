@@ -8,6 +8,15 @@ import { resolveScreenIdentity, resolveScreenTitle } from '@/lib/navigation/scre
 /** Id del contenedor principal. */
 const ID_CONTENIDO = 'contenido';
 
+/**
+ * Cuánto dura la autorización de una acción de la persona si no empieza ninguna
+ * navegación. Algunas acciones navegan después de esperar a la red (iniciar o cerrar
+ * sesión), así que no puede ser inmediata; pero sí debe vencer: un clic que no navega
+ * (abrir Ajustes) no puede hacer que, minutos después, el corte de sesión se tome como
+ * una navegación de la persona y le mueva el foco.
+ */
+export const VENTANA_ACCION_MS = 10_000;
+
 /*
  * El router procesa `popstate` dentro de su propio listener. Esta señal se registra al
  * cargar el módulo, antes de que arranque el router, para no perder atrás/adelante.
@@ -49,6 +58,8 @@ export function ScreenAccessibility() {
   const title = resolveScreenTitle(pathname);
   const identidadPrevia = useRef(resolveScreenIdentity(pathname));
   const personaNavega = useRef(false);
+  const navegando = useRef(false);
+  const vencimiento = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cuadro = useRef<number | null>(null);
 
   useEffect(() => {
@@ -56,8 +67,20 @@ export function ScreenAccessibility() {
   }, [title]);
 
   useEffect(() => {
+    const cancelarVencimiento = (): void => {
+      if (vencimiento.current === null) return;
+      clearTimeout(vencimiento.current);
+      vencimiento.current = null;
+    };
     const permitirSiguienteRender = (): void => {
       personaNavega.current = true;
+      // Cada acción reinicia la ventana. Si al vencer hay una navegación en curso, la
+      // autorización se conserva hasta que termine de pintar; si no, se descarta.
+      cancelarVencimiento();
+      vencimiento.current = setTimeout(() => {
+        vencimiento.current = null;
+        if (!navegando.current) personaNavega.current = false;
+      }, VENTANA_ACCION_MS);
     };
     const cancelarCuadroPendiente = (): void => {
       if (cuadro.current === null) return;
@@ -70,6 +93,10 @@ export function ScreenAccessibility() {
     window.addEventListener('keydown', permitirSiguienteRender, true);
     window.addEventListener('click', permitirSiguienteRender, true);
 
+    const cancelarInicio = router.subscribe('onBeforeNavigate', () => {
+      navegando.current = true;
+    });
+
     // `onRendered` se emite al terminar de pintar la ruta nueva, no al empezar a cargarla.
     const cancelarSuscripcion = router.subscribe('onRendered', () => {
       const identidad = resolveScreenIdentity(router.state.location.pathname);
@@ -78,6 +105,8 @@ export function ScreenAccessibility() {
 
       identidadPrevia.current = identidad;
       personaNavega.current = false;
+      navegando.current = false;
+      cancelarVencimiento();
       navegacionDeHistorialPendiente = false;
       if (!cambio || !iniciadaPorPersona) return;
 
@@ -90,6 +119,8 @@ export function ScreenAccessibility() {
 
     return () => {
       cancelarSuscripcion();
+      cancelarInicio();
+      cancelarVencimiento();
       cancelarCuadroPendiente();
       window.removeEventListener('pointerdown', permitirSiguienteRender, true);
       window.removeEventListener('keydown', permitirSiguienteRender, true);

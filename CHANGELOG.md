@@ -6,11 +6,12 @@
 **Cambios:**
 
 - Título por ruta con formato `{Pantalla} · AI27`, tomado solo del pathname (sin esperar datos). Los textos viven en una sola tabla, `NOMBRES_DE_PANTALLA` de `src/lib/navigation/screenMetadata.ts`: «Iniciar sesión», «Historial de Viajes», «Solicitar nuevo servicio», «Configuración», «Viaje {id}» y «Esta página no existe». El id se decodifica y, si viene mal formado, se usa tal cual. La raíz (`/`, que redirige) conserva «AI27 · Portal de cliente»; `index.html` no cambia.
-- Provisional, pendiente de Producto: el detalle usa el ID del viaje como referencia (el contrato no publica folio), igual que su encabezado y el historial. Los nombres y el formato también están por validar.
+- Nombres de pantalla y formato aprobados por el Lead. El detalle usa el ID del viaje como referencia, igual que su encabezado y el historial, porque el contrato no publica folio; se retoma cuando lo publique.
 - Foco: `ScreenAccessibility` (sin UI, montado en la raíz) lleva el foco al `h1` de la pantalla nueva, o a `main#contenido` con `tabIndex={-1}` si no hay `h1`, solo cuando la persona provoca el cambio (clic, teclado, atrás/adelante). No lo mueve en la carga inicial, en redirecciones, con el polling del detalle ni al cambiar filtro o pestaña del historial: la identidad de la pantalla es la ruta y los query params no la cambian. El foco es instantáneo, sin scroll animado.
+- Revisión del PR #39: la autorización de una acción de la persona vence a los 10 s (`VENTANA_ACCION_MS`) si no empieza ninguna navegación. Un clic que no navega (abrir Ajustes) ya no hace que un corte de sesión posterior mueva el foco al login. Si la navegación ya empezó, se conserva hasta que termine de pintar, y las acciones que navegan tras esperar a la red (iniciar y cerrar sesión) siguen moviendo el foco.
 - `id="contenido"` en el `main` del login y de la página inexistente (el de `AppShell` ya lo tenía). La página inexistente ahora es un `main`; como `EmptyState` usa `h3`, ahí el foco cae al contenedor.
-  **Verificación:** `typecheck`, `lint`, `format:check`, `vitest` (373 pruebas) y `test:e2e` (92 en verde, 12 omitidas en `panel.spec.ts`) en verde. Sin probar con un lector de pantalla real.
-  **Pendiente:** Producto debe validar los nombres de pantalla, el formato del título y la referencia legible del viaje.
+  **Verificación:** `typecheck`, `lint`, `format:check`, `vitest` (375 pruebas) y `test:e2e` (92 en verde, 12 omitidas en `panel.spec.ts`) en verde. Sin probar con un lector de pantalla real.
+  **Pendiente:** la referencia legible del viaje (folio) depende de que el contrato la publique.
   **Archivos modificados:**
 - `src/lib/navigation/screenMetadata.ts` (nuevo), `src/app/shell/ScreenAccessibility.tsx` (nuevo); `src/routes/__root.tsx`, `src/routes/(auth)/login.tsx`
 - `tests/layout/screenMetadata.test.ts` (nuevo), `tests/layout/ScreenAccessibility.test.tsx` (nuevo)
