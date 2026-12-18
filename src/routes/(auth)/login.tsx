@@ -20,7 +20,7 @@ function LoginPage() {
   const { redirect, motivo } = Route.useSearch();
 
   return (
-    <main className="flex min-h-dvh flex-col md:flex-row">
+    <main id="contenido" className="flex min-h-dvh flex-col md:flex-row">
       <div className="bg-brand-700 relative hidden flex-1 overflow-hidden md:flex md:min-h-dvh">
         <img
           src={screenBg}
