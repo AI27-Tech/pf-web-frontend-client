@@ -33,15 +33,44 @@ import {
   Switch,
   TimePicker,
 } from '@ai27-tech/ui';
-import { CircleCheck, MapPin } from 'lucide-react';
+import { Car, CircleCheck, MapPin, CalendarCheck, ShieldCheck } from 'lucide-react';
 import { crearSolicitud } from '@/lib/api/solicitudes';
 import type { CrearSolicitudEntrada } from '@/lib/contracts';
 import { isApiError } from '@/lib/api/errors';
 import { onCut } from '@/lib/api/sessionCut';
 import { resolverFechaHora } from './fechaHora';
 import { moverElemento, nuevoDestinoIntermedio, type DestinoIntermedio } from './ordenDestinos';
+import imagenSuburban from '@/app/assets/cars/suburban.avif';
+import imagenTahoe from '@/app/assets/cars/tahoe.avif';
+import { ContadorCampo } from './ContadorCampo';
+import { GrupoTarjetas, type OpcionTarjeta } from './GrupoTarjetas';
+import { PrecioServicio } from './PrecioServicio';
+import { SelectorServicio } from './SelectorServicio';
+import {
+  calcularPrecio,
+  OPCIONES_NIVEL_BLINDAJE,
+  OPCIONES_VEHICULO,
+  type NivelBlindaje,
+  type VehiculoBlindado,
+  type ZonaServicio,
+} from './tarifasBlindados';
 import { SolicitudVistaPrevia } from './SolicitudVistaPrevia';
 import { revelar } from '@/lib/revelar';
+
+/*
+ * Servicio que se solicita. Por ahora los dos comparten el mismo formulario y el valor no viaja en
+ * el envío: `CrearSolicitudEntrada` no lo acepta (brecha contractual por reportar). PPE es el
+ * servicio principal. Ver la tarjeta «Propuesta: formulario de Pago por evento (PPE)».
+ */
+type ServicioSolicitado = 'ppe' | 'escolta_blindada';
+
+const ICONO_PPE = <CalendarCheck aria-hidden="true" className="size-4" />;
+const ICONO_ESCOLTA_BLINDADA = <ShieldCheck aria-hidden="true" className="size-4" />;
+
+const OPCIONES_SERVICIO = [
+  { value: 'ppe', label: 'PPE', icon: ICONO_PPE },
+  { value: 'escolta_blindada', label: 'Escolta blindada', icon: ICONO_ESCOLTA_BLINDADA },
+] as const;
 
 type TipoServicio = 'local' | 'foraneo';
 
@@ -50,6 +79,13 @@ const OPCIONES_TIPO_SERVICIO: readonly { readonly value: TipoServicio; readonly 
     { value: 'local', label: 'Local' },
     { value: 'foraneo', label: 'Foráneo' },
   ];
+
+/** La tarifa de la tabla se llama «ciudad» para Local y «carretera» para Foráneo. */
+function zonaDeTarifa(tipo: TipoServicio | ''): ZonaServicio | '' {
+  if (tipo === 'local') return 'ciudad';
+  if (tipo === 'foraneo') return 'carretera';
+  return '';
+}
 
 function aTipoServicio(valor: string | number): TipoServicio | '' {
   return OPCIONES_TIPO_SERVICIO.find((opcion) => opcion.value === valor)?.value ?? '';
@@ -74,11 +110,34 @@ const ICONO_UBICACION = <MapPin aria-hidden="true" className="size-4" />;
 
 const ID_FORMULARIO = 'form-nueva-solicitud';
 
+const ICONO_TARJETA = 'size-6';
+
+const TARJETAS_VEHICULO: readonly OpcionTarjeta<VehiculoBlindado>[] = OPCIONES_VEHICULO.map(
+  (opcion) => ({
+    ...opcion,
+    icon: <Car aria-hidden="true" className={ICONO_TARJETA} />,
+    imagen: opcion.value === 'tahoe' ? imagenTahoe : imagenSuburban,
+  }),
+);
+
+function aOpcion<V extends string>(
+  opciones: readonly { readonly value: V }[],
+  valor: string | number,
+): V | '' {
+  return opciones.find((opcion) => opcion.value === valor)?.value ?? '';
+}
+
 const SIN_ELEGIR = 'Selecciona un tipo';
 
 export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: boolean }) {
   const navigate = useNavigate();
 
+  const [servicio, setServicio] = useState<ServicioSolicitado>('ppe');
+  const [vehiculo, setVehiculo] = useState<VehiculoBlindado | ''>('');
+  const [nivelBlindaje, setNivelBlindaje] = useState<NivelBlindaje | ''>('');
+  const [horasExtra, setHorasExtra] = useState(0);
+  const [personalArmado, setPersonalArmado] = useState(0);
+  const [pasajeros, setPasajeros] = useState(1);
   const [origen, setOrigen] = useState('');
   const [paradas, setParadas] = useState<readonly DestinoIntermedio[]>([]);
   const [destino, setDestino] = useState('');
@@ -96,6 +155,16 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
   useEffect(() => onCut(() => setAvisoSesionFinalizada(true)), []);
 
   const conParadas = paradas.length > 0;
+  const esBlindada = servicio === 'escolta_blindada';
+  const precio = esBlindada
+    ? calcularPrecio(
+        vehiculo,
+        nivelBlindaje,
+        zonaDeTarifa(tipoServicio),
+        horasExtra,
+        personalArmado,
+      )
+    : null;
 
   const itemsParadas = paradas.map((parada, indice) => ({
     id: parada.id,
@@ -146,9 +215,9 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
     origen.trim() !== '' &&
     destino.trim() !== '' &&
     paradas.every((p) => p.nombre.trim() !== '') &&
-    tipoEscolta !== '' &&
+    (esBlindada || tipoEscolta !== '') &&
     fechaHoraCompleta &&
-    (!conSobreescolta || tipoSobreescolta !== '');
+    (esBlindada || !conSobreescolta || tipoSobreescolta !== '');
 
   async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -189,6 +258,11 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
     setDestino('');
     setTipoServicio('');
     setTipoEscolta('');
+    setVehiculo('');
+    setNivelBlindaje('');
+    setHorasExtra(0);
+    setPersonalArmado(0);
+    setPasajeros(1);
     setConSobreescolta(false);
     setTipoSobreescolta('');
     setFecha('');
@@ -238,9 +312,22 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
 
   return (
     <div className="grid w-full grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div>
+      <div className="flex justify-center lg:col-start-1 lg:row-start-1">
+        <SelectorServicio
+          aria-label="Servicio que solicitas"
+          value={servicio}
+          onChange={setServicio}
+          disabled={cargando}
+          options={OPCIONES_SERVICIO}
+        />
+      </div>
+      <div className="lg:col-start-1 lg:row-start-2">
         <Card variant="outlined" padding="lg" className="w-full">
-          <CardBody {...revelar(!cargando)}>
+          {/*
+           * `key` reinicia el cuerpo al cambiar de servicio, así el contenido vuelve a entrar con
+           * la misma animación de la carga. Lo capturado vive en este componente y no se pierde.
+           */}
+          <CardBody key={servicio} {...revelar(!cargando)}>
             <Form
               id={ID_FORMULARIO}
               size="lg"
@@ -299,7 +386,9 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
                   required
                   labelEnd={
                     <Switch
-                      label="Seguimiento con múltiples destinos"
+                      label={
+                        esBlindada ? 'Múltiples destinos' : 'Seguimiento con múltiples destinos'
+                      }
                       size="sm"
                       checked={conParadas}
                       disabled={cargando}
@@ -318,43 +407,113 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
               </FormSection>
 
               <FormSection title="Servicio">
-                <FormRow columns={2}>
-                  <FormField label="Tipo de servicio">
-                    <Select
-                      value={tipoServicio}
-                      placeholder={SIN_ELEGIR}
-                      onChange={(valor) => setTipoServicio(aTipoServicio(valor))}
-                      options={[...OPCIONES_TIPO_SERVICIO]}
-                    />
-                  </FormField>
-                  <FormField label="Tipo de escolta" required>
-                    <Select
-                      value={tipoEscolta}
-                      placeholder={SIN_ELEGIR}
-                      onChange={(valor) => setTipoEscolta(aTipoEscolta(valor))}
-                      options={[...OPCIONES_ESCOLTA]}
-                    />
-                  </FormField>
-                </FormRow>
-
-                <Switch
-                  label="Agregar sobreescolta"
-                  size="sm"
-                  checked={conSobreescolta}
-                  disabled={cargando}
-                  onChange={(event) => alternarSobreescolta(event.target.checked)}
-                />
-                {conSobreescolta && (
+                {!esBlindada && (
                   <FormRow columns={2}>
-                    <FormField label="Tipo de sobreescolta" required>
+                    <FormField label="Tipo de servicio">
                       <Select
-                        value={tipoSobreescolta}
+                        value={tipoServicio}
                         placeholder={SIN_ELEGIR}
-                        onChange={(valor) => setTipoSobreescolta(aTipoEscolta(valor))}
+                        onChange={(valor) => setTipoServicio(aTipoServicio(valor))}
+                        options={[...OPCIONES_TIPO_SERVICIO]}
+                      />
+                    </FormField>
+                    <FormField label="Tipo de escolta" required>
+                      <Select
+                        value={tipoEscolta}
+                        placeholder={SIN_ELEGIR}
+                        onChange={(valor) => setTipoEscolta(aTipoEscolta(valor))}
                         options={[...OPCIONES_ESCOLTA]}
                       />
                     </FormField>
                   </FormRow>
+                )}
+
+                {esBlindada && (
+                  <>
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-stretch sm:justify-start">
+                      <GrupoTarjetas
+                        legend="Vehículo"
+                        value={vehiculo}
+                        onChange={setVehiculo}
+                        options={TARJETAS_VEHICULO}
+                      />
+                      <div className="sm:w-44 sm:shrink-0">
+                        <ContadorCampo
+                          label="Número de pasajeros"
+                          value={pasajeros}
+                          onChange={setPasajeros}
+                          min={1}
+                          vertical
+                          disabled={cargando || vehiculo === ''}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-4">
+                      <FormRow columns={2}>
+                        <FormField label="Nivel de blindaje">
+                          <Select
+                            value={nivelBlindaje}
+                            placeholder={SIN_ELEGIR}
+                            onChange={(valor) =>
+                              setNivelBlindaje(aOpcion(OPCIONES_NIVEL_BLINDAJE, valor))
+                            }
+                            options={[...OPCIONES_NIVEL_BLINDAJE]}
+                          />
+                        </FormField>
+                        <FormField label="Tipo de servicio">
+                          <Select
+                            value={tipoServicio}
+                            placeholder={SIN_ELEGIR}
+                            onChange={(valor) => setTipoServicio(aTipoServicio(valor))}
+                            options={[...OPCIONES_TIPO_SERVICIO]}
+                          />
+                        </FormField>
+                      </FormRow>
+                      <Stack gap={2}>
+                        <p className="text-on-surface-variant m-0 text-xs font-medium tracking-wide uppercase">
+                          Extras
+                        </p>
+                        <FormRow columns={2}>
+                          <ContadorCampo
+                            label="Horas extra"
+                            value={horasExtra}
+                            onChange={setHorasExtra}
+                            disabled={cargando}
+                          />
+                          <ContadorCampo
+                            label="Personal armado"
+                            value={personalArmado}
+                            onChange={setPersonalArmado}
+                            disabled={cargando}
+                          />
+                        </FormRow>
+                      </Stack>
+                    </div>
+                  </>
+                )}
+
+                {!esBlindada && (
+                  <>
+                    <Switch
+                      label="Agregar sobreescolta"
+                      size="sm"
+                      checked={conSobreescolta}
+                      disabled={cargando}
+                      onChange={(event) => alternarSobreescolta(event.target.checked)}
+                    />
+                    {conSobreescolta && (
+                      <FormRow columns={2}>
+                        <FormField label="Tipo de sobreescolta" required>
+                          <Select
+                            value={tipoSobreescolta}
+                            placeholder={SIN_ELEGIR}
+                            onChange={(valor) => setTipoSobreescolta(aTipoEscolta(valor))}
+                            options={[...OPCIONES_ESCOLTA]}
+                          />
+                        </FormField>
+                      </FormRow>
+                    )}
+                  </>
                 )}
               </FormSection>
 
@@ -373,9 +532,10 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
         </Card>
       </div>
 
-      <div className="lg:sticky lg:top-6">
+      <div className="lg:sticky lg:top-6 lg:col-start-2 lg:row-start-2">
         <Stack gap={4}>
           <SolicitudVistaPrevia
+            mostrarTipos={!esBlindada}
             origen={origen}
             paradas={paradas.map((p) => p.nombre)}
             destino={destino}
@@ -385,6 +545,8 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
             fechaHora={fechaHora.estado === 'valido' ? fechaHora.iso : ''}
             cargando={cargando}
           />
+
+          {esBlindada && <PrecioServicio precio={precio} />}
 
           {error !== null && <Alert variant="danger">{error}</Alert>}
 
