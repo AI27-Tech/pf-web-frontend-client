@@ -66,7 +66,7 @@ const OPCIONES_ESCOLTA = (
     { value: 'moto', label: 'Moto' },
   ] as const
 )
-  // shortcut: moto oculta hasta que Max entregue la lista de ciudades (DEC-167 #10)
+  // shortcut: moto oculta hasta que se entregue la lista de ciudades (DEC-167 #10)
   .filter((opcion) => opcion.value !== 'moto');
 
 function aTipoEscolta(valor: string | number): TipoEscolta | '' {

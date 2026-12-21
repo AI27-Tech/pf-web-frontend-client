@@ -7,14 +7,14 @@
 
 - Tipo de escolta opcional (DEC-167 #1) y tipo de sobreescolta opcional aunque se encienda la sobreescolta (DEC-167 #3). `puedeEnviar` ya no los exige y se quitó el asterisco de requerido.
 - Fecha y hora opcionales (DEC-148 #38, DEC-010 #2). Vacías es válido y `fecha_hora_servicio` no viaja. Se conservan los avisos y el bloqueo cuando se captura solo la fecha, solo la hora o una fecha inválida. No se agregó validación de fecha pasada ni etiqueta de zona: la aplica el servidor (DEC-148 #66).
-- Moto oculta de los selectores de escolta y sobreescolta, filtrada en un solo lugar (`OPCIONES_ESCOLTA`), hasta que Max entregue la lista de ciudades de la zona metropolitana (DEC-167 #10 a #12). Revertir es quitar el `.filter`.
+- Moto oculta de los selectores de escolta y sobreescolta, filtrada en un solo lugar (`OPCIONES_ESCOLTA`), hasta que se entregue la lista de ciudades de la zona metropolitana (DEC-167 #10 a #12). Revertir es quitar el `.filter`.
 - La vista previa ya mostraba «Sin definir» para escolta, fecha y hora vacías; no cambió, solo se agregó una prueba.
 - Comentario de cabecera de `NuevaSolicitudForm.tsx` y de `fechaHora.ts` actualizados: ya no hay «instrucciones sin DEC» de escolta y fecha obligatorias, y queda documentado que la escolta no se envía (B6).
 - Notas de emergencia: sin cambio de código; DEC-168 es la decisión vigente y el portal ya la implementa.
   **Verificación:** `typecheck`, `lint`, `format:check`, `vitest` (376 pruebas) y `test:e2e` (93 en verde, 12 omitidas en `panel.spec.ts`) en verde.
   **Pendiente:**
 - Envío de `tipo_escolta` y `sobreescolta`: bloqueado hasta que exista la regla de moto (B6 dividido: forma y validación). No se tocó `CrearSolicitudEntrada` ni `src/lib/contracts`.
-- Regla de moto («todo el servicio en CDMX y su zona metropolitana»): depende de la lista de ciudades de Max, sin fecha.
+- Regla de moto («todo el servicio en CDMX y su zona metropolitana»): depende de la lista de ciudades, sin fecha.
 - Tarjeta «Incidencias actuales» con dos números (DEC-167 #15): el pin `@ai27-tech/contracts` `0.1.0-tracer.49` no trae el indicador de emergencia por viaje ni el conteo de incidencias en `ViajeResumen` (B1 a B4). No se simuló con lecturas por viaje.
 - Selector Local/Foráneo se queda como está; consumirlo de `listarTiposServicio` es un ticket aparte, a la espera de la DEC y del alta de `local` y `foraneo` en el catálogo `tipos_servicio`.
   **Archivos modificados:**
