@@ -34,6 +34,8 @@ interface SolicitudVistaPreviaProps {
   readonly sobreescolta: string;
   /** Instante ya combinado (UTC, ISO 8601); vacío si no hay fecha y hora completas. */
   readonly fechaHora: string;
+  /** `false` oculta tipo de escolta y sobreescolta (la escolta blindada no los captura). */
+  readonly mostrarTipos?: boolean;
   readonly cargando?: boolean;
 }
 
@@ -64,6 +66,7 @@ export function SolicitudVistaPrevia({
   tipoEscolta,
   sobreescolta,
   fechaHora,
+  mostrarTipos = true,
   cargando = false,
 }: SolicitudVistaPreviaProps) {
   // Ruta en orden: origen, destinos (los únicos numerados) y el destino final.
@@ -86,8 +89,8 @@ export function SolicitudVistaPrevia({
   const datos: DescriptionListItem[] = [
     { label: 'Tipo de servicio', value: tipoServicio },
     { label: 'Destinos intermedios', value: textoDestinos(paradas.length) },
-    { label: 'Tipo de escolta', value: tipoEscolta },
-    { label: 'Sobreescolta', value: sobreescolta },
+    ...(mostrarTipos ? [{ label: 'Tipo de escolta', value: tipoEscolta }] : []),
+    ...(mostrarTipos ? [{ label: 'Sobreescolta', value: sobreescolta }] : []),
     { label: 'Fecha y hora', value: formatearFechaHora(fechaHora), span: 2 },
   ];
 

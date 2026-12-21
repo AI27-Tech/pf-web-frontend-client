@@ -17,9 +17,12 @@ interface RadioCardProps {
   readonly checked: boolean;
   readonly onChange: (value: string) => void;
   readonly title: string;
-  readonly description: string;
+  /** Texto de apoyo; si se omite, la tarjeta solo muestra el título. */
+  readonly description?: string;
   /** Icono decorativo; debe traer `aria-hidden`. */
-  readonly icon: ReactNode;
+  readonly icon?: ReactNode;
+  /** Imagen decorativa sobre el título. */
+  readonly image?: { readonly src: string; readonly alt: string };
 }
 
 export function RadioCard({
@@ -30,6 +33,7 @@ export function RadioCard({
   title,
   description,
   icon,
+  image,
 }: RadioCardProps) {
   const id = useId();
 
@@ -37,7 +41,7 @@ export function RadioCard({
     <label
       htmlFor={id}
       className={cx(
-        'bg-surface-container-lowest border-outline-variant relative flex cursor-pointer flex-col gap-2 rounded-lg border p-4',
+        'bg-surface-container-high border-outline-variant relative flex cursor-pointer flex-col gap-2 rounded-lg border p-4',
         'has-checked:border-primary has-checked:ring-primary has-checked:ring-1',
       )}
     >
@@ -58,9 +62,20 @@ export function RadioCard({
           'peer-checked:border-primary peer-checked:border-[5px]',
         )}
       />
-      <span className="text-primary">{icon}</span>
+      {image !== undefined ? (
+        <img
+          src={image.src}
+          alt={image.alt}
+          loading="lazy"
+          className="h-24 w-full object-contain"
+        />
+      ) : (
+        <span className="text-primary">{icon}</span>
+      )}
       <span className="text-on-surface pr-6 text-sm font-semibold">{title}</span>
-      <span className="text-on-surface-variant text-xs">{description}</span>
+      {description !== undefined && (
+        <span className="text-on-surface-variant text-xs">{description}</span>
+      )}
     </label>
   );
 }
