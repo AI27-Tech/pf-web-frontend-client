@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 2026:12:21 17:48
+
+**Resumen:** El README se actualiza al estado real de `pf-wfc-d`. Sin cambio de código.
+**Cambios:**
+
+- Quita el «scaffold», el contrato inexistente, `gen:contracts` y la tabla de decisiones abiertas del scaffold.
+- Describe las pantallas reales (Historial, Solicitar servicio, Detalle), el transporte por HTTP con polling de 15 s, la solicitud que origina el viaje (DEC-148), el seguimiento en vivo aislado en `prototipos-v2/` y las piezas de `src/_desconectado/`.
+- Corrige stack (`@ai27-tech/ui` 0.3.0-beta.3, contratos `tracer.49`), variables de entorno, CI, superficie de `bff`, sesión y tabla de pruebas.
+  **Archivos modificados:** `README.md`, `CHANGELOG.md`
+
 ## 2026:12:18 12:30
 
 **Resumen:** Título de la pestaña por pantalla y foco al encabezado al cambiar de pantalla (ticket «[Cliente] Título de la pestaña y foco al cambiar de pantalla»).
