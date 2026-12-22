@@ -10,6 +10,7 @@ import { isApiError } from '@/lib/api/errors';
 import { AVISO_EMERGENCIA_MS, NOTA_EMERGENCIA_MAX_CHARS } from '@/lib/constants';
 import { EstadoViaje } from '@/lib/contracts';
 import { revelarPropio } from '@/lib/revelar';
+import { useCapturaPendiente } from '@/lib/capturaPendiente';
 import { useEmergencias } from './useEmergencias';
 
 const ESTADOS_CON_EMERGENCIA: readonly string[] = [
@@ -35,6 +36,7 @@ export function ActivarEmergenciaAccion({
   const { consulta, activar, agregarNota } = useEmergencias(viajeId);
   const [confirmando, setConfirmando] = useState(false);
   const [nota, setNota] = useState('');
+  useCapturaPendiente(confirmando && nota.trim() !== '');
   // Caso ya creado cuya nota no se pudo guardar: permite reintentar la nota sin crear otro caso.
   const [casoSinNota, setCasoSinNota] = useState<string | null>(null);
   const [aviso, setAviso] = useState<'completo' | 'sinNota' | null>(null);

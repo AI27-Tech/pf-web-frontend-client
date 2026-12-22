@@ -10,6 +10,7 @@ import { Alert, Button, Form, FormField, Inline, Modal, Textarea } from '@ai27-t
 import { EstadoViaje, type ViajeSeguimiento } from '@/lib/contracts';
 import { isApiError } from '@/lib/api/errors';
 import { revelarPropio } from '@/lib/revelar';
+import { useCapturaPendiente } from '@/lib/capturaPendiente';
 import { useTransicionViaje } from './useTransicionViaje';
 
 const ESTADOS_CANCELABLES: readonly string[] = [
@@ -43,6 +44,7 @@ export function CancelarServicioAccion({ viaje }: { readonly viaje: ViajeSeguimi
 
   const [abierto, setAbierto] = useState(false);
   const [motivo, setMotivo] = useState('');
+  useCapturaPendiente(abierto && motivo.trim() !== '');
 
   // Con el diálogo abierto se sigue pintando aunque el estado cambie, para que se lea su aviso.
   if (!puedeCancelar && !abierto) return null;
