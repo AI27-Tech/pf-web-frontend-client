@@ -20,15 +20,15 @@ test.describe('historial · contenido', () => {
     ).toBeVisible();
     await expect(page.getByText(/Consulta los registros detallados/i)).toBeVisible();
 
-    // 15 viajes y 4 solicitudes que aún no son viaje.
+    // 15 viajes y 6 solicitudes que aún no son viaje.
     await expect(page.getByRole('tab')).toHaveText([
-      'Todos 19',
-      'Solicitado 5',
+      'Todos 21',
+      'Solicitado 6',
       'Confirmado 2',
       'En tránsito 7',
       'Entregado 2',
     ]);
-    await expect(pestana(page, 'Todos 19')).toHaveAttribute('aria-selected', 'true');
+    await expect(pestana(page, 'Todos 21')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByText('Rango de fechas')).toHaveCount(0);
     await expect(page.getByRole('searchbox', { name: 'Buscar viaje por ID' })).toBeVisible();
 
@@ -54,15 +54,16 @@ test.describe('historial · contenido', () => {
 
     // Se acota a la tabla para no confundir el chip con una pestaña.
     const tabla = page.getByRole('table');
-    await expect(tabla.getByText('Cerrado').first()).toBeVisible();
-    // Las solicitudes van primero: los cancelados (viaje-7 y viaje-15) quedan en la página 2.
+    // Las solicitudes van primero: los cerrados y cancelados (viaje-6 y viaje-7) quedan en la
+    // página 2.
     await page.getByRole('button', { name: 'Next page' }).click();
+    await expect(tabla.getByText('Cerrado').first()).toBeVisible();
     await expect(tabla.getByText('Cancelado').first()).toBeVisible();
   });
 });
 
 test.describe('historial · crece hasta 10 y despues pagina', () => {
-  test('con las 19 filas del mock muestra 10 y pasa a una segunda pagina con 9', async ({
+  test('con las 21 filas del mock muestra 10 y pasa a otras dos paginas (10 y 1)', async ({
     page,
   }) => {
     await login(page);
@@ -72,7 +73,7 @@ test.describe('historial · crece hasta 10 y despues pagina', () => {
     await expect(tabla.locator('tbody tr')).toHaveCount(10);
 
     // Conteo y paginas siempre visibles; hay una segunda pagina.
-    await expect(paginacion).toContainText('1–10 of 19');
+    await expect(paginacion).toContainText('1–10 of 21');
     await expect(paginacion.getByRole('button', { name: 'Page 1' })).toBeVisible();
     await expect(paginacion.getByRole('button', { name: 'Page 2' })).toBeVisible();
 
@@ -87,9 +88,9 @@ test.describe('historial · crece hasta 10 y despues pagina', () => {
     expect(huecoPx).toBeLessThan(48);
 
     await page.getByRole('button', { name: 'Next page' }).click();
-    await expect(paginacion).toContainText('11–19 of 19');
-    await expect(tabla.locator('tbody tr')).toHaveCount(9);
-    await expect(page.getByRole('link', { name: 'viaje-15' })).toBeVisible();
+    await expect(paginacion).toContainText('11–20 of 21');
+    await expect(tabla.locator('tbody tr')).toHaveCount(10);
+    await expect(page.getByRole('link', { name: 'viaje-5', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'viaje-1', exact: true })).toHaveCount(0);
   });
 });

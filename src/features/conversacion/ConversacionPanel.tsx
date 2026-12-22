@@ -15,7 +15,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { isApiError } from '@/lib/api/errors';
 import { useCapturaPendiente } from '@/lib/capturaPendiente';
 import { aMensajeLibreria, esMensajePropio, razonSoloLectura } from './mensajeria';
-import { useConversacion } from './useConversacion';
+import { useConversacion, type TipoConversacion } from './useConversacion';
 
 /** Un envío en curso o fallido: lo que se pinta como mensaje pendiente. */
 interface Intento {
@@ -23,8 +23,17 @@ interface Intento {
   readonly creadoEn: string;
 }
 
-export function ConversacionPanel({ viajeId }: { readonly viajeId: string }) {
-  const { conversacion, mensajes, enviar, cargarMasAntiguos } = useConversacion(viajeId);
+/*
+ * `viajeId` es el id del ancla: del viaje o, con `tipo="solicitud"`, de la solicitud.
+ */
+export function ConversacionPanel({
+  viajeId,
+  tipo = 'viaje',
+}: {
+  readonly viajeId: string;
+  readonly tipo?: TipoConversacion;
+}) {
+  const { conversacion, mensajes, enviar, cargarMasAntiguos } = useConversacion(viajeId, tipo);
 
   const [borrador, setBorrador] = useState('');
   useCapturaPendiente(borrador.trim() !== '');
@@ -40,7 +49,8 @@ export function ConversacionPanel({ viajeId }: { readonly viajeId: string }) {
   );
 
   const errorDeCarga = conversacion.error ?? mensajes.error;
-  // El bff responde 404 cuando el viaje no tiene conversación.
+  // El bff responde 404 cuando aún no hay conversación. En una solicitud es lo esperado justo
+  // después de crearla: `mensajeria` la abre de forma asíncrona y el polling la recoge.
   const sinConversacion = isApiError(errorDeCarga) && errorDeCarga.kind === 'noEncontrado';
 
   // Un 409 con `codigo` de máquina `conversacion_solo_lectura` significa que la conversación
@@ -92,7 +102,13 @@ export function ConversacionPanel({ viajeId }: { readonly viajeId: string }) {
   // Un solo aviso a la vez, por prioridad: carga fallida, ventana cerrada al enviar, razón.
   let aviso = null;
   if (sinConversacion) {
-    aviso = <Alert variant="info">Este viaje todavía no tiene una conversación.</Alert>;
+    aviso = (
+      <Alert variant="info">
+        {tipo === 'solicitud'
+          ? 'La conversación de esta solicitud se está preparando. Aparecerá en unos momentos.'
+          : 'Este viaje todavía no tiene una conversación.'}
+      </Alert>
+    );
   } else if (errorDeCarga !== null) {
     aviso = (
       <ErrorState

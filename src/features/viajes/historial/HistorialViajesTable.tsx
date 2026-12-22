@@ -47,13 +47,25 @@ const TODOS = 'todos';
 const COLUMNAS_RESUMEN = ['id', 'estado'];
 
 function pieDeTarjeta(fila: FilaHistorial, estado: ClavePaso | undefined) {
-  if (esSolicitud(fila)) return null;
+  const clase = 'text-primary font-semibold hover:underline';
+  if (esSolicitud(fila)) {
+    return (
+      <Link
+        to="/solicitudes/$solicitudId"
+        params={{ solicitudId: fila.id }}
+        search={conservarFiltro(estado)}
+        className={clase}
+      >
+        Ver detalle
+      </Link>
+    );
+  }
   return (
     <Link
       to="/viajes/$viajeId"
       params={{ viajeId: fila.id }}
       search={conservarFiltro(estado)}
-      className="text-primary font-semibold hover:underline"
+      className={clase}
     >
       Ver detalle
     </Link>
@@ -77,9 +89,16 @@ function crearColumnas(estado: ClavePaso | undefined): Column<FilaHistorial>[] {
       header: 'ID',
       sortable: true,
       cell: (fila) =>
-        // Una solicitud aún no tiene detalle: `/viajes/{id}` respondería 404.
         esSolicitud(fila) ? (
-          <span className="font-semibold whitespace-nowrap">{fila.id}</span>
+          <Link
+            to="/solicitudes/$solicitudId"
+            params={{ solicitudId: fila.id }}
+            search={conservarFiltro(estado)}
+            onClick={(evento) => evento.stopPropagation()}
+            className="text-primary font-semibold whitespace-nowrap hover:underline"
+          >
+            {fila.id}
+          </Link>
         ) : (
           <Link
             to="/viajes/$viajeId"
@@ -323,7 +342,14 @@ export function HistorialViajesTable({
             onSortChange={onOrdenChange}
             allowUnsort
             onRowClick={(fila) => {
-              if (esSolicitud(fila)) return;
+              if (esSolicitud(fila)) {
+                void navigate({
+                  to: '/solicitudes/$solicitudId',
+                  params: { solicitudId: fila.id },
+                  search: conservarFiltro(estado),
+                });
+                return;
+              }
               void navigate({
                 to: '/viajes/$viajeId',
                 params: { viajeId: fila.id },

@@ -56,6 +56,8 @@ export type {
   IncidenciaCurada,
   CrearSolicitudEntrada,
   Solicitud,
+  Cotizacion,
+  AccionClienteEntrada,
   TransicionEntrada,
   EmergenciaCliente,
   EmergenciasCliente,

@@ -5,10 +5,11 @@ import { usePantallaAncha } from '@/lib/pantallaAngosta';
 import { ETIQUETA_AI27 } from './mensajeria';
 
 export function ConversacionLateral({
-  viajeId,
+  referencia,
   children,
 }: {
-  readonly viajeId: string;
+  /** Id del viaje o de la solicitud de la conversación; es el subtítulo del panel. */
+  readonly referencia: string;
   readonly children: ReactNode;
 }) {
   const [abierta, setAbierta] = useState(false);
@@ -23,7 +24,7 @@ export function ConversacionLateral({
       container={document.body}
       ariaLabel="Conversación"
       name={ETIQUETA_AI27}
-      subtitle={viajeId}
+      subtitle={referencia}
       icon={<MessageSquare aria-hidden="true" />}
       open={abierta}
       onOpenChange={setAbierta}
