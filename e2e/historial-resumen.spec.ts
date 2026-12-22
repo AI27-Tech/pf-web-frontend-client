@@ -2,7 +2,7 @@
  * Tarjetas de resumen del Historial.
  */
 import { expect, test } from '@playwright/test';
-import { login } from './support/login';
+import { goTo, login } from './support/login';
 
 /** Espera a que terminen las entradas: mientras suben, las tarjetas se miden a medio camino. */
 async function esperarEntradas(page: import('@playwright/test').Page): Promise<void> {
@@ -32,7 +32,7 @@ for (const ancho of [1023, 800, 375]) {
   test(`con ${ancho} px no se ven las tarjetas de resumen, solo los viajes`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 900 });
     await login(page);
-    await page.goto('/viajes');
+    await goTo(page, '/viajes');
     await expect(page.getByRole('table')).toBeVisible();
     await expect(page.locator('dl[aria-label="Resumen de tus viajes"]')).toBeHidden();
     await expect(page.getByText('Monitoreos activos', { exact: true })).toBeHidden();
@@ -45,7 +45,7 @@ for (const [ancho, columnas] of COLUMNAS) {
   }) => {
     await page.setViewportSize({ width: ancho, height: 900 });
     await login(page);
-    await page.goto('/viajes');
+    await goTo(page, '/viajes');
     const resumen = page.locator('dl[aria-label="Resumen de tus viajes"]');
     await expect(resumen).toBeVisible();
 
@@ -69,7 +69,7 @@ for (const ancho of [1440, 1024]) {
   }) => {
     await page.setViewportSize({ width: ancho, height: 900 });
     await login(page);
-    await page.goto('/viajes');
+    await goTo(page, '/viajes');
     // La lectura del historial tarda en el mock: el esqueleto se ve a partir de los 150 ms.
     await expect(page.getByRole('status', { name: 'Cargando historial de viajes' })).toBeVisible();
 
