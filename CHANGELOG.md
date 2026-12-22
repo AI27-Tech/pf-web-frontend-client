@@ -35,7 +35,6 @@
   **Pendiente:**
 - Borrador local para restaurar tras volver a iniciar sesión: decide Producto y Seguridad; fuera de alcance.
 - Validar con Producto la lista de pantallas con captura (propuesta de la tarjeta).
-- La confirmación usa window.confirm; un diálogo propio de la librería queda a criterio de diseño.
   **Archivos modificados:**
 - `src/app/shell/GuardaCaptura.tsx`, `src/lib/capturaPendiente.ts`, `src/routes/__root.tsx`, `src/routes/(auth)/login.tsx`, `src/context/SessionContext.tsx`
 - `src/features/viajes/NuevaSolicitudForm.tsx`, `src/features/viajes/CancelarServicioAccion.tsx`, `src/features/viajes/ActivarEmergenciaAccion.tsx`, `src/features/conversacion/ConversacionPanel.tsx`
