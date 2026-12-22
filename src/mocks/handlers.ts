@@ -413,7 +413,7 @@ export const handlers = [
       'CANCELADO_POR_CLIENTE',
     );
   }),
-  
+
   http.get('*/api/v1/viajes/:viajeId', async ({ params, request }) => {
     await delay(LATENCY_MS);
     // Igual que el listado: el polling del detalle debe ver el corte de sesión.
