@@ -186,6 +186,19 @@ export const handlers = [
     return HttpResponse.json(solicitudCreadaWire(body), { status: 201 });
   }),
 
+  // `obtenerSolicitud`. Un id que no está en el listado responde 404: el mock no tiene
+  // organizaciones, pero así se ve igual una solicitud ajena y una inexistente.
+  http.get('*/api/v1/solicitudes/:solicitudId', async ({ params }) => {
+    await delay(LATENCY_MS);
+    const solicitud = solicitudesWire.find((s) => s.id === String(params.solicitudId));
+    if (solicitud === undefined) {
+      return HttpResponse.json(
+        { codigo: 'no_encontrado', mensaje: 'no encontrado' },
+        { status: 404 },
+      );
+    }
+    return HttpResponse.json(solicitud);
+  }),
   http.get('*/api/v1/viajes/:viajeId', async ({ params }) => {
     await delay(LATENCY_MS);
     const detalle = viajeDetalleWire[String(params.viajeId)];

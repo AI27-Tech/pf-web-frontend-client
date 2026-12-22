@@ -416,8 +416,8 @@ describe('HistorialViajesTable · controles sin contrato (deshabilitados y hones
 
 /*
  * Solicitudes en el mismo listado (E2-HU-011 V2, DEC-148 #32). Una solicitud que aún no se
- * aprueba no tiene viaje: se pinta con el chip de su propio estado y su ID NO es enlace, porque
- * `/viajes/{id}` respondería 404 mientras no exista el viaje.
+ * aprueba no tiene viaje: se pinta con el chip de su propio estado y abre el detalle de la
+ * solicitud (`/solicitudes/{id}`), no el del viaje, que respondería 404 mientras no exista.
  */
 describe('HistorialViajesTable · solicitudes y viajes juntos', () => {
   const mezcla = [solicitud(1, 'SOLICITADO'), solicitud(2, 'COTIZADO'), ...viajes];
@@ -431,21 +431,30 @@ describe('HistorialViajesTable · solicitudes y viajes juntos', () => {
     expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveTextContent('1–8 of 8');
   });
 
-  it('el ID de una solicitud no es enlace; el de un viaje sí', async () => {
+  it('el ID de una solicitud enlaza a su detalle; el de un viaje, al del viaje', async () => {
     renderConRouter(<HistorialViajesTable viajes={mezcla} />);
     await screen.findByRole('table');
-    expect(screen.queryByRole('link', { name: 'solicitud-1' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'solicitud-1' })).toHaveAttribute(
+      'href',
+      '/solicitudes/solicitud-1',
+    );
     expect(screen.getAllByRole('link', { name: /^viaje-/ })).toHaveLength(6);
   });
 
-  it('pulsar la fila de una solicitud no navega; la de un viaje sí', async () => {
+  it('pulsar la fila de una solicitud abre su detalle; la de un viaje, el del viaje', async () => {
     navigateMock.mockReset();
     renderConRouter(<HistorialViajesTable viajes={mezcla} />);
     await screen.findByRole('table');
     // Ambas filas tienen origen «Origen 2»: la de la solicitud va primero.
     const [filaSolicitud, filaViaje] = screen.getAllByText('Origen 2');
     await userEvent.click(filaSolicitud!);
-    expect(navigateMock).not.toHaveBeenCalled();
+    expect(navigateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: '/solicitudes/$solicitudId',
+        params: { solicitudId: 'solicitud-2' },
+      }),
+    );
+    navigateMock.mockClear();
     await userEvent.click(filaViaje!);
     expect(navigateMock).toHaveBeenCalledWith(
       expect.objectContaining({ to: '/viajes/$viajeId', params: { viajeId: 'viaje-2' } }),

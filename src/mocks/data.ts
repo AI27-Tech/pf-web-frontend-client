@@ -98,6 +98,7 @@ function cotizacionWire(dias: number): NonNullable<SolicitudWire['cotizacion']> 
     version: 1,
     monto: '18500.00',
     moneda: 'MXN',
+    notas: 'Incluye casetas y seguro de la unidad.',
     fecha_hora_servicio: '2026-12-15T15:00:00Z',
     entregada_en: '2026-12-01T16:00:00Z',
     vigente_hasta: vigenteEn(dias),

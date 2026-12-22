@@ -85,6 +85,8 @@ export type CrearSolicitudEntrada = components['schemas']['CrearSolicitudEntrada
  * al aprobarse.
  */
 export type Solicitud = components['schemas']['Solicitud'];
+/** Cotización vigente de una solicitud. */
+export type Cotizacion = components['schemas']['Cotizacion'];
 
 /**
  * Entrada de una transición de estado pedida por el cliente (E9-T7, AI27-26):

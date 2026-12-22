@@ -19,6 +19,7 @@ export const NOMBRES_DE_PANTALLA = {
   configuracion: 'Configuración',
   noEncontrada: 'Esta página no existe',
   detalleViaje: (viajeId: string) => `Viaje ${viajeId}`,
+  detalleSolicitud: (solicitudId: string) => `Solicitud ${solicitudId}`,
 } as const;
 
 /** Rutas con nombre fijo. La llave es el pathname normalizado. */
@@ -32,7 +33,10 @@ const TITULOS_ESTATICOS: Readonly<Record<string, string>> = {
 const TITULOS_DINAMICOS: readonly {
   readonly patron: RegExp;
   readonly titulo: (id: string) => string;
-}[] = [{ patron: /^\/viajes\/([^/]+)$/, titulo: NOMBRES_DE_PANTALLA.detalleViaje }];
+}[] = [
+  { patron: /^\/viajes\/([^/]+)$/, titulo: NOMBRES_DE_PANTALLA.detalleViaje },
+  { patron: /^\/solicitudes\/([^/]+)$/, titulo: NOMBRES_DE_PANTALLA.detalleSolicitud },
+];
 
 export function buildScreenTitle(pantalla: string | null | undefined): string {
   return pantalla ? `${pantalla} · ${MARCA}` : TITULO_SIN_PANTALLA;

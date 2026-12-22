@@ -65,3 +65,14 @@ export async function listSolicitudes(
   } while (cursor !== null);
   return solicitudes;
 }
+
+/**
+ * Lee una solicitud de la organización del cliente (`GET /solicitudes/{id}`). Una solicitud de
+ * otra organización responde `404`, igual que una que no existe: la pantalla las trata igual.
+ */
+export async function obtenerSolicitud(id: string, signal?: AbortSignal): Promise<Solicitud> {
+  return api.get<Solicitud>(
+    `/solicitudes/${encodeURIComponent(id)}`,
+    signal !== undefined ? { signal } : {},
+  );
+}
