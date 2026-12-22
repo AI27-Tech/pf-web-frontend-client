@@ -9,6 +9,45 @@
 - Describe las pantallas reales (Historial, Solicitar servicio, Detalle), el transporte por HTTP con polling de 15 s, la solicitud que origina el viaje (DEC-148), el seguimiento en vivo aislado en `prototipos-v2/` y las piezas de `src/_desconectado/`.
 - Corrige stack (`@ai27-tech/ui` 0.3.0-beta.3, contratos `tracer.49`), variables de entorno, CI, superficie de `bff`, sesión y tabla de pruebas.
   **Archivos modificados:** `README.md`, `CHANGELOG.md`
+## 2026:12:21 17:30
+
+**Resumen:** Error junto a cada campo y foco al fallar el envío en el login, e indicación accesible de lo que falta en Solicitar servicio y Cancelar servicio (ticket «Portal del cliente: error junto a cada campo y foco al fallar el envío», decisiones del Lead Q1 a Q6).
+**Cambios:**
+
+- Login: al enviar se validan solo correo y contraseña vacíos (recortados para decidir; lo enviado no cambia). Mensajes «Escribe tu correo» y «Escribe tu contraseña» en el `error` de su `FormField`, con `aria-invalid` y `aria-describedby`. Se muestran todos a la vez y el foco va al primer campo inválido (correo, luego contraseña) con `inputRef`. El botón sigue habilitado. El código de verificación sigue opcional.
+- Login: el error de un campo se limpia al editarlo y no se revalida hasta el siguiente envío (propuesta, pendiente de confirmar por el Lead). Los errores que no son de un campo (servicio degradado, `noEncontrado`, credenciales o segundo factor incorrectos) siguen en el `Alert` general sin señalar campos; el 401 uniforme y su mensaje idéntico no cambian (DEC-094).
+- Solicitar servicio: el botón sigue deshabilitado mientras falten datos (Q1). Se agrega, justo antes del botón, una lista visible de lo que bloquea el envío («Escribe el origen», «Escribe el destino», «Escribe el destino {n}» y los avisos de fecha u hora que ya existían). El botón la apunta con `aria-describedby`. Desaparece cuando no falta nada. Sin encabezado ni `role="status"`: no hay anuncios repetidos por tecla.
+- Cancelar servicio: el botón «Confirmar cancelación» sigue deshabilitado con el motivo vacío. Se agrega «Escribe el motivo» dentro del cuerpo del modal, visible y apuntado por el botón con `aria-describedby`. Se conserva el mensaje del 400 y el manejo de errores del servidor.
+- Pruebas: el helper `textoDeError` de `LoginSection.test.tsx` se acota al aviso general; casos nuevos de login, indicación de Solicitar y Cancelar, y un e2e de envío vacío. Dos pruebas de fecha y hora a medias ahora esperan el aviso dos veces (bajo el campo y en la indicación).
+  **Verificación:** `typecheck`, `lint`, `format:check`, `vitest` (389 pruebas) y `test:e2e` (94 en verde, 12 omitidas en `panel.spec.ts`) en verde. Sin probar con un lector de pantalla real.
+  **Pendiente:**
+- Confirmar con el Lead la regla de limpiar el error al editar el campo.
+- Aprobar el texto de la indicación de Solicitar: se usó la lista sin encabezado ni conector; el aviso de fecha u hora a medias aparece también bajo su campo.
+- Fuera de alcance por Q1 a Q6: errores por fila de destinos intermedios, fecha pasada, etiqueta de zona horaria, nota de emergencia y rechazar servicio.
+  **Archivos modificados:**
+- `src/features/sesion/LoginSection.tsx`, `src/features/viajes/NuevaSolicitudForm.tsx`, `src/features/viajes/CancelarServicioAccion.tsx`
+- `tests/sesion/LoginSection.test.tsx`, `tests/viajes/NuevaSolicitudForm.test.tsx`, `tests/viajes/CancelarServicioAccion.test.tsx`, `e2e/login.spec.ts`
+
+## 2026:12:21 16:50
+
+**Resumen:** El alta de solicitud se alinea con DEC-167 y DEC-148 (ticket «[Cliente]: Alinear el alta y el tipo de escolta con DEC-167 y DEC-148»): escolta, sobreescolta, fecha y hora pasan a ser opcionales y moto deja de ofrecerse.
+**Cambios:**
+
+- Tipo de escolta opcional (DEC-167 #1) y tipo de sobreescolta opcional aunque se encienda la sobreescolta (DEC-167 #3). `puedeEnviar` ya no los exige y se quitó el asterisco de requerido.
+- Fecha y hora opcionales (DEC-148 #38, DEC-010 #2). Vacías es válido y `fecha_hora_servicio` no viaja. Se conservan los avisos y el bloqueo cuando se captura solo la fecha, solo la hora o una fecha inválida. No se agregó validación de fecha pasada ni etiqueta de zona: la aplica el servidor (DEC-148 #66).
+- Moto oculta de los selectores de escolta y sobreescolta, filtrada en un solo lugar (`OPCIONES_ESCOLTA`), hasta que se entregue la lista de ciudades de la zona metropolitana (DEC-167 #10 a #12). Revertir es quitar el `.filter`.
+- La vista previa ya mostraba «Sin definir» para escolta, fecha y hora vacías; no cambió, solo se agregó una prueba.
+- Comentario de cabecera de `NuevaSolicitudForm.tsx` y de `fechaHora.ts` actualizados: ya no hay «instrucciones sin DEC» de escolta y fecha obligatorias, y queda documentado que la escolta no se envía (B6).
+- Notas de emergencia: sin cambio de código; DEC-168 es la decisión vigente y el portal ya la implementa.
+  **Verificación:** `typecheck`, `lint`, `format:check`, `vitest` (376 pruebas) y `test:e2e` (93 en verde, 12 omitidas en `panel.spec.ts`) en verde.
+  **Pendiente:**
+- Envío de `tipo_escolta` y `sobreescolta`: bloqueado hasta que exista la regla de moto (B6 dividido: forma y validación). No se tocó `CrearSolicitudEntrada` ni `src/lib/contracts`.
+- Regla de moto («todo el servicio en CDMX y su zona metropolitana»): depende de la lista de ciudades, sin fecha.
+- Tarjeta «Incidencias actuales» con dos números (DEC-167 #15): el pin `@ai27-tech/contracts` `0.1.0-tracer.49` no trae el indicador de emergencia por viaje ni el conteo de incidencias en `ViajeResumen` (B1 a B4). No se simuló con lecturas por viaje.
+- Selector Local/Foráneo se queda como está; consumirlo de `listarTiposServicio` es un ticket aparte, a la espera de la DEC y del alta de `local` y `foraneo` en el catálogo `tipos_servicio`.
+  **Archivos modificados:**
+- `src/features/viajes/NuevaSolicitudForm.tsx`, `src/features/viajes/fechaHora.ts`
+- `tests/viajes/NuevaSolicitudForm.test.tsx`, `e2e/solicitud.spec.ts`
 
 ## 2026:12:18 12:30
 

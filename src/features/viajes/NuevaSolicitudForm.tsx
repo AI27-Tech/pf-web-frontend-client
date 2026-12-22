@@ -5,10 +5,13 @@
  *   - El cliente no se captura: lo deriva el `bff` del token (DEC-010 #5).
  *   - El servidor rechaza una fecha pasada, medida en America/Mexico_City (DEC-148 #66).
  *
- * Instrucciones de Product Management pendientes de registrarse como DEC: tipo de servicio
- * Local/Foráneo, y tipo de escolta y fecha y hora obligatorios (E1-HU-001 y DEC-010 #2 aún dicen
- * que la fecha es opcional). BRECHA B6: la escolta se captura y se muestra, pero
- * `CrearSolicitudEntrada` no la acepta, así que no se envía.
+ *   - Tipo de escolta y tipo de sobreescolta son opcionales, incluso con la sobreescolta
+ *     encendida (DEC-167 #1 y #3). Fecha y hora también (DEC-148 #38, DEC-010 #2): vacías son
+ *     válidas; si se captura solo una de las dos, o una fecha inválida, no se envía.
+ *
+ * BRECHA B6: la escolta se captura y se muestra en la vista previa, pero `CrearSolicitudEntrada`
+ * no la acepta, así que NO se envía. Moto está oculta de los selectores hasta que exista la
+ * regla de zona (DEC-167 #10 a #12).
  */
 
 import { useEffect, useState, type FormEvent } from 'react';
@@ -57,10 +60,14 @@ function aTipoServicio(valor: string | number): TipoServicio | '' {
 
 type TipoEscolta = 'patrulla' | 'moto';
 
-const OPCIONES_ESCOLTA: readonly { readonly value: TipoEscolta; readonly label: string }[] = [
-  { value: 'patrulla', label: 'Patrulla' },
-  { value: 'moto', label: 'Moto' },
-];
+const OPCIONES_ESCOLTA = (
+  [
+    { value: 'patrulla', label: 'Patrulla' },
+    { value: 'moto', label: 'Moto' },
+  ] as const
+)
+  // shortcut: moto oculta hasta que se entregue la lista de ciudades (DEC-167 #10)
+  .filter((opcion) => opcion.value !== 'moto');
 
 function aTipoEscolta(valor: string | number): TipoEscolta | '' {
   return OPCIONES_ESCOLTA.find((opcion) => opcion.value === valor)?.value ?? '';
@@ -75,6 +82,9 @@ const ICONO_UBICACION = <MapPin aria-hidden="true" className="size-4" />;
 const ID_FORMULARIO = 'form-nueva-solicitud';
 
 const SIN_ELEGIR = 'Selecciona un tipo';
+
+/** Id de la indicación de lo que falta. */
+const ID_FALTANTES = 'solicitud-faltantes';
 
 export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: boolean }) {
   const navigate = useNavigate();
@@ -140,15 +150,25 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
     fechaHora.estado === 'incompleto' && fechaHora.falta === 'hora'
       ? 'Indica también la hora.'
       : undefined;
-  const fechaHoraCompleta = fechaHora.estado === 'valido';
+  // Vacío es válido (DEC-148 #38); solo bloquean la fecha o la hora a medias.
+  const fechaHoraAceptable = fechaHora.estado === 'valido' || fechaHora.estado === 'vacio';
 
   const puedeEnviar =
     origen.trim() !== '' &&
     destino.trim() !== '' &&
     paradas.every((p) => p.nombre.trim() !== '') &&
-    tipoEscolta !== '' &&
-    fechaHoraCompleta &&
-    (!conSobreescolta || tipoSobreescolta !== '');
+    fechaHoraAceptable;
+
+  const faltantes: string[] = [
+    ...(origen.trim() === '' ? ['Escribe el origen'] : []),
+    ...paradas.flatMap((parada, indice) =>
+      parada.nombre.trim() === '' ? [`Escribe el destino ${indice + 1}`] : [],
+    ),
+    ...(destino.trim() === '' ? ['Escribe el destino'] : []),
+    ...(errorFecha !== undefined ? [errorFecha] : []),
+    ...(errorHora !== undefined ? [errorHora] : []),
+  ];
+  const mostrarFaltantes = faltantes.length > 0 && !cargando;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -327,7 +347,7 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
                       options={[...OPCIONES_TIPO_SERVICIO]}
                     />
                   </FormField>
-                  <FormField label="Tipo de escolta" required>
+                  <FormField label="Tipo de escolta">
                     <Select
                       value={tipoEscolta}
                       placeholder={SIN_ELEGIR}
@@ -346,7 +366,7 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
                 />
                 {conSobreescolta && (
                   <FormRow columns={2}>
-                    <FormField label="Tipo de sobreescolta" required>
+                    <FormField label="Tipo de sobreescolta">
                       <Select
                         value={tipoSobreescolta}
                         placeholder={SIN_ELEGIR}
@@ -360,10 +380,10 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
 
               <FormSection title="Fecha y hora">
                 <FormRow columns={2}>
-                  <FormField label="Fecha del servicio" error={errorFecha} required>
+                  <FormField label="Fecha del servicio" error={errorFecha}>
                     <DateInput value={fecha} onChange={setFecha} displayFormat="AAAA Mmm DD" />
                   </FormField>
-                  <FormField label="Hora del servicio" error={errorHora} required>
+                  <FormField label="Hora del servicio" error={errorHora}>
                     <TimePicker value={hora} onChange={setHora} format="12h" />
                   </FormField>
                 </FormRow>
@@ -388,11 +408,20 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
 
           {error !== null && <Alert variant="danger">{error}</Alert>}
 
+          {mostrarFaltantes && (
+            <ul id={ID_FALTANTES} className="text-on-surface-variant m-0 list-none p-0 text-sm">
+              {faltantes.map((texto) => (
+                <li key={texto}>{texto}</li>
+              ))}
+            </ul>
+          )}
+
           <Button
             type="submit"
             form={ID_FORMULARIO}
             loading={pending}
             disabled={!puedeEnviar || cargando}
+            aria-describedby={mostrarFaltantes ? ID_FALTANTES : undefined}
             fullWidth
           >
             {pending ? 'Enviando' : 'Solicitar servicio'}

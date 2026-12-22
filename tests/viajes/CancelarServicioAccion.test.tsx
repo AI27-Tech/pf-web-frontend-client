@@ -107,6 +107,26 @@ describe('CancelarServicioAccion — el motivo es obligatorio (E9-T7, DEC-111)',
   });
 });
 
+describe('CancelarServicioAccion — indicación de lo que falta', () => {
+  it('muestra «Escribe el motivo» con el motivo vacío, el botón la apunta y desaparece al escribir', async () => {
+    const user = userEvent.setup();
+    renderConQuery(<CancelarServicioAccion viaje={seguimiento('APROBADO')} />);
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar servicio' }));
+
+    const confirmar = screen.getByRole('button', { name: 'Confirmar cancelación' });
+    expect(screen.getByText('Escribe el motivo')).toBeVisible();
+    expect(confirmar).toBeDisabled();
+    expect(confirmar).toHaveAccessibleDescription('Escribe el motivo');
+
+    await user.type(screen.getByLabelText('Motivo de la cancelación'), 'ya no lo necesito');
+
+    expect(screen.queryByText('Escribe el motivo')).not.toBeInTheDocument();
+    expect(confirmar).toBeEnabled();
+    expect(confirmar).not.toHaveAttribute('aria-describedby');
+  });
+});
+
 describe('CancelarServicioAccion — la acción manda CANCELADO_POR_CLIENTE (E9-T7)', () => {
   it('cancelar manda CANCELADO_POR_CLIENTE con su propio motivo', async () => {
     transicionarViajeCliente.mockImplementation((_id, aEstado) =>

@@ -21,6 +21,9 @@ const ESTADOS_CANCELABLES: readonly string[] = [
 /** El botón de confirmar está fuera del <form>, en el pie del diálogo. */
 const ID_FORMULARIO_MOTIVO = 'form-motivo-transicion';
 
+/** Indicación visible de lo que falta. */
+const ID_FALTA_MOTIVO = 'cancelar-falta-motivo';
+
 const META = {
   aEstado: EstadoViaje.CanceladoPorCliente,
   tituloBoton: 'Cancelar servicio',
@@ -29,6 +32,7 @@ const META = {
     'El viaje se cancelará y no se realizará el servicio. Esta acción no se puede deshacer. Cuéntanos el motivo.',
   etiquetaMotivo: 'Motivo de la cancelación',
   confirmar: 'Confirmar cancelación',
+  faltaMotivo: 'Escribe el motivo',
 } as const;
 
 export function CancelarServicioAccion({ viaje }: { readonly viaje: ViajeSeguimiento }) {
@@ -104,6 +108,7 @@ export function CancelarServicioAccion({ viaje }: { readonly viaje: ViajeSeguimi
               variant="danger"
               loading={mutacion.isPending}
               disabled={motivoVacio}
+              aria-describedby={motivoVacio ? ID_FALTA_MOTIVO : undefined}
             >
               {META.confirmar}
             </Button>
@@ -128,6 +133,11 @@ export function CancelarServicioAccion({ viaje }: { readonly viaje: ViajeSeguimi
                 placeholder="Escribe el motivo"
               />
             </FormField>
+            {motivoVacio && (
+              <p id={ID_FALTA_MOTIVO} className="text-on-surface-variant m-0 text-sm">
+                {META.faltaMotivo}
+              </p>
+            )}
             {error !== null && <Alert variant="danger">{error}</Alert>}
           </Form>
         )}
