@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 2026:12:22 15:20
+
+**Resumen:** El aviso de sesión finalizada se muestra una sola vez: el login lo lee al montar y retira `motivo` y `capturaPerdida` de la URL, así que recargar no lo repite (corrección pedida por el Lead antes del PR).
+**Cambios:**
+
+- `login.tsx`: el aviso se guarda en estado al montar y la URL se reemplaza conservando solo `redirect`.
+- e2e: el corte con captura comprueba que el aviso sale de la URL y no vuelve al recargar; `session-cut.spec.ts` ya no espera `motivo` en la URL.
+- Decisiones del Lead y Producto/Diseño: se quedan las cuatro pantallas, se conserva la regla de «tiene datos» y se aprueban los textos implementados. El borrador local sigue pendiente de Producto y Seguridad.
+  **Verificación:** `typecheck`, `lint`, `vitest` y `test:e2e` en verde.
+  **Archivos modificados:** `src/routes/(auth)/login.tsx`, `e2e/captura-pendiente.spec.ts`, `e2e/session-cut.spec.ts`, `CHANGELOG.md`
+
 ## 2026:12:22 14:40
 
 **Resumen:** Prueba e2e de la captura sin enviar: modal al salir y aviso en el login cuando la sesión se corta con datos capturados.

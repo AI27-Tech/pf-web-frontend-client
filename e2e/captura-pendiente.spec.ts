@@ -40,12 +40,15 @@ test('si la sesión se corta con datos sin enviar, el login lo dice', async ({ p
   await page.getByLabel('Motivo de la cancelación').fill('Ya no lo necesito.');
   // El siguiente poll del detalle recibe 401 y el refresh también: la sesión se corta.
   await page.setExtraHTTPHeaders({ 'x-mock-session-cut': '1' });
-  await expect(page).toHaveURL(/\/login\?.*capturaPerdida=true/, { timeout: 30_000 });
-  await expect(
-    page.getByText(
-      'Tu sesión finalizó. La información capturada no se envió. Inicia sesión de nuevo para continuar.',
-    ),
-  ).toBeVisible();
+  const aviso = page.getByText(
+    'Tu sesión finalizó. La información capturada no se envió. Inicia sesión de nuevo para continuar.',
+  );
+  await expect(aviso).toBeVisible({ timeout: 30_000 });
+  // El aviso sale de la URL y no se repite al recargar; el redirect se conserva.
+  await expect(page).toHaveURL(/\/login\?redirect=[^&]*$/);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
+  await expect(page.getByText('Tu sesión finalizó', { exact: false })).toHaveCount(0);
   // El corte no pasa por el modal de salida.
   await expect(page.getByRole('heading', { name: '¿Salir sin enviar?' })).toHaveCount(0);
 });
