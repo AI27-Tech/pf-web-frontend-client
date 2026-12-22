@@ -99,7 +99,6 @@ function cotizacionWire(dias: number): NonNullable<SolicitudWire['cotizacion']> 
     monto: '18500.00',
     moneda: 'MXN',
     notas: 'Incluye casetas y seguro de la unidad.',
-    notas: 'Incluye casetas y seguro de la unidad.',
     fecha_hora_servicio: '2026-12-15T15:00:00Z',
     entregada_en: '2026-12-01T16:00:00Z',
     vigente_hasta: vigenteEn(dias),
@@ -117,14 +116,31 @@ export const solicitudesWire: SolicitudWire[] = [
     tracto: { placas: '42-QB-8K', economico: 'T-1185' },
     fecha_hora_servicio: '2026-12-15T15:00:00Z',
     cotizacion: cotizacionWire(3),
+    avisos: ['cotizacion_nueva', 'por_vencer'],
   }),
   solicitudWire('solicitud-4', 'COTIZADO', 'Puebla · Cuautlancingo', {
     destinos: [{ nombre: 'Veracruz · Puerto de Veracruz' }],
     fecha_hora_servicio: '2026-12-18T13:30:00Z',
     cotizacion: cotizacionWire(8),
+    avisos: ['cotizacion_nueva'],
   }),
   solicitudWire('solicitud-3', 'VENCIDA', 'Chihuahua · Parque Industrial', {
     destinos: [{ nombre: 'Ciudad Juárez · Aduana' }],
+  }),
+  solicitudWire('solicitud-5', 'PAGADO', 'Toluca · Parque Industrial Lerma', {
+    destinos: [{ nombre: 'San Luis Potosí · Zona Industrial' }],
+    fecha_hora_servicio: '2026-12-16T14:00:00Z',
+    cotizacion: cotizacionWire(5),
+    pago: {
+      fecha_pago: '2026-12-03',
+      referencia: null,
+      confirmado_en: '2026-12-03T18:00:00Z',
+    },
+  }),
+  solicitudWire('solicitud-6', 'RECHAZADO_POR_AI27', 'Reynosa · Parque Industrial', {
+    destinos: [{ nombre: 'Monterrey · Escobedo' }],
+    motivo_rechazo: 'No contamos con cobertura en esa ruta para la fecha pedida.',
+    avisos: ['rechazo_de_ai27'],
   }),
   solicitudWire('viaje-4', 'APROBADO', 'Querétaro · Parque Industrial Benito Juárez'),
 ];
@@ -154,6 +170,37 @@ export function solicitudCreadaWire(
   return solicitud;
 }
 
+/*
+ * Conversación de la SOLICITUD (DEC-148 #29): distinta de la del viaje, así que lleva sus propios
+ * mapas (el id de una solicitud aprobada es también el de su viaje). La vista del cliente es la
+ * misma. `solicitud-4` y las recién creadas no tienen conversación: `mensajeria` la crea de forma
+ * asíncrona y el bff responde 404 mientras tanto.
+ */
+export const conversacionesSolicitudWire: Record<string, ConversacionWireMock> = {
+  'solicitud-1': { viaje_id: 'solicitud-1', estado: 'abierta', atendida: false },
+  'solicitud-2': { viaje_id: 'solicitud-2', estado: 'abierta', atendida: true },
+  'solicitud-5': { viaje_id: 'solicitud-5', estado: 'abierta', atendida: false },
+};
+export const mensajesSolicitudWire: Record<string, MensajeClienteWireMock[]> = {
+  'solicitud-1': [],
+  'solicitud-2': [
+    {
+      id: 'ms-1',
+      secuencia: 1,
+      cuerpo: '¿La cotización incluye el regreso de la unidad?',
+      enviado_en: '2026-12-02T15:10:00Z',
+      de_cliente: true,
+    },
+    {
+      id: 'ms-2',
+      secuencia: 2,
+      cuerpo: 'Sí, el monto cubre ida y regreso.',
+      enviado_en: '2026-12-02T15:40:00Z',
+      de_cliente: false,
+    },
+  ],
+  'solicitud-5': [],
+};
 /** Valor JSON. Los mocks devuelven JSON crudo, no modelos de la app. */
 export type Json = string | number | boolean | null | Json[] | { readonly [key: string]: Json };
 

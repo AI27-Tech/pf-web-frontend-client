@@ -1,5 +1,43 @@
 # CHANGELOG
 
+## 2026:12:22 13:10
+
+**Resumen:** Cotización y pago antes del viaje en el portal del cliente (ticket «[Cliente] Cotización y pago antes del viaje: detalle de solicitud, responder cotización, avisos y conversación», DEC-148, ADR 38): detalle de la solicitud, rechazar la cotización, cancelar con aviso de penalización, avisos y conversación de la solicitud.
+
+**Cambios:**
+
+- Pin: `@ai27-tech/contracts` sube de `0.1.0-tracer.49` a `0.1.0-tracer.56` (`package.json`, `pnpm-lock.yaml` y `minimumReleaseAgeExclude`). `tracer.57` ya existe, pero solo agrega `cliente` a `ViajeInterno` (panel interno) y la política de edad mínima de pnpm aún no lo deja instalar. `typecheck` no marcó nada: `tracer.52` (`posiciones` del seguimiento) y `tracer.56` (`canal`) son aditivos y el portal no los consume. No hubo renombres de enums.
+- Limpieza de estados: el mock del panel desconectado ya no usa `SOLICITADO` en un viaje. `pasosViaje.ts` y `EstadoViajeChip.tsx` se conservan: el historial y el detalle del viaje los usan. `src/_desconectado/panel/` no se tocó.
+- Detalle de la solicitud: ruta `/solicitudes/$solicitudId` con estado, origen, destinos, tipo de servicio, tracto, fecha y la cotización vigente (monto en `MXN`, notas, fecha y hora del servicio y `vigente_hasta`). `cotizacion: null` se muestra como «Sin cotizar». Una solicitud de otra organización responde `404` y se ve como no encontrada. Una `APROBADO` redirige al viaje con el mismo id. Las filas de solicitud del historial ahora abren este detalle.
+- Responder la cotización: `rechazarCotizacion` (solo `COTIZADO`, sin penalización) y `cancelarSolicitud` (`SOLICITADO`, `COTIZADO` o `PAGADO`) como acciones distintas, con motivo opcional. Cancelar con `PAGADO` avisa antes de confirmar de la penalización del 50 %; sin pago dice que no cuesta. Un `409` se explica en el diálogo y relee la solicitud.
+- Avisos: se muestran `cotizacion_nueva`, `por_vencer` y `rechazo_de_ai27` mientras el servidor los marque, y el `motivo_rechazo` en `RECHAZADO_POR_AI27`. Se ignora cualquier otro valor de `avisos`. No se guardan ni se marcan como leídos.
+- Conversación de la solicitud: `obtenerConversacionSolicitud`, `listarMensajesSolicitud` y `enviarMensajeSolicitud` comparten código con los del viaje (`lib/api/conversacion.ts`), y `ConversacionPanel` y `useConversacion` reciben `tipo`. Cada tipo tiene su propia caché porque el viaje hereda el id de la solicitud. El `404` inicial (la conversación se crea de forma asíncrona) se muestra como «se está preparando», no como error. `ConversacionLateral` recibe `referencia` en vez de `viajeId`.
+- Mocks MSW: detalle, rechazo de cotización y cancelación de la solicitud (con `409`), conversación de la solicitud (los handlers de conversación del viaje y de la solicitud salen de una misma fábrica) y solicitudes nuevas `solicitud-5` (`PAGADO`) y `solicitud-6` (`RECHAZADO_POR_AI27`), con avisos y notas.
+- No se agregó operador (nombre y teléfono): el contrato no lo trae. Moneda fija `MXN`, sin selector. Nunca se manda `cliente_id` ni `tenantId`.
+- Textos propuestos, marcados en código como `PROPUESTA (pendiente de Producto)`: avisos (`avisosSolicitud.ts`), diálogos de rechazar y cancelar y aviso de penalización (`ResponderSolicitudAccion.tsx`).
+- Pruebas: unitarias de avisos, cliente API de la solicitud y acciones de responder (incluye `409`, `404` y el aviso de penalización); conversación de la solicitud en `ConversacionPanel`; las pruebas de la tabla del historial ahora esperan que la fila de una solicitud navegue. Nueva `e2e/cotizacion.spec.ts` (crear, ver cotización, rechazar, cancelar sin pago, cancelar con pago, rechazo de AI27, id ajeno con `404`, redirección de una aprobada y conversación). `e2e/historial.spec.ts` ajusta los conteos por las dos solicitudes nuevas del mock.
+
+**Verificación:** `typecheck`, `lint`, `format:check`, `vitest` (417 pruebas) y `test:e2e` (104 en verde, 12 omitidas en `panel.spec.ts`) en verde. Sin probar contra un `bff` real: el backend de solicitudes no está desplegado en `dev`.
+
+**Pendiente:**
+
+- Producto: textos exactos de los avisos y de cancelar sin pago y con pago; nombres de los hitos del cliente en la etapa de cotización (DEC-148 #32); si el motivo de cancelar debe ser obligatorio (el contrato lo deja opcional, pendiente de confirmación).
+- El contrato no documenta el `409` de `cancelarSolicitud`; el portal ya lo maneja.
+- `tracer.57` queda para cuando la política de edad mínima lo permita.
+- Operador (nombre y teléfono) en la solicitud: la HU lo menciona y el contrato no lo tiene.
+
+**Archivos modificados:**
+
+- `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`
+- `src/lib/api/solicitudes.ts`, `src/lib/api/conversacion.ts`, `src/lib/contracts/dominio.ts`, `src/lib/contracts/index.ts`, `src/lib/navigation/screenMetadata.ts`
+- `src/routes/_private/solicitudes/$solicitudId/index.tsx` (nuevo)
+- `src/features/solicitudes/SolicitudDetailSection.tsx`, `ResponderSolicitudAccion.tsx`, `useSolicitud.ts`, `useResponderSolicitud.ts`, `avisosSolicitud.ts`, `formatoCotizacion.ts` (nuevos)
+- `src/features/conversacion/ConversacionPanel.tsx`, `ConversacionLateral.tsx`, `useConversacion.ts`
+- `src/features/viajes/ViajeDetailSection.tsx`, `src/features/viajes/historial/HistorialViajesTable.tsx`
+- `src/mocks/data.ts`, `src/mocks/handlers.ts`
+- `tests/solicitudes/ResponderSolicitudAccion.test.tsx`, `avisosSolicitud.test.ts`, `solicitudes.test.ts` (nuevos); `tests/conversacion/ConversacionPanel.test.tsx`, `tests/viajes/HistorialViajesTable.test.tsx`
+- `e2e/cotizacion.spec.ts` (nuevo), `e2e/historial.spec.ts`
+
 ## 2026:12:21 17:30
 
 **Resumen:** Error junto a cada campo y foco al fallar el envío en el login, e indicación accesible de lo que falta en Solicitar servicio y Cancelar servicio (ticket «Portal del cliente: error junto a cada campo y foco al fallar el envío», decisiones del Lead Q1 a Q6).

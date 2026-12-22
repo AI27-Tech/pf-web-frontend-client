@@ -9,6 +9,7 @@
 import type { ReactNode } from 'react';
 import { FileText } from 'lucide-react';
 import {
+  Alert,
   Breadcrumb,
   Card,
   CardBody,
@@ -22,12 +23,14 @@ import {
   type DescriptionListItem,
 } from '@ai27-tech/ui';
 import { useBreadcrumbLinks } from '@/app/shell/useBreadcrumbLinks';
+import { ConversacionLateral } from '@/features/conversacion/ConversacionLateral';
 import { CLASE_CONTENEDOR_DETALLE, CLASE_REJILLA_DETALLE } from '@/features/viajes/detalleLayout';
 import { EstadoSolicitudChip } from '@/features/viajes/EstadoSolicitudChip';
 import type { ClavePaso } from '@/features/viajes/pasosViaje';
 import { textoOSinDato, textoTracto } from '@/features/viajes/historial/formatoCeldas';
 import type { Cotizacion, Solicitud } from '@/lib/contracts';
 import { formatDateTime } from '@/lib/utils';
+import { avisosDeSolicitud } from './avisosSolicitud';
 import { formatoDia, formatoMonto } from './formatoCotizacion';
 
 function DatosDeLaSolicitud({ solicitud }: { readonly solicitud: Solicitud }) {
@@ -80,15 +83,32 @@ function CotizacionVigente({ cotizacion }: { readonly cotizacion: Cotizacion }) 
   );
 }
 
+function Avisos({ solicitud }: { readonly solicitud: Solicitud }) {
+  const avisos = avisosDeSolicitud(solicitud);
+  if (avisos.length === 0) return null;
+  return (
+    <Stack gap={3}>
+      {avisos.map((aviso) => (
+        <Alert key={aviso.clave} variant={aviso.variante} title={aviso.titulo}>
+          {aviso.texto}
+        </Alert>
+      ))}
+    </Stack>
+  );
+}
+
 export function SolicitudDetailSection({
   solicitud,
   estadoHistorial,
   acciones,
+  conversacion,
 }: {
   readonly solicitud: Solicitud;
   readonly estadoHistorial?: ClavePaso | undefined;
   /** Botones del encabezado (responder la cotización). */
   readonly acciones?: ReactNode;
+  /** Contenido del panel de conversación con el pool de cotización. */
+  readonly conversacion?: ReactNode;
 }) {
   const { historial } = useBreadcrumbLinks();
   const titulo = `Solicitud ${solicitud.id}`;
@@ -105,6 +125,7 @@ export function SolicitudDetailSection({
           }
           {...(acciones !== undefined ? { actions: acciones } : {})}
         />
+        <Avisos solicitud={solicitud} />
         <div className={CLASE_REJILLA_DETALLE}>
           <Section title="Solicitud">
             <DatosDeLaSolicitud solicitud={solicitud} />
@@ -123,6 +144,11 @@ export function SolicitudDetailSection({
           </Section>
         </div>
       </Stack>
+      {conversacion !== undefined && (
+        <ConversacionLateral key={solicitud.id} referencia={solicitud.id}>
+          {conversacion}
+        </ConversacionLateral>
+      )}
     </>
   );
 }

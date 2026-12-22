@@ -24,7 +24,13 @@ import type { MensajeVista, PaginaMensajesVista } from '@/lib/api/conversacion';
 const obtenerConversacionViaje = vi.fn();
 const listarMensajesViaje = vi.fn();
 const enviarMensajeViaje = vi.fn();
+const obtenerConversacionSolicitud = vi.fn();
+const listarMensajesSolicitud = vi.fn();
+const enviarMensajeSolicitud = vi.fn();
 vi.mock('@/lib/api/conversacion', () => ({
+  obtenerConversacionSolicitud: (...args: unknown[]) => obtenerConversacionSolicitud(...args),
+  listarMensajesSolicitud: (...args: unknown[]) => listarMensajesSolicitud(...args),
+  enviarMensajeSolicitud: (...args: unknown[]) => enviarMensajeSolicitud(...args),
   obtenerConversacionViaje: (...args: unknown[]) => obtenerConversacionViaje(...args),
   listarMensajesViaje: (...args: unknown[]) => listarMensajesViaje(...args),
   enviarMensajeViaje: (...args: unknown[]) => enviarMensajeViaje(...args),
@@ -402,5 +408,42 @@ describe('ConversacionPanel — historia anterior (paginación por secuencia)', 
         screen.queryByRole('button', { name: 'Cargar mensajes anteriores' }),
       ).not.toBeInTheDocument(),
     );
+  });
+});
+
+describe('ConversacionPanel — conversación de la solicitud (DEC-148 #29)', () => {
+  beforeEach(() => {
+    obtenerConversacionSolicitud.mockReset().mockResolvedValue(CONV_ABIERTA);
+    listarMensajesSolicitud.mockReset().mockResolvedValue(pagina([]));
+    enviarMensajeSolicitud.mockReset();
+  });
+  it('lee y escribe por la ruta de la solicitud, no por la del viaje', async () => {
+    enviarMensajeSolicitud.mockResolvedValue(mensaje({ id: 'm-1', seq: 1, cuerpo: 'hola' }));
+    renderConQuery(<ConversacionPanel viajeId="solicitud-1" tipo="solicitud" />);
+    await screen.findByText('Sin mensajes todavía');
+    await userEvent.type(campo(), 'hola');
+    await userEvent.click(botonEnviar());
+    await waitFor(() => expect(enviarMensajeSolicitud).toHaveBeenCalledTimes(1));
+    expect(obtenerConversacionSolicitud.mock.calls[0]?.[0]).toBe('solicitud-1');
+    expect(listarMensajesSolicitud.mock.calls[0]?.[0]).toBe('solicitud-1');
+    expect(obtenerConversacionViaje).not.toHaveBeenCalled();
+    expect(enviarMensajeViaje).not.toHaveBeenCalled();
+  });
+  it('muestra los mensajes de AI27 de la solicitud sin nombrar a nadie interno', async () => {
+    listarMensajesSolicitud.mockResolvedValue(
+      pagina([mensaje({ id: 'm-1', seq: 1, cuerpo: 'Te cotizamos hoy', deCliente: false })]),
+    );
+    renderConQuery(<ConversacionPanel viajeId="solicitud-1" tipo="solicitud" />);
+    expect(await screen.findByText('Te cotizamos hoy')).toBeInTheDocument();
+    // El alias va una sola vez, en el encabezado del panel; el hilo no repite autor.
+    expect(screen.queryByText('AI27 Operations')).not.toBeInTheDocument();
+  });
+  it('un 404 no es un fallo: la conversación se crea de forma asíncrona y se avisa que se prepara', async () => {
+    obtenerConversacionSolicitud.mockRejectedValue(new ApiError('noEncontrado', 'GET', 404, null));
+    listarMensajesSolicitud.mockRejectedValue(new ApiError('noEncontrado', 'GET', 404, null));
+    renderConQuery(<ConversacionPanel viajeId="solicitud-1" tipo="solicitud" />);
+    expect(await screen.findByText(/se está preparando/)).toBeInTheDocument();
+    expect(campo()).toBeDisabled();
+    expect(screen.queryByText('Algo se rompió')).not.toBeInTheDocument();
   });
 });

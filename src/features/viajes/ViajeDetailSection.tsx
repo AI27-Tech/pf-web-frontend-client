@@ -259,7 +259,7 @@ export function ViajeDetailSection({
         </div>
       </Stack>
       {!cargando && conversacion !== undefined && (
-        <ConversacionLateral key={viajeId} viajeId={viajeId}>
+        <ConversacionLateral key={viajeId} referencia={viajeId}>
           {conversacion}
         </ConversacionLateral>
       )}
