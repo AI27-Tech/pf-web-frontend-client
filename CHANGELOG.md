@@ -11,10 +11,11 @@
 - Pruebas: `tests/sesion/tokenStore.test.ts` (borrado de la clave anterior sin leerla, `set` sin escribir en `localStorage` ni `sessionStorage`, `clear` y pérdida de la sesión al recargar el módulo).
 - e2e: `page.goto` recarga la página y ahora pierde la sesión. Nuevo helper `goTo` en `e2e/support/login.ts` (historial del navegador, sin recargar) y 64 `goto` posteriores a `login(page)` reemplazados en 10 specs, entre ellos `cotizacion` y `captura-pendiente`. Los de `login.spec.ts`, `session-cut.spec.ts` y los de `/login` en `journey.spec.ts` siguen con `goto` porque prueban la ausencia de sesión.
 - e2e nuevo en `journey.spec.ts`: tras iniciar sesión y recargar, la URL es `/login` y `ai27.sesion` no está en `localStorage` (siembra la clave antes de recargar).
+- e2e `movil.spec.ts` («Escape lo cierra devolviendo el foco»): `goTo` es una navegación y `ScreenAccessibility` lleva el foco al `h1` al terminar de pintar. Si eso llegaba después de abrir el menú, Escape no devolvía el foco al botón (falló 4 de 20 veces). La prueba ahora espera el foco en el título antes de abrir el menú.
 - README: la sección de sesión ya no habla de persistencia provisional en `localStorage`.
 - Sin cambios en `usuario` ni en claims: el portal no los guarda (el punto 2 de DEC-162 no aplica). La cookie `httpOnly` sigue como evolución futura.
 
-**Pendiente:** verificar a mano en el navegador (`pnpm run dev:mock`) que recargar pide login y que no hay `ai27.sesion` en Application > Local Storage.
+**Verificación:** `typecheck`, `lint`, `vitest` (425 pruebas) y `test:e2e` (108 en verde, 12 omitidas que ya lo estaban: `panel.spec.ts` y la bitácora de `journey.spec.ts`) en verde. `format:check` marca `CHANGELOG.md` y `src/mocks/handlers.ts`, que ya fallaban en `pf-wfc-d`. En `dev:mock`, con un navegador automatizado: tras iniciar sesión `localStorage` queda vacío; recargar lleva a `/login`; una `ai27.sesion` sembrada se borra al recargar y no abre sesión.
 
 **Archivos modificados:**
 

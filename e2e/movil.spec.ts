@@ -39,6 +39,9 @@ test.describe('móvil · barra lateral', () => {
     await login(page);
     await goTo(page, '/viajes/viaje-1');
     await expect(page.getByRole('region', { name: 'Seguimiento' })).toBeVisible();
+    // La navegación lleva el foco al título (ScreenAccessibility); si llega después de
+    // abrir el menú, Escape ya no lo devuelve al botón.
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 
     const menu = page.getByRole('button', { name: 'Abrir menú de navegación' });
     await menu.click();
