@@ -22,7 +22,6 @@
 **Pendiente:**
 
 - Producto: textos exactos de los avisos y de cancelar sin pago y con pago; nombres de los hitos del cliente en la etapa de cotización (DEC-148 #32); si el motivo de cancelar debe ser obligatorio (el contrato lo deja opcional, pendiente de confirmación).
-- El contrato no documenta el `409` de `cancelarSolicitud`; el portal ya lo maneja.
 - `tracer.57` queda para cuando la política de edad mínima lo permita.
 - Operador (nombre y teléfono) en la solicitud: la HU lo menciona y el contrato no lo tiene.
 

@@ -105,8 +105,8 @@ export async function rechazarCotizacion(id: string, motivo?: string): Promise<S
  * `PAGADO`; deja la solicitud en `CANCELADO_POR_CLIENTE`, con `marca_penalizacion` si estaba
  * `PAGADO`. Argos solo marca: no calcula el monto de la penalización.
  *
- * El contrato no documenta el `409` de esta operación, pero puede responderlo (p. ej. si la
- * solicitud ya cambió de estado): la pantalla lo trata como un conflicto, no como una falla.
+ * El contrato documenta el `409` (`SolicitudTransicionNoPermitida`, `codigo`
+ * `transicion_no_permitida`): la pantalla lo trata como conflicto y relee la solicitud, no como falla.
  */
 export async function cancelarSolicitud(id: string, motivo?: string): Promise<Solicitud> {
   return api.post<Solicitud>(
