@@ -774,7 +774,7 @@ export function panelWire(): Json {
         folio: 'AI27-000103',
         origen: 'Monterrey · Apodaca',
         destino: 'Saltillo · Derramadero',
-        estado: 'SOLICITADO',
+        estado: 'APROBADO',
         condiciones_activas: [],
         // Nunca hubo ETA. No es lo mismo que no poder calcularlo ahora.
         eta: null,
