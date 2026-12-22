@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 2026:12:22 14:40
+
+**Resumen:** Prueba e2e de la captura sin enviar: modal al salir y aviso en el login cuando la sesión se corta con datos capturados.
+**Cambios:**
+
+- `e2e/captura-pendiente.spec.ts`: «Seguir aquí» conserva lo escrito, «Salir y descartar» continúa, y un corte de sesión con el motivo de cancelar escrito lleva al login con «La información capturada no se envió».
+- Mock: `GET /viajes/{id}` responde 401 con sesión cortada, igual que el listado, para que el polling del detalle vea el corte.
+  **Verificación:** `test:e2e` completo y `vitest` en verde.
+  **Archivos modificados:** `e2e/captura-pendiente.spec.ts`, `src/mocks/handlers.ts`, `CHANGELOG.md`
+
 ## 2026:12:22 14:10
 
 **Resumen:** Portal cliente: confirmar antes de salir con datos sin enviar y avisar en el login que la captura no se envió cuando la sesión se corta (ticket «[Cliente] Sesión vencida o salida de pantalla: no perder lo capturado»).
