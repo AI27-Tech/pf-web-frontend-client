@@ -186,8 +186,15 @@ export const handlers = [
     return HttpResponse.json(solicitudCreadaWire(body), { status: 201 });
   }),
 
-  http.get('*/api/v1/viajes/:viajeId', async ({ params }) => {
+  http.get('*/api/v1/viajes/:viajeId', async ({ params, request }) => {
     await delay(LATENCY_MS);
+    // Igual que el listado: el polling del detalle debe ver el corte de sesión.
+    if (sesionCortada(request)) {
+      return HttpResponse.json(
+        { codigo: 'no_autorizado', mensaje: 'Sesión finalizada' },
+        { status: 401 },
+      );
+    }
     const detalle = viajeDetalleWire[String(params.viajeId)];
     if (detalle === undefined) {
       return HttpResponse.json(

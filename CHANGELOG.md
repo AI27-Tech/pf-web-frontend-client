@@ -1,5 +1,45 @@
 # CHANGELOG
 
+## 2026:12:22 15:20
+
+**Resumen:** El aviso de sesión finalizada se muestra una sola vez: el login lo lee al montar y retira `motivo` y `capturaPerdida` de la URL, así que recargar no lo repite (corrección pedida por el Lead antes del PR).
+**Cambios:**
+
+- `login.tsx`: el aviso se guarda en estado al montar y la URL se reemplaza conservando solo `redirect`.
+- e2e: el corte con captura comprueba que el aviso sale de la URL y no vuelve al recargar; `session-cut.spec.ts` ya no espera `motivo` en la URL.
+- Decisiones del Lead y Producto/Diseño: se quedan las cuatro pantallas, se conserva la regla de «tiene datos» y se aprueban los textos implementados. El borrador local sigue pendiente de Producto y Seguridad.
+  **Verificación:** `typecheck`, `lint`, `vitest` y `test:e2e` en verde.
+  **Archivos modificados:** `src/routes/(auth)/login.tsx`, `e2e/captura-pendiente.spec.ts`, `e2e/session-cut.spec.ts`, `CHANGELOG.md`
+
+## 2026:12:22 14:40
+
+**Resumen:** Prueba e2e de la captura sin enviar: modal al salir y aviso en el login cuando la sesión se corta con datos capturados.
+**Cambios:**
+
+- `e2e/captura-pendiente.spec.ts`: «Seguir aquí» conserva lo escrito, «Salir y descartar» continúa, y un corte de sesión con el motivo de cancelar escrito lleva al login con «La información capturada no se envió».
+- Mock: `GET /viajes/{id}` responde 401 con sesión cortada, igual que el listado, para que el polling del detalle vea el corte.
+  **Verificación:** `test:e2e` completo y `vitest` en verde.
+  **Archivos modificados:** `e2e/captura-pendiente.spec.ts`, `src/mocks/handlers.ts`, `CHANGELOG.md`
+
+## 2026:12:22 14:10
+
+**Resumen:** Portal cliente: confirmar antes de salir con datos sin enviar y avisar en el login que la captura no se envió cuando la sesión se corta (ticket «[Cliente] Sesión vencida o salida de pantalla: no perder lo capturado»).
+**Cambios:**
+
+- Nuevo GuardaCaptura en la raíz: con captura pendiente pide confirmar el cambio de pantalla (useBlocker) y el cierre o recarga de la pestaña (`beforeunload`). Una pantalla sin cambios, un cambio solo de parámetros y la salida sin sesión no piden confirmación.
+- Nuevo useCapturaPendiente (src/lib/capturaPendiente.ts): registro en memoria de las pantallas con datos sin enviar. No guarda nada en el navegador.
+- Pantallas registradas: Solicitar servicio (cualquier campo capturado, hasta crear la solicitud), motivo de cancelar, nota de emergencia y mensaje de la conversación.
+- Al cortarse la sesión con captura pendiente, SessionContext manda capturaPerdida al login y el aviso dice «La información capturada no se envió». Se quita el aviso duplicado de NuevaSolicitudForm, que la navegación desmontaba.
+- Pruebas: `tests/layout/GuardaCaptura.test.tsx` (4 casos).
+  **Verificación:** `typecheck`, `lint` y `vitest` (393 pruebas) en verde. Sin probar en navegador ni con `test:e2e`.
+  **Pendiente:**
+- Borrador local para restaurar tras volver a iniciar sesión: decide Producto y Seguridad; fuera de alcance.
+- Validar con Producto la lista de pantallas con captura (propuesta de la tarjeta).
+  **Archivos modificados:**
+- `src/app/shell/GuardaCaptura.tsx`, `src/lib/capturaPendiente.ts`, `src/routes/__root.tsx`, `src/routes/(auth)/login.tsx`, `src/context/SessionContext.tsx`
+- `src/features/viajes/NuevaSolicitudForm.tsx`, `src/features/viajes/CancelarServicioAccion.tsx`, `src/features/viajes/ActivarEmergenciaAccion.tsx`, `src/features/conversacion/ConversacionPanel.tsx`
+- `tests/layout/GuardaCaptura.test.tsx`
+
 ## 2026:12:21 17:48
 
 **Resumen:** El README se actualiza al estado real de `pf-wfc-d`. Sin cambio de código.
@@ -9,6 +49,7 @@
 - Describe las pantallas reales (Historial, Solicitar servicio, Detalle), el transporte por HTTP con polling de 15 s, la solicitud que origina el viaje (DEC-148), el seguimiento en vivo aislado en `prototipos-v2/` y las piezas de `src/_desconectado/`.
 - Corrige stack (`@ai27-tech/ui` 0.3.0-beta.3, contratos `tracer.49`), variables de entorno, CI, superficie de `bff`, sesión y tabla de pruebas.
   **Archivos modificados:** `README.md`, `CHANGELOG.md`
+
 ## 2026:12:21 17:30
 
 **Resumen:** Error junto a cada campo y foco al fallar el envío en el login, e indicación accesible de lo que falta en Solicitar servicio y Cancelar servicio (ticket «Portal del cliente: error junto a cada campo y foco al fallar el envío», decisiones del Lead Q1 a Q6).
