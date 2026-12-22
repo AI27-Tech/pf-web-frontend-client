@@ -22,6 +22,20 @@ test.describe('sesion', () => {
     ).toBeVisible();
   });
 
+  test('recargar pide iniciar sesión y borra la sesión guardada por versiones anteriores (DEC-162)', async ({
+    page,
+  }) => {
+    await login(page);
+    // Una sesión guardada por una versión anterior debe borrarse al recargar, no leerse.
+    await page.evaluate(() => localStorage.setItem('ai27.sesion', '{}'));
+
+    await page.reload();
+
+    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('ai27.sesion'))).toBeNull();
+  });
+
   test('credenciales incorrectas se reportan como credenciales, no como otra cosa', async ({
     page,
   }) => {
