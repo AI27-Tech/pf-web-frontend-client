@@ -13,6 +13,7 @@ import {
 } from '@ai27-tech/ui';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { isApiError } from '@/lib/api/errors';
+import { useCapturaPendiente } from '@/lib/capturaPendiente';
 import { aMensajeLibreria, esMensajePropio, razonSoloLectura } from './mensajeria';
 import { useConversacion } from './useConversacion';
 
@@ -26,6 +27,7 @@ export function ConversacionPanel({ viajeId }: { readonly viajeId: string }) {
   const { conversacion, mensajes, enviar, cargarMasAntiguos } = useConversacion(viajeId);
 
   const [borrador, setBorrador] = useState('');
+  useCapturaPendiente(borrador.trim() !== '');
   const [intento, setIntento] = useState<Intento | null>(null);
   // `hayMas` arranca indefinido: tras la primera carga, si el servidor dijo que hay más
   // historia hacia atrás, se ofrece "Cargar mensajes anteriores". Al agotarse, se oculta.

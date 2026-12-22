@@ -14,7 +14,7 @@
  * regla de zona (DEC-167 #10 a #12).
  */
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import {
   Alert,
@@ -40,7 +40,7 @@ import { CircleCheck, MapPin } from 'lucide-react';
 import { crearSolicitud } from '@/lib/api/solicitudes';
 import type { CrearSolicitudEntrada } from '@/lib/contracts';
 import { isApiError } from '@/lib/api/errors';
-import { onCut } from '@/lib/api/sessionCut';
+import { useCapturaPendiente } from '@/lib/capturaPendiente';
 import { resolverFechaHora } from './fechaHora';
 import { moverElemento, nuevoDestinoIntermedio, type DestinoIntermedio } from './ordenDestinos';
 import { SolicitudVistaPrevia } from './SolicitudVistaPrevia';
@@ -101,9 +101,18 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [creado, setCreado] = useState<{ id: string } | null>(null);
-  const [avisoSesionFinalizada, setAvisoSesionFinalizada] = useState(false);
-
-  useEffect(() => onCut(() => setAvisoSesionFinalizada(true)), []);
+  // Con datos sin enviar se pide confirmar al salir y el login avisa si la sesión se corta.
+  useCapturaPendiente(
+    creado === null &&
+      (origen !== '' ||
+        destino !== '' ||
+        paradas.length > 0 ||
+        tipoServicio !== '' ||
+        tipoEscolta !== '' ||
+        conSobreescolta ||
+        fecha !== '' ||
+        hora !== ''),
+  );
 
   const conParadas = paradas.length > 0;
 
@@ -268,12 +277,6 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
               onSubmit={(event) => void onSubmit(event)}
               noValidate
             >
-              {avisoSesionFinalizada && (
-                <Alert variant="warning">
-                  Tu sesión finalizó. La información capturada no se envió.
-                </Alert>
-              )}
-
               <FormSection title="Ruta">
                 <FormField label="Origen" required>
                   <Input

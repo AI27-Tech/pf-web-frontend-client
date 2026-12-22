@@ -6,18 +6,21 @@ import screenBg from '@/app/assets/login/screen-bg.png';
 type LoginSearch = {
   redirect?: string;
   motivo?: 'sesion_finalizada';
+  /** La sesión se cortó con datos sin enviar. */
+  capturaPerdida?: true;
 };
 
 export const Route = createFileRoute('/(auth)/login')({
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
     ...(typeof search['redirect'] === 'string' ? { redirect: search['redirect'] } : {}),
     ...(search['motivo'] === 'sesion_finalizada' ? { motivo: 'sesion_finalizada' } : {}),
+    ...(search['capturaPerdida'] === true ? { capturaPerdida: true } : {}),
   }),
   component: LoginPage,
 });
 
 function LoginPage() {
-  const { redirect, motivo } = Route.useSearch();
+  const { redirect, motivo, capturaPerdida } = Route.useSearch();
 
   return (
     <main id="contenido" className="flex min-h-dvh flex-col md:flex-row">
@@ -55,7 +58,11 @@ function LoginPage() {
             <ToastContainer position="top-right">
               <Toast
                 variant="info"
-                title="Tu sesión finalizó. Inicia sesión de nuevo para continuar."
+                title={
+                  capturaPerdida === true
+                    ? 'Tu sesión finalizó. La información capturada no se envió. Inicia sesión de nuevo para continuar.'
+                    : 'Tu sesión finalizó. Inicia sesión de nuevo para continuar.'
+                }
               />
             </ToastContainer>
           )}
