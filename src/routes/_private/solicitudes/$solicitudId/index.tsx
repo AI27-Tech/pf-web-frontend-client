@@ -2,6 +2,7 @@ import { Navigate, createFileRoute, redirect } from '@tanstack/react-router';
 import { obtenerSolicitud } from '@/lib/api/solicitudes';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { validarFiltroEstado } from '@/features/viajes/filtroEstado';
+import { ResponderSolicitudAccion } from '@/features/solicitudes/ResponderSolicitudAccion';
 import { SolicitudDetailSection } from '@/features/solicitudes/SolicitudDetailSection';
 import { useSolicitud } from '@/features/solicitudes/useSolicitud';
 /*
@@ -31,5 +32,11 @@ function SolicitudDetailPage() {
   if (solicitud.estado === 'APROBADO') {
     return <Navigate to="/viajes/$viajeId" params={{ viajeId: solicitud.id }} replace />;
   }
-  return <SolicitudDetailSection solicitud={solicitud} estadoHistorial={estado} />;
+  return (
+    <SolicitudDetailSection
+      solicitud={solicitud}
+      estadoHistorial={estado}
+      acciones={<ResponderSolicitudAccion solicitudId={solicitud.id} estado={solicitud.estado} />}
+    />
+  );
 }

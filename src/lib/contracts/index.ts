@@ -57,6 +57,7 @@ export type {
   CrearSolicitudEntrada,
   Solicitud,
   Cotizacion,
+  AccionClienteEntrada,
   TransicionEntrada,
   EmergenciaCliente,
   EmergenciasCliente,

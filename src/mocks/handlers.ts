@@ -33,6 +33,7 @@ import {
   viajesProvisionalWire,
   viajesWire,
   type MensajeClienteWireMock,
+  type SolicitudWire,
 } from './data';
 
 /**
@@ -52,6 +53,37 @@ function sesionCortada(request: Request): boolean {
  * barra de carga alcancen a pintarse; con menos, la pantalla llega antes de que aparezcan.
  */
 const LATENCY_MS = 900;
+
+/**
+ * Aplica una acción del cliente a una solicitud del mock. Cancelar estando `PAGADO` deja la marca
+ * de penalización, igual que el contrato; los avisos se apagan porque ya no se cumplen.
+ */
+function responderSolicitud(
+  id: string,
+  desde: readonly SolicitudWire['estado'][],
+  hacia: SolicitudWire['estado'],
+) {
+  const solicitud = solicitudesWire.find((s) => s.id === id);
+  if (solicitud === undefined) {
+    return HttpResponse.json(
+      { codigo: 'no_encontrado', mensaje: 'no encontrado' },
+      { status: 404 },
+    );
+  }
+  if (!desde.includes(solicitud.estado)) {
+    return HttpResponse.json(
+      {
+        codigo: 'transicion_no_permitida',
+        mensaje: 'La solicitud ya no puede cambiar a ese estado.',
+      },
+      { status: 409 },
+    );
+  }
+  solicitud.marca_penalizacion = solicitud.estado === 'PAGADO';
+  solicitud.estado = hacia;
+  solicitud.avisos = [];
+  return HttpResponse.json(solicitud);
+}
 
 export const handlers = [
   // --- Sesion -------------------------------------------------------------------
@@ -198,6 +230,20 @@ export const handlers = [
       );
     }
     return HttpResponse.json(solicitud);
+  }),
+  // Responder la cotización (E10-HU-036). Solo `COTIZADO` se rechaza; `SOLICITADO`, `COTIZADO`
+  // y `PAGADO` se cancelan. Fuera de eso, 409 `transicion_no_permitida`. El motivo es opcional.
+  http.post('*/api/v1/solicitudes/:solicitudId/rechazo-cotizacion', async ({ params }) => {
+    await delay(LATENCY_MS);
+    return responderSolicitud(String(params.solicitudId), ['COTIZADO'], 'RECHAZADO_POR_CLIENTE');
+  }),
+  http.post('*/api/v1/solicitudes/:solicitudId/cancelacion', async ({ params }) => {
+    await delay(LATENCY_MS);
+    return responderSolicitud(
+      String(params.solicitudId),
+      ['SOLICITADO', 'COTIZADO', 'PAGADO'],
+      'CANCELADO_POR_CLIENTE',
+    );
   }),
   http.get('*/api/v1/viajes/:viajeId', async ({ params }) => {
     await delay(LATENCY_MS);

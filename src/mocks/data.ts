@@ -47,7 +47,7 @@ export function sesionWire(): components['schemas']['Sesion'] {
   };
 }
 
-type SolicitudWire = components['schemas']['Solicitud'];
+export type SolicitudWire = components['schemas']['Solicitud'];
 
 /**
  * Una solicitud en FORMA DE CONTRATO. Tipada contra el `Solicitud` generado (tracer.45+): si el
@@ -98,6 +98,7 @@ function cotizacionWire(dias: number): NonNullable<SolicitudWire['cotizacion']> 
     version: 1,
     monto: '18500.00',
     moneda: 'MXN',
+    notas: 'Incluye casetas y seguro de la unidad.',
     notas: 'Incluye casetas y seguro de la unidad.',
     fecha_hora_servicio: '2026-12-15T15:00:00Z',
     entregada_en: '2026-12-01T16:00:00Z',
