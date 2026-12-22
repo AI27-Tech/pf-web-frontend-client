@@ -85,7 +85,7 @@ test.describe('cotización · detalle de la solicitud', () => {
     await expect(page.getByRole('button', { name: 'Cancelar solicitud' })).toHaveCount(0);
   });
 
-  test('cancelar con pago hecho avisa de la penalización del 50 % antes de confirmar', async ({
+  test('cancelar con pago hecho avisa de la penalización del 50% antes de confirmar', async ({
     page,
   }) => {
     await login(page);
@@ -94,7 +94,7 @@ test.describe('cotización · detalle de la solicitud', () => {
 
     await page.getByRole('button', { name: 'Cancelar solicitud' }).click();
     const dialogo = page.getByRole('dialog');
-    await expect(dialogo.getByText(/penalización del 50 %/)).toBeVisible();
+    await expect(dialogo.getByText(/penalización del 50%/)).toBeVisible();
     await dialogo.getByRole('button', { name: 'Confirmar cancelación' }).click();
 
     await expect(dialogo).toBeHidden();
@@ -106,7 +106,7 @@ test.describe('cotización · detalle de la solicitud', () => {
   }) => {
     await login(page);
     await page.goto('/solicitudes/solicitud-6');
-    await expect(page.getByText('AI27 rechazó tu solicitud')).toBeVisible();
+    await expect(page.getByText('Se ha rechazado tu solicitud')).toBeVisible();
     await expect(page.getByText(/No contamos con cobertura en esa ruta/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Cancelar solicitud' })).toHaveCount(0);
   });

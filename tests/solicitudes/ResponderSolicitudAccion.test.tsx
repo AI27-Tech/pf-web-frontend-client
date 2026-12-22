@@ -63,10 +63,10 @@ describe('ResponderSolicitudAccion — qué se ofrece', () => {
 });
 
 describe('ResponderSolicitudAccion — aviso al cancelar', () => {
-  it('con pago hecho avisa de la penalización del 50 % antes de confirmar', async () => {
+  it('con pago hecho avisa de la penalización del 50% antes de confirmar', async () => {
     montar('PAGADO');
     await userEvent.click(boton('Cancelar solicitud')!);
-    expect(await screen.findByText(/penalización del 50 %/)).toBeInTheDocument();
+    expect(await screen.findByText(/penalización del 50%/)).toBeInTheDocument();
   });
 
   it.each(['SOLICITADO', 'COTIZADO'] as const)('en %s dice que no cuesta', async (estado) => {
