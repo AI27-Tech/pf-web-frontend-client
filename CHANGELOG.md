@@ -26,12 +26,12 @@
 **Resumen:** Portal cliente: confirmar antes de salir con datos sin enviar y avisar en el login que la captura no se envió cuando la sesión se corta (ticket «[Cliente] Sesión vencida o salida de pantalla: no perder lo capturado»).
 **Cambios:**
 
-- Nuevo GuardaCaptura en la raíz: con captura pendiente pide confirmar el cambio de pantalla (useBlocker) y el cierre o recarga de la pestaña (eforeunload). Una pantalla sin cambios, un cambio solo de parámetros y la salida sin sesión no piden confirmación.
+- Nuevo GuardaCaptura en la raíz: con captura pendiente pide confirmar el cambio de pantalla (useBlocker) y el cierre o recarga de la pestaña (`beforeunload`). Una pantalla sin cambios, un cambio solo de parámetros y la salida sin sesión no piden confirmación.
 - Nuevo useCapturaPendiente (src/lib/capturaPendiente.ts): registro en memoria de las pantallas con datos sin enviar. No guarda nada en el navegador.
 - Pantallas registradas: Solicitar servicio (cualquier campo capturado, hasta crear la solicitud), motivo de cancelar, nota de emergencia y mensaje de la conversación.
 - Al cortarse la sesión con captura pendiente, SessionContext manda capturaPerdida al login y el aviso dice «La información capturada no se envió». Se quita el aviso duplicado de NuevaSolicitudForm, que la navegación desmontaba.
-- Pruebas: ests/layout/GuardaCaptura.test.tsx (4 casos).
-  **Verificación:** ypecheck, lint y itest (393 pruebas) en verde. Sin probar en navegador ni con est:e2e.
+- Pruebas: `tests/layout/GuardaCaptura.test.tsx` (4 casos).
+  **Verificación:** `typecheck`, `lint` y `vitest` (393 pruebas) en verde. Sin probar en navegador ni con `test:e2e`.
   **Pendiente:**
 - Borrador local para restaurar tras volver a iniciar sesión: decide Producto y Seguridad; fuera de alcance.
 - Validar con Producto la lista de pantallas con captura (propuesta de la tarjeta).
