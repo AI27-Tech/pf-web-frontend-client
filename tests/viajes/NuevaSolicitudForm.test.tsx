@@ -167,6 +167,63 @@ describe('NuevaSolicitudForm · envío deshabilitado', () => {
   });
 });
 
+describe('NuevaSolicitudForm · indicación de lo que falta', () => {
+  /** La indicación es la descripción accesible del botón de envío. */
+  const indicacion = (): string => botonEnviar().getAttribute('aria-describedby') ?? '';
+  const textoIndicacion = (): string =>
+    indicacion()
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' ');
+
+  it('al inicio lista el origen y el destino', async () => {
+    await montar();
+    expect(screen.getByText('Escribe el origen')).toBeVisible();
+    expect(screen.getByText('Escribe el destino')).toBeVisible();
+  });
+
+  it('el botón sigue deshabilitado y apunta a la indicación', async () => {
+    await montar();
+    expect(botonEnviar()).toBeDisabled();
+    expect(botonEnviar()).toHaveAccessibleDescription(/Escribe el origen/);
+    expect(textoIndicacion()).toContain('Escribe el destino');
+  });
+
+  it('nombra el destino intermedio vacío por su número', async () => {
+    const user = userEvent.setup();
+    await montar();
+    await user.type(campo('Origen'), 'CDMX');
+    await user.type(campo('Destino final'), 'Laredo, US');
+    await user.click(screen.getByRole('switch', { name: 'Seguimiento con múltiples destinos' }));
+
+    expect(screen.getByText('Escribe el destino 1')).toBeVisible();
+    expect(screen.queryByText('Escribe el origen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Escribe el destino')).not.toBeInTheDocument();
+  });
+
+  it('incluye el aviso de hora a medias', async () => {
+    const user = userEvent.setup();
+    await montar();
+    await user.type(campo('Origen'), 'CDMX');
+    await user.type(campo('Destino final'), 'Monterrey');
+    await escribirFecha(user, FECHA_TEXTO);
+
+    expect(textoIndicacion()).toContain('Indica también la hora.');
+  });
+
+  it('desaparece cuando no falta nada y el botón ya no la apunta', async () => {
+    const user = userEvent.setup();
+    await montar();
+    await user.type(campo('Origen'), 'CDMX');
+    await user.type(campo('Destino final'), 'Monterrey');
+
+    expect(botonEnviar()).toBeEnabled();
+    expect(botonEnviar()).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByText('Escribe el origen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Escribe el destino')).not.toBeInTheDocument();
+  });
+});
+
 describe('NuevaSolicitudForm · paradas múltiples', () => {
   it('agrega y quita paradas una por una; solo las paradas se numeran', async () => {
     const user = userEvent.setup();
@@ -545,7 +602,8 @@ describe('NuevaSolicitudForm · fecha y hora', () => {
     await llenarRuta(user);
     await escribirFecha(user, FECHA_TEXTO);
     expect(botonEnviar()).toBeDisabled();
-    expect(screen.getByText('Indica también la hora.')).toBeInTheDocument();
+    // El aviso sale bajo el campo y en la indicación previa al botón.
+    expect(screen.getAllByText('Indica también la hora.')).toHaveLength(2);
     await escribirHora(user, HORA_DIGITOS, 'a');
     expect(botonEnviar()).toBeEnabled();
     expect(screen.queryByText('Indica también la hora.')).not.toBeInTheDocument();
@@ -557,7 +615,7 @@ describe('NuevaSolicitudForm · fecha y hora', () => {
     await llenarRuta(user);
     await escribirHora(user, HORA_DIGITOS, 'a');
     expect(botonEnviar()).toBeDisabled();
-    expect(screen.getByText('Indica también la fecha.')).toBeInTheDocument();
+    expect(screen.getAllByText('Indica también la fecha.')).toHaveLength(2);
   });
 
   it('una fecha que no existe (31/02/2026) no se acepta: el campo queda vacío', async () => {

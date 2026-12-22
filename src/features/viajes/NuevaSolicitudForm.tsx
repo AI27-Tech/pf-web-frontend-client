@@ -83,6 +83,9 @@ const ID_FORMULARIO = 'form-nueva-solicitud';
 
 const SIN_ELEGIR = 'Selecciona un tipo';
 
+/** Id de la indicación de lo que falta. */
+const ID_FALTANTES = 'solicitud-faltantes';
+
 export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: boolean }) {
   const navigate = useNavigate();
 
@@ -155,6 +158,17 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
     destino.trim() !== '' &&
     paradas.every((p) => p.nombre.trim() !== '') &&
     fechaHoraAceptable;
+
+  const faltantes: string[] = [
+    ...(origen.trim() === '' ? ['Escribe el origen'] : []),
+    ...paradas.flatMap((parada, indice) =>
+      parada.nombre.trim() === '' ? [`Escribe el destino ${indice + 1}`] : [],
+    ),
+    ...(destino.trim() === '' ? ['Escribe el destino'] : []),
+    ...(errorFecha !== undefined ? [errorFecha] : []),
+    ...(errorHora !== undefined ? [errorHora] : []),
+  ];
+  const mostrarFaltantes = faltantes.length > 0 && !cargando;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -394,11 +408,20 @@ export function NuevaSolicitudForm({ cargando = false }: { readonly cargando?: b
 
           {error !== null && <Alert variant="danger">{error}</Alert>}
 
+          {mostrarFaltantes && (
+            <ul id={ID_FALTANTES} className="text-on-surface-variant m-0 list-none p-0 text-sm">
+              {faltantes.map((texto) => (
+                <li key={texto}>{texto}</li>
+              ))}
+            </ul>
+          )}
+
           <Button
             type="submit"
             form={ID_FORMULARIO}
             loading={pending}
             disabled={!puedeEnviar || cargando}
+            aria-describedby={mostrarFaltantes ? ID_FALTANTES : undefined}
             fullWidth
           >
             {pending ? 'Enviando' : 'Solicitar servicio'}
