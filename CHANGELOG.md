@@ -9,8 +9,8 @@
 - Nuevo useCapturaPendiente (src/lib/capturaPendiente.ts): registro en memoria de las pantallas con datos sin enviar. No guarda nada en el navegador.
 - Pantallas registradas: Solicitar servicio (cualquier campo capturado, hasta crear la solicitud), motivo de cancelar, nota de emergencia y mensaje de la conversación.
 - Al cortarse la sesión con captura pendiente, SessionContext manda capturaPerdida al login y el aviso dice «La información capturada no se envió». Se quita el aviso duplicado de NuevaSolicitudForm, que la navegación desmontaba.
-- Pruebas: ests/layout/GuardaCaptura.test.tsx (5 casos).
-  **Verificación:** ypecheck, lint y itest (394 pruebas) en verde. Sin probar en navegador ni con est:e2e.
+- Pruebas: ests/layout/GuardaCaptura.test.tsx (4 casos).
+  **Verificación:** ypecheck, lint y itest (393 pruebas) en verde. Sin probar en navegador ni con est:e2e.
   **Pendiente:**
 - Borrador local para restaurar tras volver a iniciar sesión: decide Producto y Seguridad; fuera de alcance.
 - Validar con Producto la lista de pantallas con captura (propuesta de la tarjeta).

@@ -1,10 +1,11 @@
 /*
- * GuardaCaptura: pide confirmar al salir de una pantalla con datos sin enviar y no
+ * GuardaCaptura: abre un modal para confirmar al salir de una pantalla con datos sin enviar y no
  * molesta cuando no hay captura, cuando no hay sesión (el corte ya avisa en el login) o
  * cuando solo cambian los parámetros de la misma pantalla.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {
   Link,
   Outlet,
@@ -50,10 +51,7 @@ async function montar(conDatos: boolean) {
 }
 
 describe('GuardaCaptura', () => {
-  const confirmar = vi.spyOn(window, 'confirm');
-
   beforeEach(() => {
-    confirmar.mockReset();
     tokenStore.set({
       sesionId: 's',
       accessToken: 'a',
@@ -63,26 +61,28 @@ describe('GuardaCaptura', () => {
   });
   afterEach(() => tokenStore.clear());
 
-  it('con datos sin enviar pide confirmar y, si el usuario cancela, se queda', async () => {
-    confirmar.mockReturnValue(false);
+  it('con datos sin enviar abre el modal y «Seguir aquí» se queda', async () => {
     const router = await montar(true);
     // La navegación bloqueada no resuelve su promesa: no se espera.
     void router.navigate({ to: '/viajes' });
-    await waitFor(() => expect(confirmar).toHaveBeenCalledTimes(1));
+    await screen.findByText('¿Salir sin enviar?');
+    await userEvent.click(screen.getByRole('button', { name: 'Seguir aquí' }));
+    await waitFor(() => expect(screen.queryByText('¿Salir sin enviar?')).toBeNull());
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('con datos sin enviar y confirmación, sale', async () => {
-    confirmar.mockReturnValue(true);
+  it('con datos sin enviar, «Salir y descartar» continúa a la pantalla', async () => {
     const router = await montar(true);
-    await act(() => router.navigate({ to: '/viajes' }));
+    void router.navigate({ to: '/viajes' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Salir y descartar' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/viajes'));
+    expect(hayCapturaPendiente()).toBe(false);
   });
 
-  it('sin cambios no pide confirmación', async () => {
+  it('sin cambios no abre el modal', async () => {
     const router = await montar(false);
     await act(() => router.navigate({ to: '/viajes' }));
-    expect(confirmar).not.toHaveBeenCalled();
+    expect(screen.queryByText('¿Salir sin enviar?')).toBeNull();
     expect(router.state.location.pathname).toBe('/viajes');
   });
 
@@ -90,16 +90,7 @@ describe('GuardaCaptura', () => {
     tokenStore.clear();
     const router = await montar(true);
     await act(() => router.navigate({ to: '/viajes' }));
-    expect(confirmar).not.toHaveBeenCalled();
+    expect(screen.queryByText('¿Salir sin enviar?')).toBeNull();
     expect(router.state.location.pathname).toBe('/viajes');
-  });
-
-  it('el registro se limpia al desmontar la pantalla', async () => {
-    const router = await montar(true);
-    expect(hayCapturaPendiente()).toBe(true);
-    confirmar.mockReturnValue(true);
-    await act(() => router.navigate({ to: '/viajes' }));
-    await waitFor(() => expect(screen.getByText('Otra')).toBeTruthy());
-    expect(hayCapturaPendiente()).toBe(false);
   });
 });
