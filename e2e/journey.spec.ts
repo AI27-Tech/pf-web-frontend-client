@@ -6,7 +6,7 @@
  */
 
 import { expect, test } from '@playwright/test';
-import { DEV_USER, login } from './support/login';
+import { DEV_USER, goTo, login } from './support/login';
 
 test.describe('sesion', () => {
   test('recorrido completo login → segundo factor → panel', async ({ page }) => {
@@ -20,6 +20,20 @@ test.describe('sesion', () => {
     await expect(
       page.getByRole('heading', { name: 'Historial de Viajes', level: 1 }),
     ).toBeVisible();
+  });
+
+  test('recargar pide iniciar sesión y borra la sesión guardada por versiones anteriores (DEC-162)', async ({
+    page,
+  }) => {
+    await login(page);
+    // Una sesión guardada por una versión anterior debe borrarse al recargar, no leerse.
+    await page.evaluate(() => localStorage.setItem('ai27.sesion', '{}'));
+
+    await page.reload();
+
+    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('ai27.sesion'))).toBeNull();
   });
 
   test('credenciales incorrectas se reportan como credenciales, no como otra cosa', async ({
@@ -70,27 +84,63 @@ test.describe('sesion', () => {
 test.describe('viajes', () => {
   test('el detalle muestra el seguimiento curado: hito, ETA e incidencias', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/viaje-2');
+    await goTo(page, '/viajes/viaje-2');
 
     // Recorte al contrato: el detalle es la vista curada `ViajeSeguimiento` (DEC-006).
     // El encabezado usa el id (ya no el folio, que no está en el contrato), y las
     // incidencias se listan por categoría curada, no por tipo interno.
     await expect(page.getByRole('heading', { name: 'Viaje viaje-2' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Incidencias' })).toBeVisible();
+    // El título de la sección de la librería no es un encabezado: la sección es una región con nombre.
+    await expect(page.getByRole('region', { name: 'Incidencias' })).toBeVisible();
     await expect(page.getByText(/Incidencia de seguridad/i)).toBeVisible();
     // El ETA de viaje-2 está marcado obsoleto.
     await expect(page.getByText('Obsoleto')).toBeVisible();
   });
 
+  test('«Detalles» muestra origen, destino y fecha del servicio de seguirViaje; el tracto va en «—»', async ({
+    page,
+  }) => {
+    await login(page);
+    await goTo(page, '/viajes/viaje-1');
+    const seguimiento = page.getByRole('region', { name: 'Seguimiento' });
+    await expect(seguimiento.getByRole('heading', { name: 'Detalles' })).toBeVisible();
+
+    await expect(seguimiento.getByText('CDMX · Vallejo')).toBeVisible({ timeout: 20_000 });
+    await expect(seguimiento.getByText('Monterrey · Apodaca')).toBeVisible();
+    await expect(seguimiento.getByText(/7 sep 2026, 2:30/)).toBeVisible();
+    await expect(seguimiento.getByText('Sin dato')).toHaveCount(1);
+    await expect(seguimiento.getByText('Hito actual')).toBeVisible();
+    await expect(seguimiento.getByText('ETA estimado')).toBeVisible();
+  });
+
+  test('abrir el detalle lee GET /viajes/{id} y no el listado GET /viajes', async ({ page }) => {
+    // Espera el listado paginado del Historial (900 ms por página) antes de medir.
+    test.slow();
+    await login(page);
+    // El Historial pide el listado por páginas: se espera a que termine para que ninguna
+    // página pendiente se cuente como lectura del detalle.
+    await page.waitForLoadState('networkidle');
+    const lecturas: string[] = [];
+    page.on('request', (peticion) => {
+      const { pathname } = new URL(peticion.url());
+      if (peticion.method() === 'GET' && /\/api\/v1\/viajes(\/|$)/.test(pathname)) {
+        lecturas.push(pathname);
+      }
+    });
+
+    await goTo(page, '/viajes/viaje-1');
+    await expect(
+      page.getByRole('region', { name: 'Seguimiento' }).getByText('CDMX · Vallejo'),
+    ).toBeVisible({ timeout: 20_000 });
+
+    expect(lecturas).toContain('/api/v1/viajes/viaje-1');
+    expect(lecturas.filter((ruta) => /\/viajes\/?$/.test(ruta))).toEqual([]);
+  });
+
   test('solicitar un servicio abre el formulario mínimo de alta', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
 
-    /*
-     * Recorte al contrato: el alta es un formulario mínimo con los campos de
-     * `CrearSolicitudEntrada` (origen, destino, tipo de servicio, fecha). El asistente
-     * rico se conservó desconectado; su recorrido vive en pruebas unitarias.
-     */
     await expect(
       page.getByRole('heading', { name: 'Solicitar nuevo servicio', level: 1 }),
     ).toBeVisible();
@@ -103,7 +153,7 @@ test.describe('viajes', () => {
   // src/_desconectado/bitacora/. Reconectar esta prueba al recrear la ruta.
   test.skip('la bitacora visible al cliente se lista', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/viaje-1/bitacora');
+    await goTo(page, '/viajes/viaje-1/bitacora');
 
     await expect(page.locator('ol li')).toHaveCount(3);
   });

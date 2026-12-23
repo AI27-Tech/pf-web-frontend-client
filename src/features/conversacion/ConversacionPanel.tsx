@@ -1,11 +1,3 @@
-/*
- * ConversacionPanel — la conversación de UN viaje, como contenido del panel lateral del
- * shell (E9-T8 / E3-HU-014, AI27-27). Solo existe en el detalle del viaje: carga únicamente
- * los mensajes de ese viaje. El panel (columna fija a la derecha, con su título y su botón de
- * cierre) lo monta y lo oculta `ViajeDetailSection`; al ocultarse, este componente se
- * desmonta (deja de consultar) y al mostrarse retoma la historia de la caché.
- */
-
 import { useMemo, useState } from 'react';
 import { MessageSquare } from 'lucide-react';
 import {
@@ -14,14 +6,16 @@ import {
   EmptyState,
   MessageComposer,
   MessageThread,
+  Skeleton,
   Stack,
   type EnviarMensajeEntrada,
   type MensajePendiente,
 } from '@ai27-tech/ui';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { isApiError } from '@/lib/api/errors';
+import { useCapturaPendiente } from '@/lib/capturaPendiente';
 import { aMensajeLibreria, esMensajePropio, razonSoloLectura } from './mensajeria';
-import { useConversacion } from './useConversacion';
+import { useConversacion, type TipoConversacion } from './useConversacion';
 
 /** Un envío en curso o fallido: lo que se pinta como mensaje pendiente. */
 interface Intento {
@@ -29,10 +23,20 @@ interface Intento {
   readonly creadoEn: string;
 }
 
-export function ConversacionPanel({ viajeId }: { readonly viajeId: string }) {
-  const { conversacion, mensajes, enviar, cargarMasAntiguos } = useConversacion(viajeId);
+/*
+ * `viajeId` es el id del ancla: del viaje o, con `tipo="solicitud"`, de la solicitud.
+ */
+export function ConversacionPanel({
+  viajeId,
+  tipo = 'viaje',
+}: {
+  readonly viajeId: string;
+  readonly tipo?: TipoConversacion;
+}) {
+  const { conversacion, mensajes, enviar, cargarMasAntiguos } = useConversacion(viajeId, tipo);
 
   const [borrador, setBorrador] = useState('');
+  useCapturaPendiente(borrador.trim() !== '');
   const [intento, setIntento] = useState<Intento | null>(null);
   // `hayMas` arranca indefinido: tras la primera carga, si el servidor dijo que hay más
   // historia hacia atrás, se ofrece "Cargar mensajes anteriores". Al agotarse, se oculta.
@@ -45,7 +49,8 @@ export function ConversacionPanel({ viajeId }: { readonly viajeId: string }) {
   );
 
   const errorDeCarga = conversacion.error ?? mensajes.error;
-  // El bff responde 404 cuando el viaje no tiene conversación.
+  // El bff responde 404 cuando aún no hay conversación. En una solicitud es lo esperado justo
+  // después de crearla: `mensajeria` la abre de forma asíncrona y el polling la recoge.
   const sinConversacion = isApiError(errorDeCarga) && errorDeCarga.kind === 'noEncontrado';
 
   // Un 409 con `codigo` de máquina `conversacion_solo_lectura` significa que la conversación
@@ -90,13 +95,20 @@ export function ConversacionPanel({ viajeId }: { readonly viajeId: string }) {
     }
   }
 
+  const cargando = conversacion.isPending || mensajes.isPending;
   const estado = conversacion.data?.estado;
   const razon = estado !== undefined ? razonSoloLectura(estado) : null;
 
   // Un solo aviso a la vez, por prioridad: carga fallida, ventana cerrada al enviar, razón.
   let aviso = null;
   if (sinConversacion) {
-    aviso = <Alert variant="info">Este viaje todavía no tiene una conversación.</Alert>;
+    aviso = (
+      <Alert variant="info">
+        {tipo === 'solicitud'
+          ? 'La conversación de esta solicitud se está preparando. Aparecerá en unos momentos.'
+          : 'Este viaje todavía no tiene una conversación.'}
+      </Alert>
+    );
   } else if (errorDeCarga !== null) {
     aviso = (
       <ErrorState
@@ -132,10 +144,11 @@ export function ConversacionPanel({ viajeId }: { readonly viajeId: string }) {
       )}
       <div className="flex min-h-0 flex-1 flex-col">
         <MessageThread
+          variant="integrated"
           mensajes={lista}
           isOwn={esMensajePropio}
           pendientes={pendientes}
-          loading={conversacion.isPending || mensajes.isPending}
+          loading={cargando}
           hayMas={hayMas !== false && lista.length > 0}
           onCargarAnteriores={() => void cargarAnteriores()}
           loadingPrevious={cargandoAnteriores}
@@ -147,14 +160,23 @@ export function ConversacionPanel({ viajeId }: { readonly viajeId: string }) {
             )
           }
         />
-        <MessageComposer
-          value={borrador}
-          onChange={setBorrador}
-          onSend={enviarEntrada}
-          sending={enviar.isPending}
-          disabled={conversacion.data === undefined}
-          {...(estado !== undefined ? { estadoConversacion: estado } : {})}
-        />
+        {cargando ? (
+          <Skeleton
+            variant="rect"
+            height="5.375rem"
+            style={{ borderRadius: 'var(--ui-radius-2xl)' }}
+          />
+        ) : (
+          <MessageComposer
+            variant="integrated"
+            value={borrador}
+            onChange={setBorrador}
+            onSend={enviarEntrada}
+            sending={enviar.isPending}
+            disabled={conversacion.data === undefined}
+            {...(estado !== undefined ? { estadoConversacion: estado } : {})}
+          />
+        )}
       </div>
     </div>
   );

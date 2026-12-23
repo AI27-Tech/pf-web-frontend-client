@@ -20,18 +20,24 @@ import type {
   EstadoViaje,
   FiltroEstado,
   Solicitud,
+  TractoResumen,
   ViajeResumen,
 } from '../contracts';
 import { esEstadoSolicitud, esEstadoViaje } from '../contracts';
 import { listSolicitudes } from './solicitudes';
 import { listViajes } from './viajes';
 
-/** Una solicitud que todavía no es viaje, en la forma mínima que pinta el historial. */
+/** Mismos nombres que los campos provisionales de `ViajeResumen`: la tabla lee igual ambas filas. */
 export interface SolicitudResumen {
   readonly tipo: 'solicitud';
   readonly id: string;
   readonly estado: EstadoSolicitud;
   readonly origen: string;
+  /** El último destino de la lista: el que cierra el servicio (DEC-013). */
+  readonly destino?: string | undefined;
+  readonly tracto?: TractoResumen | undefined;
+  readonly fecha_hora_servicio?: string | undefined;
+  readonly cotizacion: Solicitud['cotizacion'];
 }
 
 /** Fila del historial: un viaje (`ViajeResumen`, sin `tipo`) o una solicitud. */
@@ -42,11 +48,17 @@ export function esSolicitud(fila: FilaHistorial): fila is SolicitudResumen {
 }
 
 function aSolicitudResumen(solicitud: Solicitud): SolicitudResumen {
+  const tracto = solicitud.tracto ?? undefined;
   return {
     tipo: 'solicitud',
     id: solicitud.id,
     estado: solicitud.estado,
     origen: solicitud.origen,
+    destino: solicitud.destinos.at(-1)?.nombre,
+    tracto:
+      tracto === undefined ? undefined : { placas: tracto.placas, economico: tracto.economico },
+    fecha_hora_servicio: solicitud.fecha_hora_servicio ?? undefined,
+    cotizacion: solicitud.cotizacion ?? null,
   };
 }
 

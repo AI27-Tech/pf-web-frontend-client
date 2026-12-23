@@ -13,18 +13,7 @@
 
 import { Badge, type BadgeVariant } from '@ai27-tech/ui';
 import type { EstadoSolicitud } from '@/lib/contracts';
-
-/** Etiqueta legible por estado de la solicitud. */
-const labelByEstado: Readonly<Record<EstadoSolicitud, string>> = {
-  SOLICITADO: 'Solicitado',
-  COTIZADO: 'Cotizado',
-  PAGADO: 'Pagado',
-  APROBADO: 'Aprobado',
-  RECHAZADO_POR_AI27: 'Rechazado por AI27',
-  RECHAZADO_POR_CLIENTE: 'Cotización rechazada',
-  CANCELADO_POR_CLIENTE: 'Cancelado',
-  VENCIDA: 'Vencida',
-};
+import { etiquetaDeSolicitud } from './etiquetaEstado';
 
 /**
  * Estado -> señal táctica del `Badge`:
@@ -51,7 +40,7 @@ function variantForEstado(estado: EstadoSolicitud): BadgeVariant {
 export function EstadoSolicitudChip({ estado }: { readonly estado: EstadoSolicitud }) {
   return (
     <Badge variant={variantForEstado(estado)} dot pill>
-      {labelByEstado[estado]}
+      {etiquetaDeSolicitud(estado)}
     </Badge>
   );
 }

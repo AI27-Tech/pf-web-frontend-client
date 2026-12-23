@@ -7,12 +7,18 @@
  * un comando con estado de envio.
  */
 
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowRight, KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { useSession } from '@/context/SessionContext';
 import { Alert, Button, Checkbox, Form, FormField, Input } from '@ai27-tech/ui';
 import { isApiError } from '@/lib/api/errors';
+
+/** Errores por campo, mostrados bajo cada control. Solo correo y contraseña se validan. */
+interface ErroresCampo {
+  readonly usuario?: string | undefined;
+  readonly password?: string | undefined;
+}
 
 interface LoginSectionProps {
   /** Adonde volver tras autenticarse. Lo lee la RUTA y lo pasa por props. */
@@ -28,6 +34,9 @@ export function LoginSection({ redirectTo }: LoginSectionProps) {
   const [segundoFactor, setSegundoFactor] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [erroresCampo, setErroresCampo] = useState<ErroresCampo>({});
+  const usuarioRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
 
   // Estado puramente de UI: no viaja a `login()` ni afecta la autenticacion.
   const [rememberMe, setRememberMe] = useState(false);
@@ -35,6 +44,21 @@ export function LoginSection({ redirectTo }: LoginSectionProps) {
   async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setError(null);
+
+    const errores: ErroresCampo = {
+      ...(usuario.trim() === '' ? { usuario: 'Escribe tu correo' } : {}),
+      ...(password.trim() === '' ? { password: 'Escribe tu contraseña' } : {}),
+    };
+    setErroresCampo(errores);
+    if (errores.usuario !== undefined) {
+      usuarioRef.current?.focus();
+      return;
+    }
+    if (errores.password !== undefined) {
+      passwordRef.current?.focus();
+      return;
+    }
+
     setPending(true);
 
     try {
@@ -87,26 +111,34 @@ export function LoginSection({ redirectTo }: LoginSectionProps) {
 
   return (
     <Form onSubmit={(event) => void onSubmit(event)} noValidate>
-      <FormField label="Correo electrónico empresarial">
+      <FormField label="Correo electrónico empresarial" error={erroresCampo.usuario}>
         <Input
+          inputRef={usuarioRef}
           type="text"
           autoComplete="username"
           placeholder="nombre@empresa.com"
           startAdornment={<Mail aria-hidden="true" className="size-4" />}
           value={usuario}
-          onChange={(event) => setUsuario(event.target.value)}
+          onChange={(event) => {
+            setUsuario(event.target.value);
+            setErroresCampo((prev) => ({ ...prev, usuario: undefined }));
+          }}
           required
         />
       </FormField>
 
-      <FormField label="Contraseña">
+      <FormField label="Contraseña" error={erroresCampo.password}>
         <Input
+          inputRef={passwordRef}
           type="password"
           passwordToggle
           autoComplete="current-password"
           startAdornment={<Lock aria-hidden="true" className="size-4" />}
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            setErroresCampo((prev) => ({ ...prev, password: undefined }));
+          }}
           required
         />
       </FormField>

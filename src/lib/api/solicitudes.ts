@@ -11,7 +11,12 @@
  */
 
 import { api } from './client';
-import type { CrearSolicitudEntrada, EstadoSolicitud, Solicitud } from '../contracts';
+import type {
+  AccionClienteEntrada,
+  CrearSolicitudEntrada,
+  EstadoSolicitud,
+  Solicitud,
+} from '../contracts';
 
 /**
  * Crea una solicitud con la forma del contrato (`CrearSolicitudEntrada`). Nace en
@@ -64,4 +69,48 @@ export async function listSolicitudes(
     cursor = pagina.cursor_siguiente;
   } while (cursor !== null);
   return solicitudes;
+}
+
+/**
+ * Lee una solicitud de la organización del cliente (`GET /solicitudes/{id}`). Una solicitud de
+ * otra organización responde `404`, igual que una que no existe: la pantalla las trata igual.
+ */
+export async function obtenerSolicitud(id: string, signal?: AbortSignal): Promise<Solicitud> {
+  return api.get<Solicitud>(
+    `/solicitudes/${encodeURIComponent(id)}`,
+    signal !== undefined ? { signal } : {},
+  );
+}
+
+/** Cuerpo de las acciones del cliente: el `motivo` es opcional y, si está vacío, no se manda. */
+function cuerpoDeAccion(motivo: string | undefined): AccionClienteEntrada | undefined {
+  const texto = motivo?.trim() ?? '';
+  return texto === '' ? undefined : { motivo: texto };
+}
+
+/**
+ * "No acepto el precio" (`POST /solicitudes/{id}/rechazo-cotizacion`). Solo en `COTIZADO` y sin
+ * penalización; deja la solicitud en `RECHAZADO_POR_CLIENTE`. Devuelve la solicitud ya
+ * actualizada. `409` si el estado ya no lo permite.
+ */
+export async function rechazarCotizacion(id: string, motivo?: string): Promise<Solicitud> {
+  return api.post<Solicitud>(
+    `/solicitudes/${encodeURIComponent(id)}/rechazo-cotizacion`,
+    cuerpoDeAccion(motivo),
+  );
+}
+
+/**
+ * "Ya no lo necesito" (`POST /solicitudes/{id}/cancelacion`). En `SOLICITADO`, `COTIZADO` o
+ * `PAGADO`; deja la solicitud en `CANCELADO_POR_CLIENTE`, con `marca_penalizacion` si estaba
+ * `PAGADO`. Argos solo marca: no calcula el monto de la penalización.
+ *
+ * El contrato documenta el `409` (`SolicitudTransicionNoPermitida`, `codigo`
+ * `transicion_no_permitida`): la pantalla lo trata como conflicto y relee la solicitud, no como falla.
+ */
+export async function cancelarSolicitud(id: string, motivo?: string): Promise<Solicitud> {
+  return api.post<Solicitud>(
+    `/solicitudes/${encodeURIComponent(id)}/cancelacion`,
+    cuerpoDeAccion(motivo),
+  );
 }

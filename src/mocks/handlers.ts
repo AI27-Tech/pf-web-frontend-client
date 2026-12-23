@@ -23,16 +23,21 @@ import { HttpResponse, delay, http } from 'msw';
 import { EstadoViaje, puedeTransicionar } from '@/lib/contracts';
 import {
   DEV_USER,
-  tiposServicioWire,
+  conversacionesSolicitudWire,
   conversacionesWire,
+  datosViajeSeguimientoWire,
   emergenciasWire,
+  mensajesSolicitudWire,
   mensajesWire,
   sesionWire,
   solicitudCreadaWire,
   solicitudesWire,
   viajeDetalleWire,
+  viajesProvisionalWire,
   viajesWire,
+  type ConversacionWireMock,
   type MensajeClienteWireMock,
+  type SolicitudWire,
 } from './data';
 
 /**
@@ -52,6 +57,202 @@ function sesionCortada(request: Request): boolean {
  * barra de carga alcancen a pintarse; con menos, la pantalla llega antes de que aparezcan.
  */
 const LATENCY_MS = 900;
+
+/*
+ * Conversación del viaje (E9-T8 / E3-HU-014) y de la solicitud (DEC-148 #29), audiencia Cliente.
+ * Las dos tienen la misma forma y distinta ancla en la ruta, así que comparten handlers.
+ *
+ * El mock imita la PROYECCIÓN del bff: el cliente ve {viaje_id, estado, atendida} y, por
+ * mensaje, {id, secuencia, cuerpo, enviado_en, de_cliente}, nunca actor_real, rol interno,
+ * bandeja ni pool. La historia se pagina POR SECUENCIA (antes_de/despues_de), no por cursor.
+ * El envío es idempotente por client_message_id del CUERPO. Sin conversación: 404.
+ */
+function conversacionHandlers(
+  recurso: 'viajes' | 'solicitudes',
+  conversaciones: Record<string, ConversacionWireMock>,
+  mensajes: Record<string, MensajeClienteWireMock[]>,
+) {
+  return [
+    http.get(`*/api/v1/${recurso}/:id/conversacion`, async ({ params }) => {
+      await delay(LATENCY_MS);
+      const conv = conversaciones[String(params.id)];
+      if (conv === undefined) {
+        return HttpResponse.json(
+          { codigo: 'no_encontrado', mensaje: 'no encontrado' },
+          { status: 404 },
+        );
+      }
+      // Vista mínima del cliente: sin conversacion_id ni nada interno.
+      return HttpResponse.json({
+        viaje_id: conv.viaje_id,
+        estado: conv.estado,
+        atendida: conv.atendida,
+        // Cursor de dominio del bootstrap (tracer.37): secuencia del último mensaje, 0 si no hay.
+        ultima_secuencia: Math.max(0, ...(mensajes[conv.viaje_id] ?? []).map((m) => m.secuencia)),
+      });
+    }),
+
+    http.get(`*/api/v1/${recurso}/:id/conversacion/mensajes`, async ({ params, request }) => {
+      await delay(LATENCY_MS);
+      const id = String(params.id);
+      if (conversaciones[id] === undefined) {
+        return HttpResponse.json(
+          { codigo: 'no_encontrado', mensaje: 'no encontrado' },
+          { status: 404 },
+        );
+      }
+      const url = new URL(request.url);
+      const antesDe = url.searchParams.get('antes_de');
+      const despuesDe = url.searchParams.get('despues_de');
+      const limiteParam = url.searchParams.get('limite');
+      const limite = Math.min(200, Math.max(1, limiteParam === null ? 50 : Number(limiteParam)));
+
+      // Fuente ordenada por secuencia de dominio. El mock la ordena aquí para imitar al
+      // servidor; el cliente igual reordena/deduplica.
+      const todos = [...(mensajes[id] ?? [])].sort((a, b) => a.secuencia - b.secuencia);
+
+      // `antes_de` y `despues_de` son mutuamente excluyentes: `antes_de` manda si ambos.
+      let seleccion: MensajeClienteWireMock[];
+      let hayMas: boolean;
+      if (antesDe !== null) {
+        // Hacia atrás (historia): los de secuencia menor, la página más cercana al corte.
+        const menores = todos.filter((m) => m.secuencia < Number(antesDe));
+        seleccion = menores.slice(Math.max(0, menores.length - limite));
+        hayMas = menores.length > limite;
+      } else if (despuesDe !== null) {
+        // Hacia adelante (catch-up): los de secuencia mayor, en orden.
+        const mayores = todos.filter((m) => m.secuencia > Number(despuesDe));
+        seleccion = mayores.slice(0, limite);
+        hayMas = mayores.length > limite;
+      } else {
+        // Sin filtro: los más recientes (la cola de la historia).
+        seleccion = todos.slice(Math.max(0, todos.length - limite));
+        hayMas = todos.length > limite;
+      }
+
+      // Proyección a la vista cliente: se DESCARTA client_message_id.
+      return HttpResponse.json({
+        items: seleccion.map((m) => ({
+          id: m.id,
+          secuencia: m.secuencia,
+          cuerpo: m.cuerpo,
+          enviado_en: m.enviado_en,
+          de_cliente: m.de_cliente,
+        })),
+        hay_mas: hayMas,
+      });
+    }),
+
+    http.post(`*/api/v1/${recurso}/:id/conversacion/mensajes`, async ({ params, request }) => {
+      await delay(LATENCY_MS);
+      const id = String(params.id);
+      const conv = conversaciones[id];
+      if (conv === undefined) {
+        return HttpResponse.json(
+          { codigo: 'no_encontrado', mensaje: 'no encontrado' },
+          { status: 404 },
+        );
+      }
+
+      const body = (await request.json().catch(() => ({}))) as {
+        cuerpo?: string;
+        client_message_id?: string;
+      };
+      const cuerpo = (body.cuerpo ?? '').trim();
+      const clientMessageId = body.client_message_id ?? '';
+
+      // 400: el cuerpo es obligatorio (minLength 1). El client_message_id también.
+      if (cuerpo === '' || clientMessageId === '') {
+        return HttpResponse.json(
+          { codigo: 'cuerpo_requerido', mensaje: 'El mensaje no puede ir vacío.' },
+          { status: 400 },
+        );
+      }
+
+      // 409: la conversación no admite escritura (ventana vencida tras el cierre,
+      // DEC-030/DEC-041). `codigo` de máquina `conversacion_solo_lectura`.
+      if (conv.estado !== 'abierta') {
+        return HttpResponse.json(
+          {
+            codigo: 'conversacion_solo_lectura',
+            mensaje: 'La conversación no admite nuevos mensajes.',
+          },
+          { status: 409 },
+        );
+      }
+
+      const historia = (mensajes[id] ??= []);
+
+      // Idempotencia por client_message_id: reentrega del MISMO id → mensaje original (200);
+      // id nuevo → mensaje nuevo (201). Es la regla contractual del ticket.
+      const existente = historia.find((m) => m.client_message_id === clientMessageId);
+      if (existente !== undefined) {
+        return HttpResponse.json(
+          {
+            id: existente.id,
+            secuencia: existente.secuencia,
+            cuerpo: existente.cuerpo,
+            enviado_en: existente.enviado_en,
+            de_cliente: existente.de_cliente,
+          },
+          { status: 200 },
+        );
+      }
+
+      const siguienteSeq = historia.reduce((max, m) => Math.max(max, m.secuencia), 0) + 1;
+      const nuevo: MensajeClienteWireMock = {
+        id: `m-nuevo-${siguienteSeq}-${Date.now()}`,
+        secuencia: siguienteSeq,
+        cuerpo,
+        enviado_en: new Date().toISOString(),
+        de_cliente: true,
+        client_message_id: clientMessageId,
+      };
+      historia.push(nuevo);
+      return HttpResponse.json(
+        {
+          id: nuevo.id,
+          secuencia: nuevo.secuencia,
+          cuerpo: nuevo.cuerpo,
+          enviado_en: nuevo.enviado_en,
+          de_cliente: nuevo.de_cliente,
+        },
+        { status: 201 },
+      );
+    }),
+  ];
+}
+
+/**
+ * Aplica una acción del cliente a una solicitud del mock. Cancelar estando `PAGADO` deja la marca
+ * de penalización, igual que el contrato; los avisos se apagan porque ya no se cumplen.
+ */
+function responderSolicitud(
+  id: string,
+  desde: readonly SolicitudWire['estado'][],
+  hacia: SolicitudWire['estado'],
+) {
+  const solicitud = solicitudesWire.find((s) => s.id === id);
+  if (solicitud === undefined) {
+    return HttpResponse.json(
+      { codigo: 'no_encontrado', mensaje: 'no encontrado' },
+      { status: 404 },
+    );
+  }
+  if (!desde.includes(solicitud.estado)) {
+    return HttpResponse.json(
+      {
+        codigo: 'transicion_no_permitida',
+        mensaje: 'La solicitud ya no puede cambiar a ese estado.',
+      },
+      { status: 409 },
+    );
+  }
+  solicitud.marca_penalizacion = solicitud.estado === 'PAGADO';
+  solicitud.estado = hacia;
+  solicitud.avisos = [];
+  return HttpResponse.json(solicitud);
+}
 
 export const handlers = [
   // --- Sesion -------------------------------------------------------------------
@@ -137,7 +338,7 @@ export const handlers = [
     const desde = Number(url.searchParams.get('cursor') ?? '0');
     const hasta = desde + 4;
     return HttpResponse.json({
-      items: todos.slice(desde, hasta),
+      items: todos.slice(desde, hasta).map((v) => ({ ...v, ...viajesProvisionalWire[v.id] })),
       cursor_siguiente: hasta < todos.length ? String(hasta) : null,
     });
   }),
@@ -186,8 +387,43 @@ export const handlers = [
     return HttpResponse.json(solicitudCreadaWire(body), { status: 201 });
   }),
 
-  http.get('*/api/v1/viajes/:viajeId', async ({ params }) => {
+  // `obtenerSolicitud`. Un id que no está en el listado responde 404: el mock no tiene
+  // organizaciones, pero así se ve igual una solicitud ajena y una inexistente.
+  http.get('*/api/v1/solicitudes/:solicitudId', async ({ params }) => {
     await delay(LATENCY_MS);
+    const solicitud = solicitudesWire.find((s) => s.id === String(params.solicitudId));
+    if (solicitud === undefined) {
+      return HttpResponse.json(
+        { codigo: 'no_encontrado', mensaje: 'no encontrado' },
+        { status: 404 },
+      );
+    }
+    return HttpResponse.json(solicitud);
+  }),
+  // Responder la cotización (E10-HU-036). Solo `COTIZADO` se rechaza; `SOLICITADO`, `COTIZADO`
+  // y `PAGADO` se cancelan. Fuera de eso, 409 `transicion_no_permitida`. El motivo es opcional.
+  http.post('*/api/v1/solicitudes/:solicitudId/rechazo-cotizacion', async ({ params }) => {
+    await delay(LATENCY_MS);
+    return responderSolicitud(String(params.solicitudId), ['COTIZADO'], 'RECHAZADO_POR_CLIENTE');
+  }),
+  http.post('*/api/v1/solicitudes/:solicitudId/cancelacion', async ({ params }) => {
+    await delay(LATENCY_MS);
+    return responderSolicitud(
+      String(params.solicitudId),
+      ['SOLICITADO', 'COTIZADO', 'PAGADO'],
+      'CANCELADO_POR_CLIENTE',
+    );
+  }),
+
+  http.get('*/api/v1/viajes/:viajeId', async ({ params, request }) => {
+    await delay(LATENCY_MS);
+    // Igual que el listado: el polling del detalle debe ver el corte de sesión.
+    if (sesionCortada(request)) {
+      return HttpResponse.json(
+        { codigo: 'no_autorizado', mensaje: 'Sesión finalizada' },
+        { status: 401 },
+      );
+    }
     const detalle = viajeDetalleWire[String(params.viajeId)];
     if (detalle === undefined) {
       return HttpResponse.json(
@@ -195,7 +431,10 @@ export const handlers = [
         { status: 404 },
       );
     }
-    return HttpResponse.json(detalle);
+    return HttpResponse.json({
+      ...(detalle as object),
+      ...datosViajeSeguimientoWire(String(params.viajeId)),
+    });
   }),
 
   // --- Transición de estado pedida por el cliente (E1-HU-002, E9-T7) ------------
@@ -259,7 +498,7 @@ export const handlers = [
     };
 
     // 200: el ViajeSeguimiento YA actualizado (misma forma que GET). Sin segundo GET.
-    return HttpResponse.json(detalle);
+    return HttpResponse.json({ ...detalle, ...datosViajeSeguimientoWire(viajeId) });
   }),
 
   // Handler de bitácora DESCONECTADO (recorte al contrato): el contrato bff no define
@@ -330,170 +569,7 @@ export const handlers = [
     return new HttpResponse(null, { status: 201 });
   }),
 
-  // --- Catalogos ----------------------------------------------------------------
-  // `listarTiposServicio`: página por cursor (`items` + `cursor_siguiente`). El cursor del
-  // mock es el desplazamiento; el real es opaco, el portal solo lo reenvía.
-  http.get('*/api/v1/catalogos/tipos-servicio', async ({ request }) => {
-    await delay(LATENCY_MS);
-    const desde = Number(new URL(request.url).searchParams.get('cursor') ?? '0');
-    const hasta = desde + 2;
-    return HttpResponse.json({
-      items: tiposServicioWire.slice(desde, hasta),
-      cursor_siguiente: hasta < tiposServicioWire.length ? String(hasta) : null,
-    });
-  }),
-
-  // --- Conversación del viaje (E9-T8 / E3-HU-014, audiencia Cliente) ------------
-  // Una conversación POR VIAJE, anclada al viaje (nunca a un conversacion_id). El mock
-  // imita la PROYECCIÓN del bff: el cliente ve {viaje_id, estado, atendida} y, por
-  // mensaje, {id, secuencia, cuerpo, enviado_en, de_cliente} — nunca actor_real, rol
-  // interno, bandeja ni pool. La historia se pagina POR SECUENCIA (antes_de/despues_de),
-  // no por cursor. El envío es idempotente por client_message_id del CUERPO.
-  http.get('*/api/v1/viajes/:viajeId/conversacion', async ({ params }) => {
-    await delay(LATENCY_MS);
-    const conv = conversacionesWire[String(params.viajeId)];
-    if (conv === undefined) {
-      return HttpResponse.json(
-        { codigo: 'no_encontrado', mensaje: 'no encontrado' },
-        { status: 404 },
-      );
-    }
-    // Vista mínima del cliente: sin conversacion_id ni nada interno.
-    return HttpResponse.json({
-      viaje_id: conv.viaje_id,
-      estado: conv.estado,
-      atendida: conv.atendida,
-      // Cursor de dominio del bootstrap (tracer.37): secuencia del último mensaje, 0 si no hay.
-      ultima_secuencia: Math.max(0, ...(mensajesWire[conv.viaje_id] ?? []).map((m) => m.secuencia)),
-    });
-  }),
-
-  http.get('*/api/v1/viajes/:viajeId/conversacion/mensajes', async ({ params, request }) => {
-    await delay(LATENCY_MS);
-    const viajeId = String(params.viajeId);
-    if (conversacionesWire[viajeId] === undefined) {
-      return HttpResponse.json(
-        { codigo: 'no_encontrado', mensaje: 'no encontrado' },
-        { status: 404 },
-      );
-    }
-    const url = new URL(request.url);
-    const antesDe = url.searchParams.get('antes_de');
-    const despuesDe = url.searchParams.get('despues_de');
-    const limiteParam = url.searchParams.get('limite');
-    const limite = Math.min(200, Math.max(1, limiteParam === null ? 50 : Number(limiteParam)));
-
-    // Fuente ordenada por secuencia de dominio. El mock la ordena aquí para imitar al
-    // servidor; el cliente igual reordena/deduplica.
-    const todos = [...(mensajesWire[viajeId] ?? [])].sort((a, b) => a.secuencia - b.secuencia);
-
-    // `antes_de` y `despues_de` son mutuamente excluyentes: `antes_de` manda si ambos.
-    let seleccion: MensajeClienteWireMock[];
-    let hayMas: boolean;
-    if (antesDe !== null) {
-      // Hacia atrás (historia): los de secuencia menor, la página más cercana al corte.
-      const menores = todos.filter((m) => m.secuencia < Number(antesDe));
-      seleccion = menores.slice(Math.max(0, menores.length - limite));
-      hayMas = menores.length > limite;
-    } else if (despuesDe !== null) {
-      // Hacia adelante (catch-up): los de secuencia mayor, en orden.
-      const mayores = todos.filter((m) => m.secuencia > Number(despuesDe));
-      seleccion = mayores.slice(0, limite);
-      hayMas = mayores.length > limite;
-    } else {
-      // Sin filtro: los más recientes (la cola de la historia).
-      seleccion = todos.slice(Math.max(0, todos.length - limite));
-      hayMas = todos.length > limite;
-    }
-
-    // Proyección a la vista cliente: se DESCARTA client_message_id.
-    return HttpResponse.json({
-      items: seleccion.map((m) => ({
-        id: m.id,
-        secuencia: m.secuencia,
-        cuerpo: m.cuerpo,
-        enviado_en: m.enviado_en,
-        de_cliente: m.de_cliente,
-      })),
-      hay_mas: hayMas,
-    });
-  }),
-
-  http.post('*/api/v1/viajes/:viajeId/conversacion/mensajes', async ({ params, request }) => {
-    await delay(LATENCY_MS);
-    const viajeId = String(params.viajeId);
-    const conv = conversacionesWire[viajeId];
-    if (conv === undefined) {
-      return HttpResponse.json(
-        { codigo: 'no_encontrado', mensaje: 'no encontrado' },
-        { status: 404 },
-      );
-    }
-
-    const body = (await request.json().catch(() => ({}))) as {
-      cuerpo?: string;
-      client_message_id?: string;
-    };
-    const cuerpo = (body.cuerpo ?? '').trim();
-    const clientMessageId = body.client_message_id ?? '';
-
-    // 400: el cuerpo es obligatorio (minLength 1). El client_message_id también.
-    if (cuerpo === '' || clientMessageId === '') {
-      return HttpResponse.json(
-        { codigo: 'cuerpo_requerido', mensaje: 'El mensaje no puede ir vacío.' },
-        { status: 400 },
-      );
-    }
-
-    // 409: la conversación no admite escritura (ventana vencida tras el cierre,
-    // DEC-030/DEC-041). `codigo` de máquina `conversacion_solo_lectura`.
-    if (conv.estado !== 'abierta') {
-      return HttpResponse.json(
-        {
-          codigo: 'conversacion_solo_lectura',
-          mensaje: 'La conversación no admite nuevos mensajes.',
-        },
-        { status: 409 },
-      );
-    }
-
-    const historia = (mensajesWire[viajeId] ??= []);
-
-    // Idempotencia por client_message_id: reentrega del MISMO id → mensaje original (200);
-    // id nuevo → mensaje nuevo (201). Es la regla contractual del ticket.
-    const existente = historia.find((m) => m.client_message_id === clientMessageId);
-    if (existente !== undefined) {
-      return HttpResponse.json(
-        {
-          id: existente.id,
-          secuencia: existente.secuencia,
-          cuerpo: existente.cuerpo,
-          enviado_en: existente.enviado_en,
-          de_cliente: existente.de_cliente,
-        },
-        { status: 200 },
-      );
-    }
-
-    const siguienteSeq = historia.reduce((max, m) => Math.max(max, m.secuencia), 0) + 1;
-    const nuevo: MensajeClienteWireMock = {
-      id: `m-nuevo-${siguienteSeq}-${Date.now()}`,
-      secuencia: siguienteSeq,
-      cuerpo,
-      enviado_en: new Date().toISOString(),
-      de_cliente: true,
-      client_message_id: clientMessageId,
-    };
-    historia.push(nuevo);
-    return HttpResponse.json(
-      {
-        id: nuevo.id,
-        secuencia: nuevo.secuencia,
-        cuerpo: nuevo.cuerpo,
-        enviado_en: nuevo.enviado_en,
-        de_cliente: nuevo.de_cliente,
-      },
-      { status: 201 },
-    );
-  }),
+  // --- Conversación del viaje y de la solicitud (audiencia Cliente) ---------------
+  ...conversacionHandlers('viajes', conversacionesWire, mensajesWire),
+  ...conversacionHandlers('solicitudes', conversacionesSolicitudWire, mensajesSolicitudWire),
 ];

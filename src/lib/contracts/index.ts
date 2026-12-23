@@ -50,13 +50,14 @@ export type { Eta } from './eta';
 
 export type {
   ViajeResumen,
+  TractoResumen,
   ViajeSeguimiento,
   HitoCliente,
   IncidenciaCurada,
   CrearSolicitudEntrada,
   Solicitud,
-  TipoServicioCliente,
-  PaginaTiposServicio,
+  Cotizacion,
+  AccionClienteEntrada,
   TransicionEntrada,
   EmergenciaCliente,
   EmergenciasCliente,

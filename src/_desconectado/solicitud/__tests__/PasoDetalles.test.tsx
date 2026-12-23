@@ -45,7 +45,7 @@ describe('PasoDetalles', () => {
   it('elegir categoria despacha a la seccion carga', () => {
     const dispatch = renderPaso();
     fireEvent.click(screen.getByRole('button', { name: 'Categoría de la carga' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Electrónicos' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Electrónicos' }));
     expect(dispatch).toHaveBeenCalledWith({
       tipo: 'carga',
       campo: 'categoria',

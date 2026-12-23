@@ -1,28 +1,10 @@
 /*
- * "Solicitar nuevo servicio" — alta de servicio del portal (E1-HU-001, E9-T4).
- *
- * El formulario captura la forma del contrato `CrearSolicitudEntrada`
- * ({ origen, destinos:[{nombre, numero_envio?}], tipo_servicio?, fecha_hora_servicio? })
- * y crea una solicitud real (POST /solicitudes), que entra en `Solicitado`; el viaje nace
- * después, al aprobarse (ADR 38). Reglas cubiertas:
- *   - Origen y destino son obligatorios: el envío está deshabilitado hasta tenerlos.
- *   - Múltiples destinos: el interruptor "Seguimiento con múltiples destinos" permite añadir y quitar destinos
- *     1..N entre el origen y el destino final. Solo ellos se numeran y se pueden reordenar
- *     arrastrándolos; el destino final es siempre el último.
- *   - Tipo de escolta (Patrulla o Moto), fecha y hora son obligatorios; la sobreescolta es opcional.
- *
- * Los campos se localizan por su ROL y nombre accesible (`textbox`/`switch`), no por
- * `getByLabel`: el `FormField` de `@ai27-tech/ui` añade un asterisco de requerido dentro
- * del `<label>`, así que el texto del label es "Destino final*" pero el nombre accesible
- * es "Destino final". El interruptor se alterna pulsando su etiqueta (un overlay
- * estilizado intercepta el clic sobre el input nativo).
- *
- * El asistente rico de 4 pasos sigue desconectado (src/_desconectado/solicitud/); su
- * recorrido se cubre en pruebas unitarias.
+ * Alta de solicitud (E1-HU-001). Los campos se localizan por rol y no con `getByLabel`: el
+ * asterisco de requerido de `FormField` forma parte del texto del label.
  */
 
 import { expect, test, type Page } from '@playwright/test';
-import { login } from './support/login';
+import { goTo, login } from './support/login';
 
 /**
  * Elige una opción de un select por su etiqueta ("Tipo de escolta", "Tipo de sobreescolta").
@@ -31,18 +13,14 @@ import { login } from './support/login';
 async function elegirTipoEscolta(
   page: Page,
   etiqueta: 'Tipo de escolta' | 'Tipo de sobreescolta',
-  opcion: 'Patrulla' | 'Moto',
+  opcion: 'Patrulla',
 ): Promise<void> {
   await page.getByRole('button', { name: etiqueta }).click();
-  await page.getByRole('button', { name: opcion, exact: true }).click();
+  await page.getByRole('option', { name: opcion, exact: true }).click();
 }
 
-/**
- * Completa los obligatorios que no son la ruta: tipo de escolta, fecha y hora. Origen y
- * destino final los llena cada prueba.
- */
-async function completarObligatorios(page: Page): Promise<void> {
-  await elegirTipoEscolta(page, 'Tipo de escolta', 'Patrulla');
+/** Completa la fecha y la hora, opcionales (DEC-148 #38). Origen y destino los llena cada prueba. */
+async function completarFechaHora(page: Page): Promise<void> {
   await page.getByLabel('Fecha del servicio').fill('20/11/2026');
   await page.getByLabel('Fecha del servicio').press('Tab');
   await page.getByRole('textbox', { name: 'Horas' }).click();
@@ -62,9 +40,9 @@ test.describe('solicitud · formulario mínimo', () => {
     ).toBeVisible();
   });
 
-  test('el envío está deshabilitado mientras falte un obligatorio', async ({ page }) => {
+  test('el envío está deshabilitado mientras falte origen o destino', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
 
     const enviar = page.getByRole('button', { name: /Solicitar servicio/ });
     await expect(enviar).toBeDisabled();
@@ -73,13 +51,17 @@ test.describe('solicitud · formulario mínimo', () => {
     await page.getByRole('textbox', { name: 'Origen' }).fill('CDMX Vallejo');
     await expect(enviar).toBeDisabled();
 
-    // Origen + destino: aún faltan tipo de escolta, fecha y hora.
+    // Origen + destino bastan: escolta, fecha y hora son opcionales.
     const destino = page.getByRole('textbox', { name: 'Destino final', exact: true });
     await destino.fill('Laredo, US');
+    await expect(enviar).toBeEnabled();
+    // Fecha sin hora lo bloquea; completar la hora lo libera.
+    await page.getByLabel('Fecha del servicio').fill('20/11/2026');
+    await page.getByLabel('Fecha del servicio').press('Tab');
     await expect(enviar).toBeDisabled();
-
-    // Con tipo de escolta, fecha y hora: habilitado.
-    await completarObligatorios(page);
+    await page.getByRole('textbox', { name: 'Horas' }).click();
+    await page.keyboard.type('0930');
+    await page.keyboard.press('a');
     await expect(enviar).toBeEnabled();
 
     // Borrar el destino lo vuelve a deshabilitar.
@@ -89,7 +71,7 @@ test.describe('solicitud · formulario mínimo', () => {
 
   test('agrega y quita paradas; solo las paradas se numeran', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
 
     await page.getByText('Seguimiento con múltiples destinos').click();
     await expect(page.getByRole('textbox', { name: 'Destino 1', exact: true })).toBeVisible();
@@ -102,7 +84,7 @@ test.describe('solicitud · formulario mínimo', () => {
     await page.getByRole('button', { name: 'Agregar otro destino' }).click();
     await expect(page.getByRole('textbox', { name: 'Destino 3', exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Quitar destino 2' }).click();
+    await page.getByRole('button', { name: 'Quitar Destino 2' }).click();
     await expect(page.getByRole('textbox', { name: 'Destino 3', exact: true })).toBeHidden();
     await expect(page.getByRole('textbox', { name: 'Destino 2', exact: true })).toBeVisible();
   });
@@ -111,7 +93,7 @@ test.describe('solicitud · formulario mínimo', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
 
     await page.getByRole('textbox', { name: 'Origen' }).fill('CDMX Vallejo');
     await page.getByRole('textbox', { name: 'Destino final', exact: true }).fill('Laredo, US');
@@ -120,10 +102,18 @@ test.describe('solicitud · formulario mínimo', () => {
     await page.getByRole('button', { name: 'Agregar otro destino' }).click();
     await page.getByRole('textbox', { name: 'Destino 2', exact: true }).fill('Saltillo');
 
-    // Arrastre real del navegador: el control del Destino 2 se suelta sobre el Destino 1.
-    await page
-      .getByRole('button', { name: 'Reordenar destino 2' })
-      .dragTo(page.getByRole('textbox', { name: 'Destino 1', exact: true }));
+    // Arrastre real con el puntero: el asa del Destino 2 se lleva por encima del Destino 1.
+    const asa = await page.getByRole('button', { name: 'Reordenar Destino 2' }).boundingBox();
+    const objetivo = await page
+      .getByRole('textbox', { name: 'Destino 1', exact: true })
+      .boundingBox();
+    expect(asa).not.toBeNull();
+    expect(objetivo).not.toBeNull();
+    await page.mouse.move(asa!.x + asa!.width / 2, asa!.y + asa!.height / 2);
+    await page.mouse.down();
+    // Varios pasos: el componente sigue al puntero y calcula la posición con cada movimiento.
+    await page.mouse.move(asa!.x + asa!.width / 2, objetivo!.y + 4, { steps: 12 });
+    await page.mouse.up();
 
     await expect(page.getByRole('textbox', { name: 'Destino 1', exact: true })).toHaveValue(
       'Saltillo',
@@ -137,44 +127,51 @@ test.describe('solicitud · formulario mínimo', () => {
     );
   });
 
-  test('el teclado reordena: ↓ en el control mueve el destino y conserva el foco', async ({
-    page,
-  }) => {
+  test('el teclado reordena: espacio toma, ↓ mueve y espacio suelta', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
 
     await page.getByText('Seguimiento con múltiples destinos').click();
     await page.getByRole('textbox', { name: 'Destino 1', exact: true }).fill('Monterrey');
     await page.getByRole('button', { name: 'Agregar otro destino' }).click();
     await page.getByRole('textbox', { name: 'Destino 2', exact: true }).fill('Saltillo');
 
-    await page.getByRole('button', { name: 'Reordenar destino 1' }).focus();
+    await page.getByRole('button', { name: 'Reordenar Destino 1' }).focus();
+    await page.keyboard.press('Space');
     await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Space');
 
     await expect(page.getByRole('textbox', { name: 'Destino 1', exact: true })).toHaveValue(
       'Saltillo',
     );
-    // El mismo destino ahora es el 2 y su control sigue enfocado: se puede repetir la flecha.
-    await expect(page.getByRole('button', { name: 'Reordenar destino 2' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Reordenar Destino 2' })).toBeFocused();
   });
 
   test('elige tipo de escolta y sobreescolta, y la vista previa los muestra', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/new');
-
+    await goTo(page, '/viajes/new');
     await elegirTipoEscolta(page, 'Tipo de escolta', 'Patrulla');
-
     await page.getByText('Agregar sobreescolta').click();
-    await elegirTipoEscolta(page, 'Tipo de sobreescolta', 'Moto');
-
+    await elegirTipoEscolta(page, 'Tipo de sobreescolta', 'Patrulla');
     const vista = page.getByRole('complementary', { name: 'Vista previa de la solicitud' });
-    await expect(vista.getByText('Patrulla')).toBeVisible();
-    await expect(vista.getByText('Moto')).toBeVisible();
+    await expect(vista.getByText('Patrulla')).toHaveCount(2);
+  });
+
+  test('moto no se ofrece ni en escolta ni en sobreescolta (DEC-167 #10)', async ({ page }) => {
+    await login(page);
+    await goTo(page, '/viajes/new');
+    await page.getByRole('button', { name: 'Tipo de escolta' }).click();
+    await expect(page.getByRole('option', { name: 'Patrulla', exact: true })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'Moto', exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.getByText('Agregar sobreescolta').click();
+    await page.getByRole('button', { name: 'Tipo de sobreescolta' }).click();
+    await expect(page.getByRole('option', { name: 'Moto', exact: true })).toHaveCount(0);
   });
 
   test('el botón de envío está bajo la vista previa', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
     // El botón es posterior a la vista previa y no forma parte del formulario.
     const vista = page.getByRole('complementary', { name: 'Vista previa de la solicitud' });
     const enviar = page.getByRole('button', { name: /Solicitar servicio/ });
@@ -187,18 +184,18 @@ test.describe('solicitud · formulario mínimo', () => {
 
   test('Enter en un campo también envía', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
     await page.getByRole('textbox', { name: 'Origen' }).fill('CDMX Vallejo');
     await page.getByRole('textbox', { name: 'Destino final', exact: true }).fill('Laredo, US');
-    await completarObligatorios(page);
+    await completarFechaHora(page);
     await page.getByRole('textbox', { name: 'Destino final', exact: true }).press('Enter');
     await expect(page.getByRole('heading', { name: 'Solicitud enviada' })).toBeVisible();
   });
 
   test('la fecha se ve como AAAA Mmm DD y la hora en 12 horas', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/new');
-    await completarObligatorios(page);
+    await goTo(page, '/viajes/new');
+    await completarFechaHora(page);
     await page.getByLabel('Fecha del servicio').focus();
     await page.getByLabel('Fecha del servicio').blur();
     await expect(page.getByLabel('Fecha del servicio')).toHaveValue('2026 Nov 20');
@@ -209,7 +206,7 @@ test.describe('solicitud · formulario mínimo', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
 
     await page.getByRole('textbox', { name: 'Origen' }).fill('CDMX Vallejo');
     await page.getByRole('textbox', { name: 'Destino final', exact: true }).fill('Laredo, US');
@@ -219,9 +216,9 @@ test.describe('solicitud · formulario mínimo', () => {
     await page.getByRole('textbox', { name: 'Destino 2', exact: true }).fill('Nuevo Laredo');
     // Tipo de servicio: solo hay dos opciones fijas, Local y Foráneo.
     await page.getByRole('button', { name: 'Tipo de servicio' }).click();
-    await expect(page.getByRole('button', { name: 'Local', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Foráneo', exact: true }).click();
-    await completarObligatorios(page);
+    await expect(page.getByRole('option', { name: 'Local', exact: true })).toBeVisible();
+    await page.getByRole('option', { name: 'Foráneo', exact: true }).click();
+    await completarFechaHora(page);
 
     await page.getByRole('button', { name: /Solicitar servicio/ }).click();
 

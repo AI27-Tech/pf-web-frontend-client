@@ -115,6 +115,29 @@ describe('listHistorial — sin filtro', () => {
       id: 's-1',
       estado: 'COTIZADO',
       origen: 'CDMX',
+      destino: 'Destino',
+      tracto: undefined,
+      fecha_hora_servicio: undefined,
+      cotizacion: null,
+    });
+  });
+
+  it('el destino de la fila es el último de la lista: el que cierra el servicio (DEC-013)', async () => {
+    listSolicitudes.mockResolvedValue([
+      {
+        ...solicitud('s-1', 'SOLICITADO'),
+        destinos: [{ nombre: 'Parada' }, { nombre: 'Final' }],
+        tracto: { placas: '18-PA-4J', economico: 'T-1171', marca: 'Kenworth' },
+        fecha_hora_servicio: '2026-12-14T14:00:00Z',
+      },
+    ]);
+
+    const [fila] = await listHistorial();
+
+    expect(fila).toMatchObject({
+      destino: 'Final',
+      tracto: { placas: '18-PA-4J', economico: 'T-1171' },
+      fecha_hora_servicio: '2026-12-14T14:00:00Z',
     });
   });
 });

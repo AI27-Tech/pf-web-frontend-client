@@ -47,7 +47,7 @@ export function sesionWire(): components['schemas']['Sesion'] {
   };
 }
 
-type SolicitudWire = components['schemas']['Solicitud'];
+export type SolicitudWire = components['schemas']['Solicitud'];
 
 /**
  * Una solicitud en FORMA DE CONTRATO. Tipada contra el `Solicitud` generado (tracer.45+): si el
@@ -84,10 +84,64 @@ function solicitudWire(
  * solicitud que NO son viaje (SOLICITADO, COTIZADO, VENCIDA) y una solicitud APROBADO que
  * comparte id con `viaje-4`: el Historial la oculta porque el viaje ya es la fila (DEC-148 #3).
  */
+function vigenteEn(dias: number): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Mexico_City',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(Date.now() + dias * 86_400_000));
+}
+
+function cotizacionWire(dias: number): NonNullable<SolicitudWire['cotizacion']> {
+  return {
+    version: 1,
+    monto: '18500.00',
+    moneda: 'MXN',
+    notas: 'Incluye casetas y seguro de la unidad.',
+    fecha_hora_servicio: '2026-12-15T15:00:00Z',
+    entregada_en: '2026-12-01T16:00:00Z',
+    vigente_hasta: vigenteEn(dias),
+  };
+}
+
 export const solicitudesWire: SolicitudWire[] = [
-  solicitudWire('solicitud-1', 'SOLICITADO', 'Guadalajara · Zapopan'),
-  solicitudWire('solicitud-2', 'COTIZADO', 'Mérida · Progreso'),
-  solicitudWire('solicitud-3', 'VENCIDA', 'Chihuahua · Parque Industrial'),
+  solicitudWire('solicitud-1', 'SOLICITADO', 'Guadalajara · Zapopan', {
+    destinos: [{ nombre: 'Colima · Manzanillo' }],
+    tracto: { placas: '18-PA-4J', economico: 'T-1171' },
+    fecha_hora_servicio: '2026-12-14T14:00:00Z',
+  }),
+  solicitudWire('solicitud-2', 'COTIZADO', 'Mérida · Progreso', {
+    destinos: [{ nombre: 'Cancún · Zona Industrial' }],
+    tracto: { placas: '42-QB-8K', economico: 'T-1185' },
+    fecha_hora_servicio: '2026-12-15T15:00:00Z',
+    cotizacion: cotizacionWire(3),
+    avisos: ['cotizacion_nueva', 'por_vencer'],
+  }),
+  solicitudWire('solicitud-4', 'COTIZADO', 'Puebla · Cuautlancingo', {
+    destinos: [{ nombre: 'Veracruz · Puerto de Veracruz' }],
+    fecha_hora_servicio: '2026-12-18T13:30:00Z',
+    cotizacion: cotizacionWire(8),
+    avisos: ['cotizacion_nueva'],
+  }),
+  solicitudWire('solicitud-3', 'VENCIDA', 'Chihuahua · Parque Industrial', {
+    destinos: [{ nombre: 'Ciudad Juárez · Aduana' }],
+  }),
+  solicitudWire('solicitud-5', 'PAGADO', 'Toluca · Parque Industrial Lerma', {
+    destinos: [{ nombre: 'San Luis Potosí · Zona Industrial' }],
+    fecha_hora_servicio: '2026-12-16T14:00:00Z',
+    cotizacion: cotizacionWire(5),
+    pago: {
+      fecha_pago: '2026-12-03',
+      referencia: null,
+      confirmado_en: '2026-12-03T18:00:00Z',
+    },
+  }),
+  solicitudWire('solicitud-6', 'RECHAZADO_POR_AI27', 'Reynosa · Parque Industrial', {
+    destinos: [{ nombre: 'Monterrey · Escobedo' }],
+    motivo_rechazo: 'No contamos con cobertura en esa ruta para la fecha pedida.',
+    avisos: ['rechazo_de_ai27'],
+  }),
   solicitudWire('viaje-4', 'APROBADO', 'Querétaro · Parque Industrial Benito Juárez'),
 ];
 
@@ -116,6 +170,37 @@ export function solicitudCreadaWire(
   return solicitud;
 }
 
+/*
+ * Conversación de la SOLICITUD (DEC-148 #29): distinta de la del viaje, así que lleva sus propios
+ * mapas (el id de una solicitud aprobada es también el de su viaje). La vista del cliente es la
+ * misma. `solicitud-4` y las recién creadas no tienen conversación: `mensajeria` la crea de forma
+ * asíncrona y el bff responde 404 mientras tanto.
+ */
+export const conversacionesSolicitudWire: Record<string, ConversacionWireMock> = {
+  'solicitud-1': { viaje_id: 'solicitud-1', estado: 'abierta', atendida: false },
+  'solicitud-2': { viaje_id: 'solicitud-2', estado: 'abierta', atendida: true },
+  'solicitud-5': { viaje_id: 'solicitud-5', estado: 'abierta', atendida: false },
+};
+export const mensajesSolicitudWire: Record<string, MensajeClienteWireMock[]> = {
+  'solicitud-1': [],
+  'solicitud-2': [
+    {
+      id: 'ms-1',
+      secuencia: 1,
+      cuerpo: '¿La cotización incluye el regreso de la unidad?',
+      enviado_en: '2026-12-02T15:10:00Z',
+      de_cliente: true,
+    },
+    {
+      id: 'ms-2',
+      secuencia: 2,
+      cuerpo: 'Sí, el monto cubre ida y regreso.',
+      enviado_en: '2026-12-02T15:40:00Z',
+      de_cliente: false,
+    },
+  ],
+  'solicitud-5': [],
+};
 /** Valor JSON. Los mocks devuelven JSON crudo, no modelos de la app. */
 export type Json = string | number | boolean | null | Json[] | { readonly [key: string]: Json };
 
@@ -147,14 +232,125 @@ export const viajesWire = [
   { id: 'viaje-15', estado: 'CANCELADO_POR_CLIENTE', origen: 'Cancún · Zona Hotelera' },
 ] as const;
 
+// PROVISIONAL, brecha B1: aparte de `viajesWire` para que éste siga siendo forma de contrato.
+export const viajesProvisionalWire: Readonly<
+  Record<
+    string,
+    {
+      destino: string;
+      tracto: { placas: string; economico: string };
+      fecha_hora_servicio: string;
+    }
+  >
+> = {
+  'viaje-1': {
+    destino: 'Monterrey · Apodaca',
+    tracto: { placas: '84-AF-2K', economico: 'T-1021' },
+    fecha_hora_servicio: '2026-09-07T08:30:00Z',
+  },
+  'viaje-2': {
+    destino: 'Ciudad de México · Vallejo',
+    tracto: { placas: '71-BD-9M', economico: 'T-1034' },
+    fecha_hora_servicio: '2026-09-07T06:00:00Z',
+  },
+  'viaje-3': {
+    destino: 'Guadalajara · El Salto',
+    tracto: { placas: '52-CK-1P', economico: 'T-1040' },
+    fecha_hora_servicio: '2026-09-10T13:00:00Z',
+  },
+  'viaje-4': {
+    destino: 'Laredo · Colombia',
+    tracto: { placas: '33-DL-7R', economico: 'T-1052' },
+    fecha_hora_servicio: '2026-09-11T15:30:00Z',
+  },
+  'viaje-5': {
+    destino: 'Ciudad de México · Azcapotzalco',
+    tracto: { placas: '19-EM-4T', economico: 'T-1066' },
+    fecha_hora_servicio: '2026-09-12T09:00:00Z',
+  },
+  'viaje-6': {
+    destino: 'Veracruz · Puerto de Veracruz',
+    tracto: { placas: '66-FN-3V', economico: 'T-1071' },
+    fecha_hora_servicio: '2026-08-28T07:15:00Z',
+  },
+  'viaje-7': {
+    destino: 'Ensenada · Puerto',
+    tracto: { placas: '28-GP-6X', economico: 'T-1085' },
+    fecha_hora_servicio: '2026-08-30T11:00:00Z',
+  },
+  'viaje-8': {
+    destino: 'Toluca · Lerma',
+    tracto: { placas: '47-HQ-8Z', economico: 'T-1090' },
+    fecha_hora_servicio: '2026-08-25T05:45:00Z',
+  },
+  'viaje-9': {
+    destino: 'Nuevo Laredo · Aduana',
+    tracto: { placas: '90-IR-2B', economico: 'T-1103' },
+    fecha_hora_servicio: '2026-09-07T10:20:00Z',
+  },
+  'viaje-10': {
+    destino: 'Cancún · Zona Industrial',
+    tracto: { placas: '12-JS-5C', economico: 'T-1117' },
+    fecha_hora_servicio: '2026-09-06T16:40:00Z',
+  },
+  'viaje-11': {
+    destino: 'San Luis Potosí · Logistik',
+    tracto: { placas: '38-KT-9D', economico: 'T-1124' },
+    fecha_hora_servicio: '2026-09-08T04:30:00Z',
+  },
+  'viaje-12': {
+    destino: 'Aguascalientes · Parque Industrial',
+    tracto: { placas: '75-LU-1E', economico: 'T-1138' },
+    fecha_hora_servicio: '2026-09-08T08:00:00Z',
+  },
+  'viaje-13': {
+    destino: 'Chihuahua · Nave 4',
+    tracto: { placas: '61-MV-6F', economico: 'T-1142' },
+    fecha_hora_servicio: '2026-09-08T12:10:00Z',
+  },
+  'viaje-14': {
+    destino: 'Monterrey · Santa Catarina',
+    tracto: { placas: '24-NW-3G', economico: 'T-1156' },
+    fecha_hora_servicio: '2026-09-06T09:25:00Z',
+  },
+  'viaje-15': {
+    destino: 'Mérida · Umán',
+    tracto: { placas: '55-OX-7H', economico: 'T-1160' },
+    fecha_hora_servicio: '2026-09-02T14:00:00Z',
+  },
+};
+
+/**
+ * `origen`, `destinos` y `fecha_hora_servicio` de `ViajeSeguimiento` (tracer.59), tomados de los
+ * mismos datos del listado para que detalle e Historial no se contradigan.
+ */
+export function datosViajeSeguimientoWire(viajeId: string): Record<string, Json> {
+  const origen = viajesWire.find((v) => v.id === viajeId)?.origen;
+  const provisional = viajesProvisionalWire[viajeId];
+  return {
+    ...(origen !== undefined && { origen }),
+    ...(provisional !== undefined && {
+      destinos: [{ nombre: provisional.destino }],
+      fecha_hora_servicio: provisional.fecha_hora_servicio,
+    }),
+  };
+}
+
 export const viajeDetalleWire: Record<string, Json> = {
   // Forma de contrato `ViajeSeguimiento`: {id, hito, eta, incidencias}. Vista curada
-  // del cliente (DEC-006): sin folio/origen/destino ni tipo interno de incidencia.
+  // del cliente (DEC-006): sin folio ni tipo interno de incidencia. `origen`, `destinos` y
+  // `fecha_hora_servicio` los agrega `datosViajeSeguimientoWire` al responder.
   'viaje-1': {
     id: 'viaje-1',
     hito: { estado: 'EN_TRANSITO', etiqueta: 'En tránsito a destino' },
     eta: { valor: '2026-09-07T18:30:00Z', obsoleto: false },
-    incidencias: [],
+    incidencias: [
+      {
+        categoria: 'Retraso/desvío en ruta',
+        estado: 'en_atencion',
+        marca_tiempo: '2026-09-07T14:20:00Z',
+      },
+    ],
   },
   'viaje-2': {
     id: 'viaje-2',
@@ -644,7 +840,7 @@ export function panelWire(): Json {
         folio: 'AI27-000103',
         origen: 'Monterrey · Apodaca',
         destino: 'Saltillo · Derramadero',
-        estado: 'SOLICITADO',
+        estado: 'APROBADO',
         condiciones_activas: [],
         // Nunca hubo ETA. No es lo mismo que no poder calcularlo ahora.
         eta: null,
@@ -765,15 +961,3 @@ export const emergenciasWire: Record<string, CasoEmergenciaWireMock[]> = {
     },
   ],
 };
-
-/*
- * Tipos de servicio en la forma de `TipoServicioCliente` (`codigo` + `etiqueta`), la única
- * familia de catálogo que el `bff` sirve al cliente en V1 (E9-T4). El handler los pagina
- * de dos en dos para que el portal tenga que seguir `cursor_siguiente`, como contra el
- * `bff` real.
- */
-export const tiposServicioWire: readonly components['schemas']['TipoServicioCliente'][] = [
-  { codigo: 'monitoreo-activo', etiqueta: 'Monitoreo Activo' },
-  { codigo: 'custodia-armada', etiqueta: 'Custodia Armada' },
-  { codigo: 'localizacion-gps', etiqueta: 'Localización GPS' },
-];
