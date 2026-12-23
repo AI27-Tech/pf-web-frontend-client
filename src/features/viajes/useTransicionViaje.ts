@@ -30,6 +30,26 @@ export interface TransicionClienteVariables {
   readonly causa: string;
 }
 
+/**
+ * La respuesta de la transición no es una lectura completa: `origen`, `destinos` y
+ * `fecha_hora_servicio` pueden venir ausentes (y la fecha ausente equivale a `null`).
+ */
+export function conservarDatosConocidos(
+  previo: ViajeSeguimiento | undefined,
+  nuevo: ViajeSeguimiento,
+): ViajeSeguimiento {
+  if (previo === undefined) return nuevo;
+  const origen = nuevo.origen ?? previo.origen;
+  const destinos = nuevo.destinos ?? previo.destinos;
+  const fechaHoraServicio = nuevo.fecha_hora_servicio ?? previo.fecha_hora_servicio;
+  return {
+    ...nuevo,
+    ...(origen !== undefined && { origen }),
+    ...(destinos !== undefined && { destinos }),
+    ...(fechaHoraServicio !== undefined && { fecha_hora_servicio: fechaHoraServicio }),
+  };
+}
+
 export function useTransicionViaje(viajeId: string) {
   const queryClient = useQueryClient();
 
@@ -39,7 +59,9 @@ export function useTransicionViaje(viajeId: string) {
     onSuccess: (seguimiento: ViajeSeguimiento) => {
       // El `200` trae el viaje ya actualizado: se escribe en la caché del seguimiento
       // SIN un segundo GET. El polling de ADR 27 seguirá confirmando después.
-      queryClient.setQueryData(viajeQueryKey(viajeId), seguimiento);
+      queryClient.setQueryData<ViajeSeguimiento>(viajeQueryKey(viajeId), (previo) =>
+        conservarDatosConocidos(previo, seguimiento),
+      );
     },
   });
 }

@@ -1,6 +1,6 @@
 /*
- * Detalle del viaje para el cliente: vista curada (DEC-006). Origen, destino, tracto y fecha salen
- * del listado porque `ViajeSeguimiento` no los trae (brecha B2).
+ * Detalle del viaje para el cliente: vista curada (DEC-006). Origen, destinos y fecha del servicio
+ * salen de `ViajeSeguimiento`. El tracto no viaja ahí todavía (DEC-187): se muestra «—».
  */
 
 import type { ReactNode } from 'react';
@@ -41,9 +41,8 @@ import {
 } from './detalleLayout';
 import { EstadoViajeChip } from './EstadoViajeChip';
 import { recorridoDelViaje, type ClavePaso } from './pasosViaje';
-import { textoOSinDato, textoTracto } from './historial/formatoCeldas';
+import { textoOSinDato } from './historial/formatoCeldas';
 import { useEmergencias } from './useEmergencias';
-import { useViajeResumen } from './useViajeResumen';
 import { revelar, revelarPropio } from '@/lib/revelar';
 
 const ALTO_RECORRIDO = '7.625rem';
@@ -83,6 +82,25 @@ function EmergenciaItem({ caso }: { readonly caso: EmergenciaCliente }) {
     </Alert>
   );
 }
+
+function ValorDestinos({ destinos }: { readonly destinos: ViajeSeguimiento['destinos'] }) {
+  if (destinos === undefined || destinos.length === 0) return textoOSinDato(undefined);
+  return (
+    <Stack as="ul" gap={1}>
+      {destinos.map((destino, i) => (
+        <li key={`${destino.nombre}-${i}`}>
+          <span>{destino.nombre}</span>
+          {typeof destino.fecha_cita === 'string' && (
+            <span className="text-on-surface-variant block">
+              Cita: {formatDateTime(destino.fecha_cita)}
+            </span>
+          )}
+        </li>
+      ))}
+    </Stack>
+  );
+}
+
 function masRecientePrimero(a: EmergenciaCliente, b: EmergenciaCliente): number {
   return Date.parse(b.activada_en) - Date.parse(a.activada_en);
 }
@@ -117,19 +135,18 @@ export function ViajeDetailSection({
 
   const recorrido = hito === undefined ? null : recorridoDelViaje(hito.estado);
 
-  const resumen = useViajeResumen(viajeId);
-  const dato = resumen.data ?? undefined;
+  const fechaServicio = viaje?.fecha_hora_servicio;
 
   const datos: DescriptionListItem[] = [
-    { label: 'Origen', value: textoOSinDato(dato?.origen) },
-    { label: 'Destino', value: textoOSinDato(dato?.destino) },
-    { label: 'Tracto', value: textoOSinDato(textoTracto(dato?.tracto)) },
+    { label: 'Origen', value: textoOSinDato(viaje?.origen) },
+    { label: 'Destino', value: <ValorDestinos destinos={viaje?.destinos} /> },
+    { label: 'Tracto', value: textoOSinDato(undefined) },
     {
       label: 'Fecha del servicio',
       value: textoOSinDato(
-        dato?.fecha_hora_servicio === undefined
+        fechaServicio === undefined || fechaServicio === null
           ? undefined
-          : formatDateTime(dato.fecha_hora_servicio),
+          : formatDateTime(fechaServicio),
       ),
     },
     ...(cargando || hito?.etiqueta !== undefined

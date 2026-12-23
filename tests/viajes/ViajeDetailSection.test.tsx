@@ -19,12 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type {
-  EmergenciaCliente,
-  IncidenciaCurada,
-  ViajeResumen,
-  ViajeSeguimiento,
-} from '@/lib/contracts';
+import type { EmergenciaCliente, IncidenciaCurada, ViajeSeguimiento } from '@/lib/contracts';
 import { activarEmergencia, listEmergencias } from '@/lib/api/emergencias';
 import { listViajes } from '@/lib/api/viajes';
 import { ViajeDetailSection } from '@/features/viajes/ViajeDetailSection';
@@ -48,7 +43,7 @@ vi.mock('@/lib/api/emergencias', () => ({
   activarEmergencia: vi.fn(),
 }));
 
-// «Detalles» lee del listado (brecha B2). Por defecto no incluye el viaje: se ve «—».
+// El detalle no debe leer el listado: `listViajes` es un espía para comprobarlo.
 vi.mock('@/lib/api/viajes', async () => {
   const real = await vi.importActual<typeof import('@/lib/api/viajes')>('@/lib/api/viajes');
   return { ...real, listViajes: vi.fn().mockResolvedValue([]) };
@@ -397,12 +392,10 @@ describe('ViajeDetailSection — hito y ETA', () => {
   });
 });
 
-const RESUMEN_COMPLETO: ViajeResumen = {
-  id: 'viaje-1',
-  estado: 'EN_TRANSITO' as ViajeResumen['estado'],
+const SEGUIMIENTO_COMPLETO: ViajeSeguimiento = {
+  ...seguimientoEnEstado('EN_TRANSITO'),
   origen: 'CDMX · Vallejo',
-  destino: 'Monterrey · Apodaca',
-  tracto: { economico: 'T-1021', placas: '84-AF-2K' },
+  destinos: [{ nombre: 'Monterrey · Apodaca', fecha_cita: '2026-09-07T20:00:00Z' }],
   fecha_hora_servicio: '2026-09-07T08:30:00Z',
 };
 
@@ -410,27 +403,45 @@ describe('ViajeDetailSection — Detalles', () => {
   const tarjetaDetalles = (): HTMLElement =>
     screen.getByRole('heading', { name: 'Detalles' }).closest('[data-variant]') as HTMLElement;
 
-  it('muestra los datos de la tabla del Historial, tomados del listado, junto al hito y al ETA', async () => {
-    vi.mocked(listViajes).mockResolvedValueOnce([
-      { ...RESUMEN_COMPLETO, id: 'viaje-otro', origen: 'Otro origen' },
-      RESUMEN_COMPLETO,
-    ]);
-    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+  it('muestra origen, destinos con su cita y fecha del servicio de ViajeSeguimiento, junto al hito y al ETA', async () => {
+    await render(<ViajeDetailSection viaje={SEGUIMIENTO_COMPLETO} />);
 
     const tarjeta = tarjetaDetalles();
-    expect(await within(tarjeta).findByText('CDMX · Vallejo')).toBeInTheDocument();
+    expect(within(tarjeta).getByText('CDMX · Vallejo')).toBeInTheDocument();
     expect(within(tarjeta).getByText('Monterrey · Apodaca')).toBeInTheDocument();
-    expect(within(tarjeta).getByText('T-1021 · 84-AF-2K')).toBeInTheDocument();
-    expect(within(tarjeta).getByText(/7 sep 2026/)).toBeInTheDocument();
+    expect(within(tarjeta).getByText(/Cita: 7 sep 2026/)).toBeInTheDocument();
+    expect(within(tarjeta).getByText(/7 sep 2026, 2:30/)).toBeInTheDocument();
     expect(within(tarjeta).getByText('Hito actual')).toBeInTheDocument();
     expect(within(tarjeta).getByText('ETA estimado')).toBeInTheDocument();
-    expect(within(tarjeta).queryByText('Otro origen')).not.toBeInTheDocument();
+  });
+
+  it('con varios destinos los lista en el orden de las paradas y omite la cita ausente o null', async () => {
+    await render(
+      <ViajeDetailSection
+        viaje={{
+          ...SEGUIMIENTO_COMPLETO,
+          destinos: [
+            { nombre: 'Saltillo', fecha_cita: null },
+            { nombre: 'Monterrey' },
+            { nombre: 'Laredo', fecha_cita: '2026-09-08T15:00:00Z' },
+          ],
+        }}
+      />,
+    );
+
+    const paradas = within(tarjetaDetalles()).getAllByRole('listitem');
+    expect(paradas.map((p) => p.firstElementChild?.textContent)).toEqual([
+      'Saltillo',
+      'Monterrey',
+      'Laredo',
+    ]);
+    expect(paradas[0]).not.toHaveTextContent('Cita');
+    expect(paradas[1]).not.toHaveTextContent('Cita');
+    expect(paradas[2]).toHaveTextContent(/Cita: 8 sep 2026/);
   });
 
   it('pinta las seis etiquetas en el orden de la ruta: origen, destino, tracto, fecha, hito y ETA', async () => {
-    vi.mocked(listViajes).mockResolvedValueOnce([RESUMEN_COMPLETO]);
-    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
-    await within(tarjetaDetalles()).findByText('CDMX · Vallejo');
+    await render(<ViajeDetailSection viaje={SEGUIMIENTO_COMPLETO} />);
 
     const etiquetas = within(tarjetaDetalles())
       .getAllByRole('term')
@@ -446,9 +457,7 @@ describe('ViajeDetailSection — Detalles', () => {
   });
 
   it('el id y el estado no se repiten dentro de Detalles: ya van en el encabezado', async () => {
-    vi.mocked(listViajes).mockResolvedValueOnce([RESUMEN_COMPLETO]);
-    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
-    await within(tarjetaDetalles()).findByText('CDMX · Vallejo');
+    await render(<ViajeDetailSection viaje={SEGUIMIENTO_COMPLETO} />);
 
     const etiquetas = within(tarjetaDetalles())
       .getAllByRole('term')
@@ -458,22 +467,40 @@ describe('ViajeDetailSection — Detalles', () => {
     expect(etiquetas).not.toContain('Incidencias');
   });
 
-  it('un dato que el listado no trae (destino, tracto, fecha) muestra «—», como la tabla', async () => {
-    vi.mocked(listViajes).mockResolvedValueOnce([
-      { id: 'viaje-1', estado: 'EN_TRANSITO' as ViajeResumen['estado'], origen: 'CDMX · Vallejo' },
-    ]);
-    await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
+  it('el tracto no viene en ViajeSeguimiento: muestra «—» sin inventarlo', async () => {
+    await render(<ViajeDetailSection viaje={SEGUIMIENTO_COMPLETO} />);
 
-    const tarjeta = tarjetaDetalles();
-    expect(await within(tarjeta).findByText('CDMX · Vallejo')).toBeInTheDocument();
-    expect(within(tarjeta).getAllByText('Sin dato')).toHaveLength(3);
+    const tracto = within(tarjetaDetalles()).getByText('Tracto').closest('div') as HTMLElement;
+    expect(within(tracto).getByText('Sin dato')).toBeInTheDocument();
   });
 
-  it('si el viaje no aparece en el listado, los cuatro datos muestran «—»', async () => {
-    vi.mocked(listViajes).mockResolvedValueOnce([{ ...RESUMEN_COMPLETO, id: 'viaje-99' }]);
+  it('origen, destinos y fecha ausentes muestran «—», sin error', async () => {
     await render(<ViajeDetailSection viaje={seguimientoEnEstado('EN_TRANSITO')} />);
 
-    await waitFor(() => expect(within(tarjetaDetalles()).getAllByText('Sin dato')).toHaveLength(4));
+    expect(within(tarjetaDetalles()).getAllByText('Sin dato')).toHaveLength(4);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('fecha_hora_servicio null y destinos vacíos muestran «—», sin error', async () => {
+    await render(
+      <ViajeDetailSection
+        viaje={{
+          ...SEGUIMIENTO_COMPLETO,
+          destinos: [],
+          fecha_hora_servicio: null,
+        }}
+      />,
+    );
+
+    expect(within(tarjetaDetalles()).getAllByText('Sin dato')).toHaveLength(3);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('abrir el detalle no llama a listarViajes', async () => {
+    await render(<ViajeDetailSection viaje={SEGUIMIENTO_COMPLETO} />);
+    await waitFor(() => expect(listEmergencias).toHaveBeenCalled());
+
+    expect(listViajes).not.toHaveBeenCalled();
   });
 });
 
