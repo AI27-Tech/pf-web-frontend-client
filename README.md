@@ -215,7 +215,7 @@ Todo el HTTP va a `bff` (`/api/v1/...`) por `request`/`api` de `src/lib/api/clie
 | Conversación | `/viajes/{id}/conversacion` · `/viajes/{id}/conversacion/mensajes` (lectura y envío)       | `lib/api/conversacion.ts` |
 | Emergencias  | `/viajes/{id}/emergencias` (lectura y activación) · `/viajes/{id}/emergencias/{eid}/notas` | `lib/api/emergencias.ts`  |
 
-Sobre la sesión: el login va contra **`bff`** (`POST /sesion`), no contra Cognito, y exige código de segundo factor en el mismo formulario (DEC-094). `SessionContext` refresca con margen de 60 s antes de expirar; un `401` que no se recupera corta la sesión (`sessionCut.ts`) y lleva al login. El `refreshToken` vive solo en memoria. El `accessToken` y los metadatos de sesión conservan una persistencia provisional en `localStorage` (`tokenStore.ts`): tras una recarga ya no hay `refreshToken` y el corte es la reacción esperada.
+Sobre la sesión: el login va contra **`bff`** (`POST /sesion`), no contra Cognito, y exige código de segundo factor en el mismo formulario (DEC-094). `SessionContext` refresca con margen de 60 s antes de expirar; un `401` que no se recupera corta la sesión (`sessionCut.ts`) y lleva al login. Toda la sesión (`accessToken`, `refreshToken` y metadatos) vive solo en memoria (`tokenStore.ts`, DEC-162, que extiende DEC-102): recargar la página pide iniciar sesión. La clave `ai27.sesion` que dejaron versiones anteriores se borra al cargar y nunca se lee.
 
 ---
 

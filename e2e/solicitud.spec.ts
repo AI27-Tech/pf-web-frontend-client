@@ -4,7 +4,7 @@
  */
 
 import { expect, test, type Page } from '@playwright/test';
-import { login } from './support/login';
+import { goTo, login } from './support/login';
 
 /**
  * Elige una opción de un select por su etiqueta ("Tipo de escolta", "Tipo de sobreescolta").
@@ -42,7 +42,7 @@ test.describe('solicitud · formulario mínimo', () => {
 
   test('el envío está deshabilitado mientras falte origen o destino', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
 
     const enviar = page.getByRole('button', { name: /Solicitar servicio/ });
     await expect(enviar).toBeDisabled();
@@ -71,7 +71,7 @@ test.describe('solicitud · formulario mínimo', () => {
 
   test('agrega y quita paradas; solo las paradas se numeran', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
 
     await page.getByText('Seguimiento con múltiples destinos').click();
     await expect(page.getByRole('textbox', { name: 'Destino 1', exact: true })).toBeVisible();
@@ -93,7 +93,7 @@ test.describe('solicitud · formulario mínimo', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
 
     await page.getByRole('textbox', { name: 'Origen' }).fill('CDMX Vallejo');
     await page.getByRole('textbox', { name: 'Destino final', exact: true }).fill('Laredo, US');
@@ -129,7 +129,7 @@ test.describe('solicitud · formulario mínimo', () => {
 
   test('el teclado reordena: espacio toma, ↓ mueve y espacio suelta', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
 
     await page.getByText('Seguimiento con múltiples destinos').click();
     await page.getByRole('textbox', { name: 'Destino 1', exact: true }).fill('Monterrey');
@@ -149,7 +149,7 @@ test.describe('solicitud · formulario mínimo', () => {
 
   test('elige tipo de escolta y sobreescolta, y la vista previa los muestra', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
     await elegirTipoEscolta(page, 'Tipo de escolta', 'Patrulla');
     await page.getByText('Agregar sobreescolta').click();
     await elegirTipoEscolta(page, 'Tipo de sobreescolta', 'Patrulla');
@@ -159,7 +159,7 @@ test.describe('solicitud · formulario mínimo', () => {
 
   test('moto no se ofrece ni en escolta ni en sobreescolta (DEC-167 #10)', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
     await page.getByRole('button', { name: 'Tipo de escolta' }).click();
     await expect(page.getByRole('option', { name: 'Patrulla', exact: true })).toBeVisible();
     await expect(page.getByRole('option', { name: 'Moto', exact: true })).toHaveCount(0);
@@ -171,7 +171,7 @@ test.describe('solicitud · formulario mínimo', () => {
 
   test('el botón de envío está bajo la vista previa', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
     // El botón es posterior a la vista previa y no forma parte del formulario.
     const vista = page.getByRole('complementary', { name: 'Vista previa de la solicitud' });
     const enviar = page.getByRole('button', { name: /Solicitar servicio/ });
@@ -184,7 +184,7 @@ test.describe('solicitud · formulario mínimo', () => {
 
   test('Enter en un campo también envía', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
     await page.getByRole('textbox', { name: 'Origen' }).fill('CDMX Vallejo');
     await page.getByRole('textbox', { name: 'Destino final', exact: true }).fill('Laredo, US');
     await completarFechaHora(page);
@@ -194,7 +194,7 @@ test.describe('solicitud · formulario mínimo', () => {
 
   test('la fecha se ve como AAAA Mmm DD y la hora en 12 horas', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
     await completarFechaHora(page);
     await page.getByLabel('Fecha del servicio').focus();
     await page.getByLabel('Fecha del servicio').blur();
@@ -206,7 +206,7 @@ test.describe('solicitud · formulario mínimo', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
 
     await page.getByRole('textbox', { name: 'Origen' }).fill('CDMX Vallejo');
     await page.getByRole('textbox', { name: 'Destino final', exact: true }).fill('Laredo, US');

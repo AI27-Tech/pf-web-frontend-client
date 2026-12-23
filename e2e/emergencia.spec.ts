@@ -4,7 +4,7 @@
  */
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { login } from './support/login';
+import { goTo, login } from './support/login';
 
 const emergencias = (page: Page): Locator =>
   page
@@ -18,7 +18,7 @@ test.describe('emergencia · activación', () => {
   }) => {
     await login(page);
     // viaje-1 arranca SIN emergencias en el mock.
-    await page.goto('/viajes/viaje-1');
+    await goTo(page, '/viajes/viaje-1');
 
     await expect(page.getByRole('region', { name: 'Incidencias' })).toBeVisible();
     await expect(emergencias(page)).toHaveCount(0);
@@ -36,7 +36,7 @@ test.describe('emergencia · activación', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/viajes/viaje-1');
+    await goTo(page, '/viajes/viaje-1');
     const boton = page.getByRole('button', { name: 'Activar emergencia' });
     await expect(boton).toBeVisible();
 
@@ -54,12 +54,12 @@ test.describe('emergencia · activación', () => {
     await login(page);
     // viaje-3 está APROBADO: no se puede activar. Se espera
     // al encabezado ya completo (el de cancelar sí está) para que "no existe" no sea "aún no".
-    await page.goto('/viajes/viaje-3');
+    await goTo(page, '/viajes/viaje-3');
     await expect(page.getByRole('button', { name: 'Cancelar servicio' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Activar emergencia' })).toHaveCount(0);
 
     // viaje-1 está en tránsito: se ofrece; al activarla, desaparece (ya hay un caso sin resolver).
-    await page.goto('/viajes/viaje-1');
+    await goTo(page, '/viajes/viaje-1');
     const boton = page.getByRole('button', { name: 'Activar emergencia' });
     await expect(boton).toBeVisible();
     await boton.click();
@@ -73,7 +73,7 @@ test.describe('emergencia · activación', () => {
   }) => {
     await login(page);
     // viaje-2 arranca CON un caso en atención (seed del mock).
-    await page.goto('/viajes/viaje-2');
+    await goTo(page, '/viajes/viaje-2');
     await expect(emergencias(page)).toHaveCount(1);
     await expect(emergencias(page).first()).toContainText('En atención');
     await expect(page.getByRole('button', { name: 'Activar emergencia' })).toHaveCount(0);
@@ -84,7 +84,7 @@ test.describe('emergencia · activación', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/viajes/viaje-1');
+    await goTo(page, '/viajes/viaje-1');
     await page.getByRole('button', { name: 'Activar emergencia' }).click();
 
     const modal = page.getByRole('dialog', { name: 'Activar emergencia' });
@@ -105,7 +105,7 @@ test.describe('emergencia · activación', () => {
 
   test('sin nota, activar no envía ninguna', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/viaje-1');
+    await goTo(page, '/viajes/viaje-1');
     const peticionesNota: string[] = [];
     page.on('request', (req) => {
       if (/\/notas$/.test(req.url())) peticionesNota.push(req.url());
@@ -121,7 +121,7 @@ test.describe('emergencia · activación', () => {
   }) => {
     await login(page);
     // viaje-9 arranca con dos casos: uno resuelto y otro en atención (seed del mock).
-    await page.goto('/viajes/viaje-9');
+    await goTo(page, '/viajes/viaje-9');
     await expect(emergencias(page)).toHaveCount(2);
 
     const [enAtencion, resuelta] = await emergencias(page).all();
@@ -151,7 +151,7 @@ test.describe('emergencia · activación', () => {
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await login(page);
-    await page.goto('/viajes/viaje-9');
+    await goTo(page, '/viajes/viaje-9');
     await expect(emergencias(page)).toHaveCount(2);
 
     const enAtencion = emergencias(page).first();
@@ -172,7 +172,7 @@ test.describe('emergencia · activación', () => {
 
   test('la vista del cliente no muestra datos internos del caso', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/viaje-2');
+    await goTo(page, '/viajes/viaje-2');
 
     await expect(emergencias(page)).toHaveCount(1);
 

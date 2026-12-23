@@ -4,7 +4,7 @@
  */
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { login } from './support/login';
+import { goTo, login } from './support/login';
 
 function pestana(page: Page, nombre: string | RegExp): Locator {
   return page.getByRole('tab', { name: nombre });
@@ -13,7 +13,7 @@ function pestana(page: Page, nombre: string | RegExp): Locator {
 test.describe('historial · contenido', () => {
   test('muestra el encabezado, las pestañas por estado y la tabla', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes');
+    await goTo(page, '/viajes');
 
     await expect(
       page.getByRole('heading', { name: 'Historial de Viajes', level: 1 }),
@@ -37,7 +37,7 @@ test.describe('historial · contenido', () => {
 
   test('ya no ofrece el enlace "Solicitar servicio" de la pantalla anterior', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes');
+    await goTo(page, '/viajes');
     await expect(page.getByRole('table')).toBeVisible();
 
     // Se acota al contenido principal: el sidebar conserva su "Solicitar Servicio",
@@ -49,7 +49,7 @@ test.describe('historial · contenido', () => {
 
   test('pinta los chips de estado del contrato: Cerrado y Cancelado', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes');
+    await goTo(page, '/viajes');
     await expect(page.getByRole('table')).toBeVisible();
 
     // Se acota a la tabla para no confundir el chip con una pestaña.
@@ -67,7 +67,7 @@ test.describe('historial · crece hasta 10 y despues pagina', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/viajes');
+    await goTo(page, '/viajes');
     const tabla = page.getByRole('table');
     const paginacion = page.getByRole('navigation', { name: 'Pagination' });
     await expect(tabla.locator('tbody tr')).toHaveCount(10);
@@ -98,7 +98,7 @@ test.describe('historial · crece hasta 10 y despues pagina', () => {
 test.describe('historial · pestañas por estado', () => {
   test('elegir "Entregado" filtra la lista y la URL lleva la pestaña', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes');
+    await goTo(page, '/viajes');
     await expect(page.getByRole('table')).toBeVisible();
 
     const tabla = page.getByRole('table');
@@ -118,7 +118,7 @@ test.describe('historial · pestañas por estado', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/viajes?estado=en-transito');
+    await goTo(page, '/viajes?estado=en-transito');
     await expect(page.getByRole('table')).toBeVisible();
 
     const tabla = page.getByRole('table');
@@ -135,7 +135,7 @@ test.describe('historial · tema oscuro', () => {
   // colores: solo `color-scheme`. Por eso la prueba alterna `data-theme`.
   test('el tema oscuro cambia los colores sin tocar ningun componente', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes');
+    await goTo(page, '/viajes');
     await expect(page.getByRole('table')).toBeVisible();
 
     const fondoDelBody = () =>

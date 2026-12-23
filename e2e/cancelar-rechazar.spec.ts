@@ -3,12 +3,12 @@
  */
 
 import { expect, test } from '@playwright/test';
-import { login } from './support/login';
+import { goTo, login } from './support/login';
 
 test.describe('cancelar · carril cliente', () => {
   test('cancela un viaje APROBADO: exige motivo y refleja el nuevo estado', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/viaje-3');
+    await goTo(page, '/viajes/viaje-3');
 
     await expect(page.getByRole('button', { name: 'Cancelar servicio' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Rechazar servicio' })).toHaveCount(0);
@@ -33,7 +33,7 @@ test.describe('cancelar · carril cliente', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/viajes/viaje-5');
+    await goTo(page, '/viajes/viaje-5');
     await page.getByRole('button', { name: 'Cancelar servicio' }).click();
     await expect(page.getByLabel('Motivo de la cancelación')).toBeVisible();
     await expect(page.getByRole('radio')).toHaveCount(0);

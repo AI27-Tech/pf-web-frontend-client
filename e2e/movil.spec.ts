@@ -3,7 +3,7 @@
  * resumen del Historial no se ven y ninguna pantalla se sale de lado.
  */
 import { expect, test } from '@playwright/test';
-import { login } from './support/login';
+import { goTo, login } from './support/login';
 
 const TELEFONO = { width: 375, height: 812 };
 
@@ -17,7 +17,7 @@ test.describe('móvil · barra lateral', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
     await expect(page.locator('form#form-nueva-solicitud')).toBeVisible();
 
     await expect(barra(page)).toBeHidden();
@@ -37,8 +37,11 @@ test.describe('móvil · barra lateral', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/viajes/viaje-1');
+    await goTo(page, '/viajes/viaje-1');
     await expect(page.getByRole('region', { name: 'Seguimiento' })).toBeVisible();
+    // La navegación lleva el foco al título (ScreenAccessibility); si llega después de
+    // abrir el menú, Escape ya no lo devuelve al botón.
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 
     const menu = page.getByRole('button', { name: 'Abrir menú de navegación' });
     await menu.click();
@@ -87,7 +90,7 @@ test.describe('móvil · barra lateral', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
     await expect(page.locator('form#form-nueva-solicitud')).toBeVisible();
 
     await page.getByRole('button', { name: 'Abrir menú de navegación' }).click();
@@ -113,7 +116,7 @@ test.describe('móvil · pantallas', () => {
   ] as const) {
     test(`${nombre} no se sale de lado`, async ({ page }) => {
       await login(page);
-      await page.goto(ruta);
+      await goTo(page, ruta);
       if (listo === 'table') await expect(page.getByRole('table')).toBeVisible();
       else if (listo === 'form')
         await expect(page.locator('form#form-nueva-solicitud')).toBeVisible();
@@ -132,7 +135,7 @@ test.describe('móvil · pantallas', () => {
   }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
     await expect(page.locator('form#form-nueva-solicitud')).toBeVisible();
 
     const medidas = await page.evaluate(() => ({
@@ -146,7 +149,7 @@ test.describe('móvil · pantallas', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/viajes/viaje-2');
+    await goTo(page, '/viajes/viaje-2');
     const seguimiento = page.getByRole('region', { name: 'Seguimiento' });
     await expect(seguimiento).toBeVisible();
 
@@ -171,7 +174,7 @@ test.describe('móvil · pantallas', () => {
 
   test('en el detalle, «Incidencias» va antes que «Seguimiento»', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/viaje-2');
+    await goTo(page, '/viajes/viaje-2');
     const incidencias = page.getByRole('region', { name: 'Incidencias' });
     const seguimiento = page.getByRole('region', { name: 'Seguimiento' });
     await expect(seguimiento).toBeVisible();
@@ -185,7 +188,7 @@ test.describe('móvil · pantallas', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/viajes');
+    await goTo(page, '/viajes');
     await expect(page.getByRole('tablist')).toBeVisible();
     const fila = page.getByRole('table').getByRole('row').filter({ hasText: 'viaje-1' }).first();
     const origen = fila.getByText('CDMX · Vallejo', { exact: true });
@@ -214,7 +217,7 @@ test.describe('móvil · desde 640 px', () => {
   }) => {
     await page.setViewportSize({ width: 640, height: 800 });
     await login(page);
-    await page.goto('/viajes');
+    await goTo(page, '/viajes');
     await expect(page.getByRole('table')).toBeVisible();
 
     await expect(barra(page)).toBeVisible();
@@ -228,7 +231,7 @@ test.describe('móvil · desde 640 px', () => {
   }) => {
     await page.setViewportSize({ width: 800, height: 800 });
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
     await expect(page.locator('form#form-nueva-solicitud')).toBeVisible();
     await expect(barra(page)).toBeVisible();
 
@@ -245,7 +248,7 @@ test.describe('barra lateral en escritorio (la de la librería, como el panel in
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await login(page);
-    await page.goto('/viajes');
+    await goTo(page, '/viajes');
     await expect(page.getByRole('table')).toBeVisible();
 
     const nav = barra(page);
@@ -276,7 +279,7 @@ test.describe('barra lateral en escritorio (la de la librería, como el panel in
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await login(page);
-    await page.goto('/viajes/viaje-2');
+    await goTo(page, '/viajes/viaje-2');
     const incidencias = page.getByRole('region', { name: 'Incidencias' });
     const seguimiento = page.getByRole('region', { name: 'Seguimiento' });
     await expect(seguimiento).toBeVisible();
@@ -290,7 +293,7 @@ test.describe('barra lateral en escritorio (la de la librería, como el panel in
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await login(page);
-    await page.goto('/viajes');
+    await goTo(page, '/viajes');
     await expect(page.getByRole('table')).toBeVisible();
 
     const nav = barra(page);

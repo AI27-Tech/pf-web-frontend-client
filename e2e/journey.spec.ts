@@ -6,7 +6,7 @@
  */
 
 import { expect, test } from '@playwright/test';
-import { DEV_USER, login } from './support/login';
+import { DEV_USER, goTo, login } from './support/login';
 
 test.describe('sesion', () => {
   test('recorrido completo login → segundo factor → panel', async ({ page }) => {
@@ -20,6 +20,20 @@ test.describe('sesion', () => {
     await expect(
       page.getByRole('heading', { name: 'Historial de Viajes', level: 1 }),
     ).toBeVisible();
+  });
+
+  test('recargar pide iniciar sesión y borra la sesión guardada por versiones anteriores (DEC-162)', async ({
+    page,
+  }) => {
+    await login(page);
+    // Una sesión guardada por una versión anterior debe borrarse al recargar, no leerse.
+    await page.evaluate(() => localStorage.setItem('ai27.sesion', '{}'));
+
+    await page.reload();
+
+    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('ai27.sesion'))).toBeNull();
   });
 
   test('credenciales incorrectas se reportan como credenciales, no como otra cosa', async ({
@@ -70,7 +84,7 @@ test.describe('sesion', () => {
 test.describe('viajes', () => {
   test('el detalle muestra el seguimiento curado: hito, ETA e incidencias', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/viaje-2');
+    await goTo(page, '/viajes/viaje-2');
 
     // Recorte al contrato: el detalle es la vista curada `ViajeSeguimiento` (DEC-006).
     // El encabezado usa el id (ya no el folio, que no está en el contrato), y las
@@ -87,7 +101,7 @@ test.describe('viajes', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/viajes/viaje-1');
+    await goTo(page, '/viajes/viaje-1');
     const seguimiento = page.getByRole('region', { name: 'Seguimiento' });
     await expect(seguimiento.getByRole('heading', { name: 'Detalles' })).toBeVisible();
 
@@ -102,7 +116,7 @@ test.describe('viajes', () => {
 
   test('solicitar un servicio abre el formulario mínimo de alta', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
 
     await expect(
       page.getByRole('heading', { name: 'Solicitar nuevo servicio', level: 1 }),
@@ -116,7 +130,7 @@ test.describe('viajes', () => {
   // src/_desconectado/bitacora/. Reconectar esta prueba al recrear la ruta.
   test.skip('la bitacora visible al cliente se lista', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/viaje-1/bitacora');
+    await goTo(page, '/viajes/viaje-1/bitacora');
 
     await expect(page.locator('ol li')).toHaveCount(3);
   });

@@ -1,5 +1,31 @@
 # CHANGELOG
 
+## 2026:12:22 17:25
+
+**Resumen:** La sesión del portal vive solo en memoria (tarjeta «[Cliente] Sesión solo en memoria: migrar el tokenStore y borrar ai27.sesion», DEC-162, que extiende DEC-102). Recargar la página pide iniciar sesión.
+
+**Cambios:**
+
+- `tokenStore`: `sesionId`, `accessToken`, `expiraEn` y `refreshToken` se guardan en una variable de módulo. Se quitaron `cargarPersistida` y `guardarPersistida`; `set` ya no escribe en `localStorage`. La interfaz `TokenStore` no cambia, así que `SessionContext`, el guard de `_private`, `client.ts`, `sesion.ts` y `sessionCut.ts` quedan igual.
+- La clave `ai27.sesion` que dejaron versiones anteriores se borra al cargar el módulo y en `clear()`, dentro de `try/catch`, y nunca se lee.
+- Pruebas: `tests/sesion/tokenStore.test.ts` (borrado de la clave anterior sin leerla, `set` sin escribir en `localStorage` ni `sessionStorage`, `clear` y pérdida de la sesión al recargar el módulo).
+- e2e: `page.goto` recarga la página y ahora pierde la sesión. Nuevo helper `goTo` en `e2e/support/login.ts` (historial del navegador, sin recargar) y 64 `goto` posteriores a `login(page)` reemplazados en 10 specs, entre ellos `cotizacion` y `captura-pendiente`. Los de `login.spec.ts`, `session-cut.spec.ts` y los de `/login` en `journey.spec.ts` siguen con `goto` porque prueban la ausencia de sesión.
+- e2e nuevo en `journey.spec.ts`: tras iniciar sesión y recargar, la URL es `/login` y `ai27.sesion` no está en `localStorage` (siembra la clave antes de recargar).
+- e2e `movil.spec.ts` («Escape lo cierra devolviendo el foco»): `goTo` es una navegación y `ScreenAccessibility` lleva el foco al `h1` al terminar de pintar. Si eso llegaba después de abrir el menú, Escape no devolvía el foco al botón (falló 4 de 20 veces). La prueba ahora espera el foco en el título antes de abrir el menú.
+- README: la sección de sesión ya no habla de persistencia provisional en `localStorage`.
+- Sin cambios en `usuario` ni en claims: el portal no los guarda (el punto 2 de DEC-162 no aplica). La cookie `httpOnly` sigue como evolución futura.
+
+**Verificación:** `typecheck`, `lint`, `vitest` (425 pruebas) y `test:e2e` (108 en verde, 12 omitidas que ya lo estaban: `panel.spec.ts` y la bitácora de `journey.spec.ts`) en verde. `format:check` marca `CHANGELOG.md` y `src/mocks/handlers.ts`, que ya fallaban en `pf-wfc-d`. En `dev:mock`, con un navegador automatizado: tras iniciar sesión `localStorage` queda vacío; recargar lleva a `/login`; una `ai27.sesion` sembrada se borra al recargar y no abre sesión.
+
+**Archivos modificados:**
+
+- `src/lib/api/tokenStore.ts`
+- `tests/sesion/tokenStore.test.ts`
+- `e2e/support/login.ts`
+- `e2e/cancelar-rechazar.spec.ts`, `e2e/captura-pendiente.spec.ts`, `e2e/conversacion.spec.ts`, `e2e/cotizacion.spec.ts`, `e2e/emergencia.spec.ts`, `e2e/historial-resumen.spec.ts`, `e2e/historial.spec.ts`, `e2e/journey.spec.ts`, `e2e/movil.spec.ts`, `e2e/solicitud.spec.ts`
+- `README.md`
+- `CHANGELOG.md`
+
 ## 2026:12:22 13:10
 
 **Resumen:** Cotización y pago antes del viaje en el portal del cliente (ticket «[Cliente] Cotización y pago antes del viaje: detalle de solicitud, responder cotización, avisos y conversación», DEC-148, ADR 38): detalle de la solicitud, rechazar la cotización, cancelar con aviso de penalización, avisos y conversación de la solicitud.
@@ -36,6 +62,7 @@
 - `src/mocks/data.ts`, `src/mocks/handlers.ts`
 - `tests/solicitudes/ResponderSolicitudAccion.test.tsx`, `avisosSolicitud.test.ts`, `solicitudes.test.ts` (nuevos); `tests/conversacion/ConversacionPanel.test.tsx`, `tests/viajes/HistorialViajesTable.test.tsx`
 - `e2e/cotizacion.spec.ts` (nuevo), `e2e/historial.spec.ts`
+
 ## 2026:12:22 15:20
 
 **Resumen:** El aviso de sesión finalizada se muestra una sola vez: el login lo lee al montar y retira `motivo` y `capturaPerdida` de la URL, así que recargar no lo repite (corrección pedida por el Lead antes del PR).

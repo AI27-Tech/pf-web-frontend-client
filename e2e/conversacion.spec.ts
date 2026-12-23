@@ -2,10 +2,10 @@
  * Conversación del viaje en el panel flotante de la librería, contra el `bff` simulado.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { login } from './support/login';
+import { goTo, login } from './support/login';
 
 async function irAlViaje(page: Page, viajeId: string, abrir = true): Promise<Locator> {
-  await page.goto(`/viajes/${viajeId}`);
+  await goTo(page, `/viajes/${viajeId}`);
   const panel = page.getByRole('complementary', { name: 'Conversación' });
   await expect(panel).toBeVisible();
   if (abrir) {
@@ -310,7 +310,7 @@ test.describe('conversación · solo en el detalle del viaje', () => {
     await expect(page.getByRole('region', { name: 'Muelle de mensajería' })).toHaveCount(0);
     await expect(page.getByRole('complementary', { name: 'Conversación' })).toHaveCount(0);
 
-    await page.goto('/viajes/new');
+    await goTo(page, '/viajes/new');
     await expect(page.getByRole('heading', { name: 'Solicitar nuevo servicio' })).toBeVisible();
     await expect(page.getByRole('complementary', { name: 'Conversación' })).toHaveCount(0);
   });
@@ -345,7 +345,7 @@ test.describe('conversación · solo en el detalle del viaje', () => {
 
   test('la ruta /viajes/$viajeId/conversacion ya no existe', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes/viaje-1/conversacion');
+    await goTo(page, '/viajes/viaje-1/conversacion');
     await expect(page.getByText('Esta página no existe')).toBeVisible();
   });
 });

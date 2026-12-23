@@ -4,7 +4,7 @@
  * siguiente poll del detalle responde 401 y el refresh también.
  */
 import { expect, test } from '@playwright/test';
-import { login } from './support/login';
+import { goTo, login } from './support/login';
 
 test.describe('captura sin enviar: confirmar al salir', () => {
   test.beforeEach(async ({ page }) => {
@@ -35,7 +35,7 @@ test.describe('captura sin enviar: confirmar al salir', () => {
 test('si la sesión se corta con datos sin enviar, el login lo dice', async ({ page }) => {
   test.setTimeout(60_000);
   await login(page);
-  await page.goto('/viajes/viaje-3');
+  await goTo(page, '/viajes/viaje-3');
   await page.getByRole('button', { name: 'Cancelar servicio' }).click();
   await page.getByLabel('Motivo de la cancelación').fill('Ya no lo necesito.');
   // El siguiente poll del detalle recibe 401 y el refresh también: la sesión se corta.

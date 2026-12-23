@@ -2,14 +2,15 @@
  * Cotización y pago antes del viaje, desde el portal del cliente (DEC-148, E10-HU-036,
  * E1-HU-002), contra el `bff` simulado.
  *
- * Ojo: el estado del mock vive en la página. Un `page.goto` recarga la app y lo reinicia, así
- * que el recorrido que parte de una solicitud recién creada navega dentro de la app.
+ * Ojo: el estado del mock vive en la página. Un `page.goto` recarga la app, pierde la sesión
+ * (DEC-162) y reinicia ese estado, así que el recorrido que parte de una solicitud recién
+ * creada navega dentro de la app.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { login } from './support/login';
+import { goTo, login } from './support/login';
 
 async function solicitar(page: Page): Promise<void> {
-  await page.goto('/viajes/new');
+  await goTo(page, '/viajes/new');
   await page.getByRole('textbox', { name: 'Origen' }).fill('CDMX Vallejo');
   await page.getByRole('textbox', { name: 'Destino final', exact: true }).fill('Laredo, US');
   await page.getByRole('button', { name: /Solicitar servicio/ }).click();
@@ -47,7 +48,7 @@ test.describe('cotización · detalle de la solicitud', () => {
 
   test('ve la cotización vigente y sus avisos', async ({ page }) => {
     await login(page);
-    await page.goto('/solicitudes/solicitud-2');
+    await goTo(page, '/solicitudes/solicitud-2');
 
     await expect(
       page.getByRole('heading', { name: 'Solicitud solicitud-2', level: 1 }),
@@ -67,7 +68,7 @@ test.describe('cotización · detalle de la solicitud', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/solicitudes/solicitud-4');
+    await goTo(page, '/solicitudes/solicitud-4');
     await expect(page.getByText('Tienes una cotización nueva')).toBeVisible();
 
     await page.getByRole('button', { name: 'Rechazar cotización' }).click();
@@ -89,7 +90,7 @@ test.describe('cotización · detalle de la solicitud', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/solicitudes/solicitud-5');
+    await goTo(page, '/solicitudes/solicitud-5');
     await expect(page.getByRole('button', { name: 'Rechazar cotización' })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Cancelar solicitud' }).click();
@@ -105,7 +106,7 @@ test.describe('cotización · detalle de la solicitud', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/solicitudes/solicitud-6');
+    await goTo(page, '/solicitudes/solicitud-6');
     await expect(page.getByText('Se ha rechazado tu solicitud')).toBeVisible();
     await expect(page.getByText(/No contamos con cobertura en esa ruta/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Cancelar solicitud' })).toHaveCount(0);
@@ -115,7 +116,7 @@ test.describe('cotización · detalle de la solicitud', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/solicitudes/solicitud-ajena');
+    await goTo(page, '/solicitudes/solicitud-ajena');
     await expect(page.getByText('No encontramos lo que buscas')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Cancelar solicitud' })).toHaveCount(0);
   });
@@ -124,14 +125,14 @@ test.describe('cotización · detalle de la solicitud', () => {
     page,
   }) => {
     await login(page);
-    await page.goto('/solicitudes/viaje-4');
+    await goTo(page, '/solicitudes/viaje-4');
     await expect(page).toHaveURL(/\/viajes\/viaje-4$/);
     await expect(page.getByRole('heading', { name: 'Viaje viaje-4', level: 1 })).toBeVisible();
   });
 
   test('desde el historial, la fila de una solicitud abre su detalle', async ({ page }) => {
     await login(page);
-    await page.goto('/viajes');
+    await goTo(page, '/viajes');
     await page.getByRole('link', { name: 'solicitud-2' }).click();
     await expect(page).toHaveURL(/\/solicitudes\/solicitud-2/);
     await expect(
@@ -143,7 +144,7 @@ test.describe('cotización · detalle de la solicitud', () => {
 test.describe('cotización · conversación de la solicitud', () => {
   test('escribe a AI27 Operations en la conversación de la solicitud', async ({ page }) => {
     await login(page);
-    await page.goto('/solicitudes/solicitud-2');
+    await goTo(page, '/solicitudes/solicitud-2');
     const panel = page.getByRole('complementary', { name: 'Conversación' });
     await panel.getByRole('button', { name: 'Expandir conversación' }).click();
 
@@ -162,7 +163,7 @@ test.describe('cotización · conversación de la solicitud', () => {
   }) => {
     await login(page);
     // `solicitud-4` no tiene conversación: `mensajeria` la crea de forma asíncrona (404 al inicio).
-    await page.goto('/solicitudes/solicitud-4');
+    await goTo(page, '/solicitudes/solicitud-4');
     const panel = page.getByRole('complementary', { name: 'Conversación' });
     await panel.getByRole('button', { name: 'Expandir conversación' }).click();
     await expect(panel.getByText(/se está preparando/)).toBeVisible();
