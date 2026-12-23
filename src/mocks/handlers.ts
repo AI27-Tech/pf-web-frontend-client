@@ -25,6 +25,7 @@ import {
   DEV_USER,
   conversacionesSolicitudWire,
   conversacionesWire,
+  datosViajeSeguimientoWire,
   emergenciasWire,
   mensajesSolicitudWire,
   mensajesWire,
@@ -430,7 +431,10 @@ export const handlers = [
         { status: 404 },
       );
     }
-    return HttpResponse.json(detalle);
+    return HttpResponse.json({
+      ...(detalle as object),
+      ...datosViajeSeguimientoWire(String(params.viajeId)),
+    });
   }),
 
   // --- Transición de estado pedida por el cliente (E1-HU-002, E9-T7) ------------
@@ -494,7 +498,7 @@ export const handlers = [
     };
 
     // 200: el ViajeSeguimiento YA actualizado (misma forma que GET). Sin segundo GET.
-    return HttpResponse.json(detalle);
+    return HttpResponse.json({ ...detalle, ...datosViajeSeguimientoWire(viajeId) });
   }),
 
   // Handler de bitácora DESCONECTADO (recorte al contrato): el contrato bff no define

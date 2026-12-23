@@ -6,11 +6,11 @@ Es la superficie que usa el _cliente de una transportista_ para solicitar un ser
 
 > La autoridad arquitectónica vive en [`docs/arquitectura/`](../../docs/arquitectura/_index.md) del workspace padre. Este README no la reexplica y no reabre las decisiones cerradas. Empieza por [`services/bff.md`](../../docs/arquitectura/services/bff.md).
 
-**Estado.** El portal consume el contrato publicado en `@ai27-tech/contracts` (hoy `0.1.0-tracer.49`) y tiene pruebas unitarias y e2e. Con el modo mock se puede entrar y recorrer contra un `bff` simulado. El cliente ve tres pantallas:
+**Estado.** El portal consume el contrato publicado en `@ai27-tech/contracts` (hoy `0.1.0-tracer.59`) y tiene pruebas unitarias y e2e. Con el modo mock se puede entrar y recorrer contra un `bff` simulado. El cliente ve tres pantallas:
 
 - **Historial de Viajes** (`/viajes`, la home redirige aquí): solicitudes y viajes en un solo listado, con tarjetas de resumen, filtro por estado y paginación.
 - **Solicitar nuevo servicio** (`/viajes/new`): formulario que crea una **solicitud** (`POST /solicitudes`). El viaje nace cuando la operación la aprueba, con el mismo id (DEC-148).
-- **Detalle del viaje** (`/viajes/{id}`): hitos, ETA, incidencias, cancelación (el cliente solo puede cancelar su viaje), activación de emergencia y conversación con AI27 en un panel lateral.
+- **Detalle del viaje** (`/viajes/{id}`): origen, destinos y fecha del servicio (de `seguirViaje`, sin leer el listado), hitos, ETA, incidencias, cancelación (el cliente solo puede cancelar su viaje), activación de emergencia y conversación con AI27 en un panel lateral.
 
 **Configuración** no es una ruta de contenido: `/configuracion` es un placeholder, y la «Configuración» de la barra lateral abre un modal con «Cerrar sesión».
 
@@ -99,7 +99,7 @@ Las versiones están fijadas exactas en `package.json` (salvo `@fontsource-varia
 | Estado de cliente  | **React Context**                                     | `SessionContext` y `ModalContext`. Sin Zustand/Redux/Jotai                                                          |
 | Estilos            | **Tailwind 4.3**                                      | Config en CSS (`@theme` en `src/styles/globals.css`). **Por eso no hay `tailwind.config.ts`**                       |
 | Componentes UI     | **`@ai27-tech/ui` 0.3.0-beta.3**                      | Librería propia (`pf-library-frontend-components`). Las primitivas propias del portal viven en `src/components/ui/` |
-| Contratos          | **`@ai27-tech/contracts` 0.1.0-tracer.49**            | Tipos del wire generados desde `pf-pkg-contracts`; `src/lib/contracts/` los adapta a tipos de dominio               |
+| Contratos          | **`@ai27-tech/contracts` 0.1.0-tracer.59**            | Tipos del wire generados desde `pf-pkg-contracts`; `src/lib/contracts/` los adapta a tipos de dominio               |
 | Mapa               | ninguno                                               | V1 no monta mapa                                                                                                    |
 | Pruebas            | **Vitest 5** + Testing Library + **Playwright 1.63**  | —                                                                                                                   |
 | Lint / formato     | **ESLint 10** + typescript-eslint 8.70 + Prettier 3.9 | —                                                                                                                   |

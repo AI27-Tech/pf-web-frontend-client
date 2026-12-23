@@ -1,5 +1,32 @@
 # CHANGELOG
 
+## 2026:12:23 12:55
+
+**Resumen:** El detalle del viaje lee origen, destinos y fecha del servicio de `seguirViaje` y deja de recorrer `listarViajes` (tarjeta DT-42, DEC-167 #9, contrato `tracer.59`).
+**Cambios:**
+
+- Pin: `@ai27-tech/contracts` sube de `0.1.0-tracer.56` a `0.1.0-tracer.59` (`package.json`, `pnpm-lock.yaml`). `tracer.59` salió el 2026-12-22 y se agrega a `minimumReleaseAgeExclude`. `typecheck` pasa sin cambios y no hay enums renombrados (la ola es aditiva y no agrega enums).
+- `ViajeDetailSection`: «Origen», «Destino» y «Fecha del servicio» salen de `ViajeSeguimiento`. «Destino» lista cada parada en su orden, con su `fecha_cita` si viene. Dato ausente, `null` o lista vacía se muestra «—», sin error. «Tracto» no viene en `ViajeSeguimiento` (DEC-187): queda en «—» hasta la ola de `ViajeResumen`.
+- Se borra `useViajeResumen` y su clave de caché `viaje-resumen`. `useDetalleListo` ya no espera esa lectura.
+- `useTransicionViaje`: la respuesta de `transicionarViajeCliente` ya no pisa `origen`, `destinos` ni `fecha_hora_servicio` con ausentes. `fecha_hora_servicio` ausente y `null` significan lo mismo, así que tampoco pisa la fecha conocida (`conservarDatosConocidos`).
+- Mocks MSW: `seguirViaje` y `transicionarViajeCliente` devuelven los tres campos (`datosViajeSeguimientoWire`, tomados de los mismos datos del listado).
+- Pruebas: `ViajeDetailSection.test.tsx` lee de `ViajeSeguimiento` (destinos con cita, vacíos, `null`, tracto «—») y comprueba que abrir el detalle no llama a `listViajes`; nuevo `useTransicionViaje.test.tsx`; e2e en `journey.spec.ts` actualizado y con una prueba que registra las peticiones y verifica que el detalle hace `GET /api/v1/viajes/{id}` y ningún `GET /api/v1/viajes`.
+- README: pin del contrato y descripción del detalle.
+- Fuera de alcance: columnas Destino, Tracto y Fecha del Historial (brecha B1) y la línea de tiempo de hitos (DEC-172).
+  **Verificación:** `typecheck`, `lint`, `format:check`, `vitest` y `test:e2e` en verde. No se probó contra un `bff` real: no hay `bff` verificado en dev con estos campos, solo el `bff` simulado.
+  **Archivos modificados:**
+- `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`
+- `src/features/viajes/ViajeDetailSection.tsx`
+- `src/features/viajes/useDetalleListo.ts`
+- `src/features/viajes/useTransicionViaje.ts`
+- `src/features/viajes/useViajeResumen.ts` (eliminado)
+- `src/mocks/data.ts`, `src/mocks/handlers.ts`
+- `tests/viajes/ViajeDetailSection.test.tsx`
+- `tests/viajes/useTransicionViaje.test.tsx` (nuevo)
+- `e2e/journey.spec.ts`
+- `README.md`
+- `CHANGELOG.md`
+
 ## 2026:12:22 17:25
 
 **Resumen:** La sesión del portal vive solo en memoria (tarjeta «[Cliente] Sesión solo en memoria: migrar el tokenStore y borrar ai27.sesion», DEC-162, que extiende DEC-102). Recargar la página pide iniciar sesión.

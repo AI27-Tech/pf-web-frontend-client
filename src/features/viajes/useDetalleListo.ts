@@ -6,17 +6,15 @@
 import { useState } from 'react';
 import { useConversacion } from '@/features/conversacion/useConversacion';
 import { useEmergencias } from './useEmergencias';
-import { useViajeResumen } from './useViajeResumen';
 
 export function useDetalleListo(viajeId: string): boolean {
-  const resumen = useViajeResumen(viajeId);
   const { consulta: emergencias } = useEmergencias(viajeId);
   useConversacion(viajeId);
 
   // Por viaje: otro `viajeId` en la misma ruta vuelve a esperar sus lecturas.
   const [listoPara, setListoPara] = useState<string | null>(null);
 
-  const listoAhora = !resumen.isPending && !emergencias.isPending;
+  const listoAhora = !emergencias.isPending;
   if (listoAhora && listoPara !== viajeId) setListoPara(viajeId);
 
   return listoAhora || listoPara === viajeId;

@@ -320,9 +320,26 @@ export const viajesProvisionalWire: Readonly<
   },
 };
 
+/**
+ * `origen`, `destinos` y `fecha_hora_servicio` de `ViajeSeguimiento` (tracer.59), tomados de los
+ * mismos datos del listado para que detalle e Historial no se contradigan.
+ */
+export function datosViajeSeguimientoWire(viajeId: string): Record<string, Json> {
+  const origen = viajesWire.find((v) => v.id === viajeId)?.origen;
+  const provisional = viajesProvisionalWire[viajeId];
+  return {
+    ...(origen !== undefined && { origen }),
+    ...(provisional !== undefined && {
+      destinos: [{ nombre: provisional.destino }],
+      fecha_hora_servicio: provisional.fecha_hora_servicio,
+    }),
+  };
+}
+
 export const viajeDetalleWire: Record<string, Json> = {
   // Forma de contrato `ViajeSeguimiento`: {id, hito, eta, incidencias}. Vista curada
-  // del cliente (DEC-006): sin folio/origen/destino ni tipo interno de incidencia.
+  // del cliente (DEC-006): sin folio ni tipo interno de incidencia. `origen`, `destinos` y
+  // `fecha_hora_servicio` los agrega `datosViajeSeguimientoWire` al responder.
   'viaje-1': {
     id: 'viaje-1',
     hito: { estado: 'EN_TRANSITO', etiqueta: 'En tránsito a destino' },

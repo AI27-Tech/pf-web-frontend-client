@@ -97,7 +97,7 @@ test.describe('viajes', () => {
     await expect(page.getByText('Obsoleto')).toBeVisible();
   });
 
-  test('«Detalles» muestra origen, destino, tracto y fecha del servicio, junto al hito y al ETA', async ({
+  test('«Detalles» muestra origen, destino y fecha del servicio de seguirViaje; el tracto va en «—»', async ({
     page,
   }) => {
     await login(page);
@@ -105,13 +105,36 @@ test.describe('viajes', () => {
     const seguimiento = page.getByRole('region', { name: 'Seguimiento' });
     await expect(seguimiento.getByRole('heading', { name: 'Detalles' })).toBeVisible();
 
-    // Mientras llega el listado se ven barras, no «—».
     await expect(seguimiento.getByText('CDMX · Vallejo')).toBeVisible({ timeout: 20_000 });
     await expect(seguimiento.getByText('Monterrey · Apodaca')).toBeVisible();
-    await expect(seguimiento.getByText('T-1021 · 84-AF-2K')).toBeVisible();
     await expect(seguimiento.getByText(/7 sep 2026, 2:30/)).toBeVisible();
+    await expect(seguimiento.getByText('Sin dato')).toHaveCount(1);
     await expect(seguimiento.getByText('Hito actual')).toBeVisible();
     await expect(seguimiento.getByText('ETA estimado')).toBeVisible();
+  });
+
+  test('abrir el detalle lee GET /viajes/{id} y no el listado GET /viajes', async ({ page }) => {
+    // Espera el listado paginado del Historial (900 ms por página) antes de medir.
+    test.slow();
+    await login(page);
+    // El Historial pide el listado por páginas: se espera a que termine para que ninguna
+    // página pendiente se cuente como lectura del detalle.
+    await page.waitForLoadState('networkidle');
+    const lecturas: string[] = [];
+    page.on('request', (peticion) => {
+      const { pathname } = new URL(peticion.url());
+      if (peticion.method() === 'GET' && /\/api\/v1\/viajes(\/|$)/.test(pathname)) {
+        lecturas.push(pathname);
+      }
+    });
+
+    await goTo(page, '/viajes/viaje-1');
+    await expect(
+      page.getByRole('region', { name: 'Seguimiento' }).getByText('CDMX · Vallejo'),
+    ).toBeVisible({ timeout: 20_000 });
+
+    expect(lecturas).toContain('/api/v1/viajes/viaje-1');
+    expect(lecturas.filter((ruta) => /\/viajes\/?$/.test(ruta))).toEqual([]);
   });
 
   test('solicitar un servicio abre el formulario mínimo de alta', async ({ page }) => {
