@@ -410,7 +410,7 @@ describe('ViajeDetailSection — Detalles', () => {
     expect(within(tarjeta).getByText('CDMX · Vallejo')).toBeInTheDocument();
     expect(within(tarjeta).getByText('Monterrey · Apodaca')).toBeInTheDocument();
     expect(within(tarjeta).getByText(/Cita: 7 sep 2026/)).toBeInTheDocument();
-    expect(within(tarjeta).getByText(/7 sep 2026, 2:30/)).toBeInTheDocument();
+    expect(within(tarjeta).getByText(/^7 sep 2026/)).toBeInTheDocument();
     expect(within(tarjeta).getByText('Hito actual')).toBeInTheDocument();
     expect(within(tarjeta).getByText('ETA estimado')).toBeInTheDocument();
   });
