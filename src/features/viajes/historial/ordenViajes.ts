@@ -5,7 +5,7 @@
 
 import { esSolicitud, type FilaHistorial } from '@/lib/api/historial';
 import { etiquetaDeEstado, etiquetaDeSolicitud } from '@/features/viajes/etiquetaEstado';
-import { textoTracto } from './formatoCeldas';
+import { textoDestino, textoTracto } from './formatoCeldas';
 import type { IndicadorViaje } from './useIndicadorViaje';
 
 const CLAVES_ORDEN = [
@@ -50,7 +50,7 @@ function valorDe(viaje: FilaHistorial, clave: ClaveOrden, indicadorDe: Indicador
     case 'origen':
       return viaje.origen;
     case 'destino':
-      return viaje.destino ?? null;
+      return textoDestino(viaje.destinos) ?? null;
     case 'tracto':
       return textoTracto(viaje.tracto) ?? null;
     case 'estado':
@@ -58,7 +58,8 @@ function valorDe(viaje: FilaHistorial, clave: ClaveOrden, indicadorDe: Indicador
         ? etiquetaDeSolicitud(viaje.estado)
         : etiquetaDeEstado(viaje.estado);
     case 'fecha': {
-      if (viaje.fecha_hora_servicio === undefined) return null;
+      if (viaje.fecha_hora_servicio === undefined || viaje.fecha_hora_servicio === null)
+        return null;
       const instante = Date.parse(viaje.fecha_hora_servicio);
       return Number.isNaN(instante) ? null : instante;
     }

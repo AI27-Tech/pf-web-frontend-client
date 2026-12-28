@@ -30,7 +30,9 @@ test.describe('historial · contenido', () => {
     ]);
     await expect(pestana(page, 'Todos 21')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByText('Rango de fechas')).toHaveCount(0);
-    await expect(page.getByRole('searchbox', { name: 'Buscar viaje por ID' })).toBeVisible();
+    await expect(
+      page.getByRole('searchbox', { name: 'Buscar viaje por ID, origen, destino o tracto' }),
+    ).toBeVisible();
 
     await expect(page.getByRole('table')).toBeVisible();
   });
@@ -59,6 +61,59 @@ test.describe('historial · contenido', () => {
     await page.getByRole('button', { name: 'Next page' }).click();
     await expect(tabla.getByText('Cerrado').first()).toBeVisible();
     await expect(tabla.getByText('Cancelado').first()).toBeVisible();
+  });
+});
+
+test.describe('historial · destino, tracto y fecha', () => {
+  test('las columnas muestran destino, tracto y fecha, y «—» donde no hay dato', async ({
+    page,
+  }) => {
+    await login(page);
+    await goTo(page, '/viajes');
+    const tabla = page.getByRole('table');
+    await expect(tabla).toBeVisible();
+
+    // viaje-1 trae los tres datos; viaje-3, tracto null; viaje-4, tracto ausente y fecha null.
+    const completo = tabla
+      .getByRole('row')
+      .filter({ has: page.getByRole('link', { name: 'viaje-1', exact: true }) });
+    await expect(completo).toContainText('Monterrey · Apodaca');
+    await expect(completo).toContainText('T-1021 · 84-AF-2K');
+    await expect(completo).toContainText(/7 sep 2026/);
+    await expect(completo.getByText('Sin dato')).toHaveCount(0);
+
+    const sinTracto = tabla
+      .getByRole('row')
+      .filter({ has: page.getByRole('link', { name: 'viaje-3', exact: true }) });
+    await expect(sinTracto.getByText('Sin dato')).toHaveCount(1);
+
+    const sinTractoNiFecha = tabla
+      .getByRole('row')
+      .filter({ has: page.getByRole('link', { name: 'viaje-4', exact: true }) });
+    await expect(sinTractoNiFecha.getByText('Sin dato')).toHaveCount(2);
+  });
+
+  test('busca por destino y por tracto', async ({ page }) => {
+    await login(page);
+    await goTo(page, '/viajes');
+    const tabla = page.getByRole('table');
+    const buscador = page.getByRole('searchbox', {
+      name: 'Buscar viaje por ID, origen, destino o tracto',
+    });
+    await expect(tabla).toBeVisible();
+
+    await buscador.fill('Colombia');
+    await expect(tabla.locator('tbody tr')).toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'viaje-4', exact: true })).toBeVisible();
+
+    await buscador.fill('T-1034');
+    await expect(tabla.locator('tbody tr')).toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'viaje-2', exact: true })).toBeVisible();
+
+    await buscador.fill('no-existe');
+    await expect(
+      page.getByText('Ningún viaje coincide con "no-existe" en esta pestaña.'),
+    ).toBeVisible();
   });
 });
 

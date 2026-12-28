@@ -1,6 +1,6 @@
 /*
- * Detalle del viaje para el cliente: vista curada (DEC-006). Origen, destinos y fecha del servicio
- * salen de `ViajeSeguimiento`. El tracto no viaja ahí todavía (DEC-187): se muestra «—».
+ * Detalle del viaje para el cliente: vista curada (DEC-006). Origen, destinos, tracto y fecha del
+ * servicio salen de `ViajeSeguimiento`. El tracto ya viene resuelto por `operacion` (DEC-167 #6).
  */
 
 import type { ReactNode } from 'react';
@@ -41,7 +41,7 @@ import {
 } from './detalleLayout';
 import { EstadoViajeChip } from './EstadoViajeChip';
 import { recorridoDelViaje, type ClavePaso } from './pasosViaje';
-import { textoOSinDato } from './historial/formatoCeldas';
+import { textoOSinDato, textoTracto } from './historial/formatoCeldas';
 import { useEmergencias } from './useEmergencias';
 import { revelar, revelarPropio } from '@/lib/revelar';
 
@@ -140,7 +140,7 @@ export function ViajeDetailSection({
   const datos: DescriptionListItem[] = [
     { label: 'Origen', value: textoOSinDato(viaje?.origen) },
     { label: 'Destino', value: <ValorDestinos destinos={viaje?.destinos} /> },
-    { label: 'Tracto', value: textoOSinDato(undefined) },
+    { label: 'Tracto', value: textoOSinDato(textoTracto(viaje?.tracto)) },
     {
       label: 'Fecha del servicio',
       value: textoOSinDato(

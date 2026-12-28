@@ -11,29 +11,22 @@ import type { components } from '@ai27-tech/contracts/openapi/bff';
 
 import type { EstadoViaje } from './estados';
 
-/**
- * Resumen de un viaje, en la forma que el contrato `bff` define (ViajeResumen):
- * exactamente `{ id, estado, origen }`. Nada más viaja en el listado.
- *
- * Los campos que el portal asumía antes (folio, destino, origenSitio, unidad,
- * reporteSeguridad, solicitadoEn) NO están en el contrato: se retiraron. Cuando el
- * contrato los publique, el encargado del repo los reincorpora aquí y en la tabla.
- * Ver docs/decisiones/2026-recorte-al-contrato-bff.md.
- */
-export interface ViajeResumen {
-  readonly id: string;
-  readonly estado: EstadoViaje;
-  readonly origen: string;
-  // PROVISIONAL, brecha B1: el contrato (tracer.54) aún no publica estos tres campos.
-  readonly destino?: string | undefined;
-  readonly tracto?: TractoResumen | undefined;
-  readonly fecha_hora_servicio?: string | undefined;
-}
+/** Tracto del viaje, con todos sus campos opcionales (`placas`, `economico`, `marca`, `modelo`, `color`). */
+export type Tracto = components['schemas']['Tracto'];
 
-export interface TractoResumen {
-  readonly placas?: string | undefined;
-  readonly economico?: string | undefined;
-}
+/** Destino en la forma reducida que ve el cliente: `nombre`, `numero_envio` y `fecha_cita`. */
+export type DestinoCliente = components['schemas']['DestinoCliente'];
+
+/**
+ * Resumen de un viaje, en la forma del contrato `bff` (ViajeResumen). Solo cambia `estado`,
+ * que el contrato publica como `string` y aquí se acota al enum `EstadoViaje`.
+ *
+ * `destinos`, `fecha_hora_servicio` y `tracto` pueden venir ausentes o `null`: significan lo
+ * mismo, «sin dato». `cliente` y `unidades` son de la audiencia Interno y el Cliente no los recibe.
+ */
+export type ViajeResumen = Omit<components['schemas']['ViajeResumen'], 'estado'> & {
+  readonly estado: EstadoViaje;
+};
 
 /*
  * NOTA (recorte al contrato): `UnidadAsignada` y `ReporteSeguridad` se retiraron

@@ -397,6 +397,7 @@ const SEGUIMIENTO_COMPLETO: ViajeSeguimiento = {
   origen: 'CDMX · Vallejo',
   destinos: [{ nombre: 'Monterrey · Apodaca', fecha_cita: '2026-09-07T20:00:00Z' }],
   fecha_hora_servicio: '2026-09-07T08:30:00Z',
+  tracto: { economico: 'T-1021', placas: '84-AF-2K' },
 };
 
 describe('ViajeDetailSection — Detalles', () => {
@@ -467,11 +468,23 @@ describe('ViajeDetailSection — Detalles', () => {
     expect(etiquetas).not.toContain('Incidencias');
   });
 
-  it('el tracto no viene en ViajeSeguimiento: muestra «—» sin inventarlo', async () => {
+  it('muestra el tracto de ViajeSeguimiento, tal como llega', async () => {
     await render(<ViajeDetailSection viaje={SEGUIMIENTO_COMPLETO} />);
 
     const tracto = within(tarjetaDetalles()).getByText('Tracto').closest('div') as HTMLElement;
-    expect(within(tracto).getByText('Sin dato')).toBeInTheDocument();
+    expect(within(tracto).getByText('T-1021 · 84-AF-2K')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['null', { tracto: null }],
+    ['ausente', {}],
+  ])('tracto %s muestra «—»', async (_caso, parcial) => {
+    await render(
+      <ViajeDetailSection viaje={{ ...seguimientoEnEstado('EN_TRANSITO'), ...parcial }} />,
+    );
+
+    const celda = within(tarjetaDetalles()).getByText('Tracto').closest('div') as HTMLElement;
+    expect(within(celda).getByText('Sin dato')).toBeInTheDocument();
   });
 
   it('origen, destinos y fecha ausentes muestran «—», sin error', async () => {
@@ -492,7 +505,7 @@ describe('ViajeDetailSection — Detalles', () => {
       />,
     );
 
-    expect(within(tarjetaDetalles()).getAllByText('Sin dato')).toHaveLength(3);
+    expect(within(tarjetaDetalles()).getAllByText('Sin dato')).toHaveLength(2);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 

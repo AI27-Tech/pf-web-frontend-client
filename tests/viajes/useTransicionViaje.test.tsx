@@ -21,6 +21,7 @@ const CONOCIDO: ViajeSeguimiento = {
   origen: 'CDMX · Vallejo',
   destinos: [{ nombre: 'Monterrey', fecha_cita: '2026-09-07T20:00:00Z' }],
   fecha_hora_servicio: '2026-09-07T08:30:00Z',
+  tracto: { economico: 'T-1021', placas: '84-AF-2K' },
 };
 
 const CANCELADO: ViajeSeguimiento = {
@@ -31,12 +32,13 @@ const CANCELADO: ViajeSeguimiento = {
 };
 
 describe('conservarDatosConocidos', () => {
-  it('con los tres campos ausentes conserva los ya conocidos y toma el hito nuevo', () => {
+  it('con los cuatro campos ausentes conserva los ya conocidos y toma el hito nuevo', () => {
     expect(conservarDatosConocidos(CONOCIDO, CANCELADO)).toEqual({
       ...CANCELADO,
       origen: CONOCIDO.origen,
       destinos: CONOCIDO.destinos,
       fecha_hora_servicio: CONOCIDO.fecha_hora_servicio,
+      tracto: CONOCIDO.tracto,
     });
   });
 
@@ -46,6 +48,13 @@ describe('conservarDatosConocidos', () => {
       fecha_hora_servicio: null,
     });
     expect(resultado.fecha_hora_servicio).toBe('2026-09-07T08:30:00Z');
+  });
+
+  it('tracto null o ausente no pisa el tracto conocido', () => {
+    expect(conservarDatosConocidos(CONOCIDO, { ...CANCELADO, tracto: null }).tracto).toEqual(
+      CONOCIDO.tracto,
+    );
+    expect(conservarDatosConocidos(CONOCIDO, CANCELADO).tracto).toEqual(CONOCIDO.tracto);
   });
 
   it('un valor nuevo presente reemplaza al conocido', () => {
@@ -70,7 +79,7 @@ describe('conservarDatosConocidos', () => {
 });
 
 describe('useTransicionViaje', () => {
-  it('al cancelar, la caché toma el hito nuevo y conserva origen, destinos y fecha', async () => {
+  it('al cancelar, la caché toma el hito nuevo y conserva origen, destinos, tracto y fecha', async () => {
     vi.mocked(transicionarViajeCliente).mockResolvedValueOnce(CANCELADO);
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
     client.setQueryData(viajeQueryKey('viaje-3'), CONOCIDO);
@@ -88,6 +97,7 @@ describe('useTransicionViaje', () => {
       origen: 'CDMX · Vallejo',
       destinos: CONOCIDO.destinos,
       fecha_hora_servicio: '2026-09-07T08:30:00Z',
+      tracto: CONOCIDO.tracto,
     });
   });
 });

@@ -115,14 +115,14 @@ describe('listHistorial — sin filtro', () => {
       id: 's-1',
       estado: 'COTIZADO',
       origen: 'CDMX',
-      destino: 'Destino',
+      destinos: [{ nombre: 'Destino' }],
       tracto: undefined,
       fecha_hora_servicio: undefined,
       cotizacion: null,
     });
   });
 
-  it('el destino de la fila es el último de la lista: el que cierra el servicio (DEC-013)', async () => {
+  it('la fila de solicitud conserva la lista de destinos y el tracto del contrato', async () => {
     listSolicitudes.mockResolvedValue([
       {
         ...solicitud('s-1', 'SOLICITADO'),
@@ -135,8 +135,8 @@ describe('listHistorial — sin filtro', () => {
     const [fila] = await listHistorial();
 
     expect(fila).toMatchObject({
-      destino: 'Final',
-      tracto: { placas: '18-PA-4J', economico: 'T-1171' },
+      destinos: [{ nombre: 'Parada' }, { nombre: 'Final' }],
+      tracto: { placas: '18-PA-4J', economico: 'T-1171', marca: 'Kenworth' },
       fecha_hora_servicio: '2026-12-14T14:00:00Z',
     });
   });
