@@ -33,7 +33,7 @@ import {
   solicitudCreadaWire,
   solicitudesWire,
   viajeDetalleWire,
-  viajesProvisionalWire,
+  datosViajeWire,
   viajesWire,
   type ConversacionWireMock,
   type MensajeClienteWireMock,
@@ -338,7 +338,7 @@ export const handlers = [
     const desde = Number(url.searchParams.get('cursor') ?? '0');
     const hasta = desde + 4;
     return HttpResponse.json({
-      items: todos.slice(desde, hasta).map((v) => ({ ...v, ...viajesProvisionalWire[v.id] })),
+      items: todos.slice(desde, hasta).map((v) => ({ ...v, ...datosViajeWire[v.id] })),
       cursor_siguiente: hasta < todos.length ? String(hasta) : null,
     });
   }),
@@ -497,8 +497,9 @@ export const handlers = [
       etiqueta: 'Servicio cancelado',
     };
 
-    // 200: el ViajeSeguimiento YA actualizado (misma forma que GET). Sin segundo GET.
-    return HttpResponse.json({ ...detalle, ...datosViajeSeguimientoWire(viajeId) });
+    // 200: el ViajeSeguimiento YA actualizado. No es lectura completa: sin `origen` ni `destinos`
+    // y con `tracto` y `fecha_hora_servicio` en `null`, como los serializa un `bff` que no los llena.
+    return HttpResponse.json({ ...detalle, tracto: null, fecha_hora_servicio: null });
   }),
 
   // Handler de bitácora DESCONECTADO (recorte al contrato): el contrato bff no define

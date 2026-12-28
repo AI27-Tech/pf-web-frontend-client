@@ -31,8 +31,9 @@ export interface TransicionClienteVariables {
 }
 
 /**
- * La respuesta de la transición no es una lectura completa: `origen`, `destinos` y
- * `fecha_hora_servicio` pueden venir ausentes (y la fecha ausente equivale a `null`).
+ * La respuesta de la transición no es una lectura completa: `origen` y `destinos` pueden venir
+ * ausentes, y `tracto` y `fecha_hora_servicio` llegan `null` cuando el `bff` no los llena
+ * (ausente equivale a `null`). Ninguno de los cuatro pisa un valor ya conocido.
  */
 export function conservarDatosConocidos(
   previo: ViajeSeguimiento | undefined,
@@ -42,11 +43,13 @@ export function conservarDatosConocidos(
   const origen = nuevo.origen ?? previo.origen;
   const destinos = nuevo.destinos ?? previo.destinos;
   const fechaHoraServicio = nuevo.fecha_hora_servicio ?? previo.fecha_hora_servicio;
+  const tracto = nuevo.tracto ?? previo.tracto;
   return {
     ...nuevo,
     ...(origen !== undefined && { origen }),
     ...(destinos !== undefined && { destinos }),
     ...(fechaHoraServicio !== undefined && { fecha_hora_servicio: fechaHoraServicio }),
+    ...(tracto !== undefined && { tracto }),
   };
 }
 

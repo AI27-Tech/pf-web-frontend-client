@@ -97,7 +97,7 @@ test.describe('viajes', () => {
     await expect(page.getByText('Obsoleto')).toBeVisible();
   });
 
-  test('«Detalles» muestra origen, destino y fecha del servicio de seguirViaje; el tracto va en «—»', async ({
+  test('«Detalles» muestra origen, destino, tracto y fecha del servicio de seguirViaje', async ({
     page,
   }) => {
     await login(page);
@@ -108,7 +108,8 @@ test.describe('viajes', () => {
     await expect(seguimiento.getByText('CDMX · Vallejo')).toBeVisible({ timeout: 20_000 });
     await expect(seguimiento.getByText('Monterrey · Apodaca')).toBeVisible();
     await expect(seguimiento.getByText(/7 sep 2026, 2:30/)).toBeVisible();
-    await expect(seguimiento.getByText('Sin dato')).toHaveCount(1);
+    await expect(seguimiento.getByText('T-1021 · 84-AF-2K')).toBeVisible();
+    await expect(seguimiento.getByText('Sin dato')).toHaveCount(0);
     await expect(seguimiento.getByText('Hito actual')).toBeVisible();
     await expect(seguimiento.getByText('ETA estimado')).toBeVisible();
   });

@@ -1,5 +1,41 @@
 # CHANGELOG
 
+## 2026:12:28 17:30
+
+**Resumen:** El Historial lee destino, tracto y fecha del servicio de `listarViajes`, el detalle muestra el tracto de `seguirViaje`, y la búsqueda del Historial cubre también origen, destino y tracto (tarjeta omPICuwZ, DEC-167 #6 y #9, DEC-187, contrato `tracer.60`).
+
+**Cambios:**
+
+- Pin: `@ai27-tech/contracts` sube de `0.1.0-tracer.59` a `0.1.0-tracer.60` (`package.json`, `pnpm-lock.yaml`) y se agrega a `minimumReleaseAgeExclude`. `build:mock` y `typecheck` pasan sin renombres de constantes de enum (git-workflow §8).
+- `dominio.ts`: `ViajeResumen` pasa a ser el tipo del contrato (solo se acota `estado` al enum). Se quitan los campos provisionales de la brecha B1 y `TractoResumen`; se exportan `Tracto` y `DestinoCliente`.
+- Historial: la columna «Destino» muestra el último destino de `destinos`; «Tracto» y «Fecha del servicio» leen `tracto` y `fecha_hora_servicio`. `null` y ausente se muestran igual, «—». `SolicitudResumen` conserva `destinos`, `tracto` y `fecha_hora_servicio` tal como vienen en la solicitud.
+- Detalle: «Tracto» muestra el de `seguirViaje`. No se aplica precedencia en el front: `operacion` ya lo resuelve (DEC-167 #6).
+- `useTransicionViaje`: la respuesta de `transicionarViajeCliente` tampoco pisa un `tracto` ya conocido con `null`.
+- Búsqueda: además del ID filtra por origen, último destino y tracto (lo que la tabla muestra). Cambian el rótulo, el placeholder y el texto de «sin resultados». Nuevo `busquedaHistorial.ts`.
+- Mocks MSW: `listarViajes` y `seguirViaje` devuelven `destinos`, `tracto` y `fecha_hora_servicio` en la forma del contrato (`datosViajeWire`), con casos `null` (viaje-3) y ausentes (viaje-4 y viaje-5), un viaje de dos destinos y un tracto con marca, modelo y color. `transicionarViajeCliente` responde sin `origen` ni `destinos` y con `tracto` y `fecha_hora_servicio` en `null`, como un `bff` que no los llena.
+- Pruebas: columnas del Historial, búsqueda por destino, tracto y origen, `null` que no pisa un valor conocido y tracto en el detalle (unitarias y e2e).
+- README: pin del contrato y descripción del Historial y del detalle.
+- Fuera de alcance: `useIndicadorViaje`, `useIndicadoresPorViaje` y `useIncidenciasActuales` (conteo de emergencias sin decidir, DEC-167), orden en servidor (DT-43), folio legible y vocabulario de estados.
+
+**Verificación:** `typecheck`, `lint`, `format:check` y `vitest` en verde. `test:e2e`: 108 de 111 en la corrida completa; los 3 de `emergencia.spec.ts` agotaron el tiempo por carga en paralelo y pasan al correrlos solos. Solo contra el `bff` simulado.
+
+**Archivos modificados:**
+
+- `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`
+- `README.md`, `CHANGELOG.md`
+- `src/lib/contracts/dominio.ts`, `src/lib/contracts/index.ts`
+- `src/lib/api/historial.ts`
+- `src/features/viajes/ViajeDetailSection.tsx`
+- `src/features/viajes/useTransicionViaje.ts`
+- `src/features/viajes/historial/HistorialViajesTable.tsx`
+- `src/features/viajes/historial/formatoCeldas.tsx`
+- `src/features/viajes/historial/ordenViajes.ts`
+- `src/features/viajes/historial/busquedaHistorial.ts` (nuevo)
+- `src/mocks/data.ts`, `src/mocks/handlers.ts`
+- `tests/viajes/HistorialViajesTable.test.tsx`, `tests/viajes/ViajeDetailSection.test.tsx`
+- `tests/viajes/listHistorial.test.ts`, `tests/viajes/useTransicionViaje.test.tsx`
+- `e2e/historial.spec.ts`, `e2e/journey.spec.ts`
+
 ## 2026:12:23 12:55
 
 **Resumen:** El detalle del viaje lee origen, destinos y fecha del servicio de `seguirViaje` y deja de recorrer `listarViajes` (tarjeta DT-42, DEC-167 #9, contrato `tracer.59`).

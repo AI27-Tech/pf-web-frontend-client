@@ -32,7 +32,8 @@ import {
   esClavePaso,
   type ClavePaso,
 } from '@/features/viajes/pasosViaje';
-import { textoOSinDato, textoTracto } from './formatoCeldas';
+import { coincideConBusqueda } from './busquedaHistorial';
+import { textoDestino, textoOSinDato, textoTracto } from './formatoCeldas';
 import { IndicadorViaje } from './IndicadorViaje';
 import { esClaveOrden, ordenarViajes, type Orden } from './ordenViajes';
 import { useIndicadoresPorViaje } from './useIndicadoresPorViaje';
@@ -77,9 +78,8 @@ function sinSalto(contenido: ReactNode) {
 }
 
 function fechaDe(fila: FilaHistorial) {
-  return textoOSinDato(
-    fila.fecha_hora_servicio === undefined ? undefined : formatDateTime(fila.fecha_hora_servicio),
-  );
+  const fecha = fila.fecha_hora_servicio;
+  return textoOSinDato(fecha ? formatDateTime(fecha) : undefined);
 }
 
 function crearColumnas(estado: ClavePaso | undefined): Column<FilaHistorial>[] {
@@ -116,7 +116,7 @@ function crearColumnas(estado: ClavePaso | undefined): Column<FilaHistorial>[] {
       key: 'destino',
       header: 'Destino',
       sortable: true,
-      cell: (fila) => textoOSinDato(fila.destino),
+      cell: (fila) => textoOSinDato(textoDestino(fila.destinos)),
     },
     {
       key: 'tracto',
@@ -151,7 +151,7 @@ function crearColumnas(estado: ClavePaso | undefined): Column<FilaHistorial>[] {
   ];
 }
 
-function BuscadorPorId({
+function Buscador({
   value,
   onChange,
   etiqueta,
@@ -171,8 +171,8 @@ function BuscadorPorId({
         onChange={(evento) => onChange(evento.target.value)}
         clearable
         onClear={() => onChange('')}
-        aria-label="Buscar viaje por ID"
-        placeholder="Buscar por ID"
+        aria-label="Buscar viaje por ID, origen, destino o tracto"
+        placeholder="Buscar por ID, origen, destino o tracto"
         autoComplete="off"
         spellCheck={false}
         startAdornment={
@@ -235,7 +235,7 @@ export function HistorialViajesTable({
 
   const busqueda = texto.trim().toLowerCase();
   const coincidentes =
-    busqueda === '' ? viajes : viajes.filter((fila) => fila.id.toLowerCase().includes(busqueda));
+    busqueda === '' ? viajes : viajes.filter((fila) => coincideConBusqueda(fila, busqueda));
   const conteo = contarPorPaso(coincidentes);
   const filtradas = filasDelPaso(coincidentes, estado);
   const indicadorDe = useIndicadoresPorViaje(filtradas, orden?.clave === 'incidencias');
@@ -312,7 +312,7 @@ export function HistorialViajesTable({
       <TabList
         aria-label="Filtrar viajes por estado"
         trailing={
-          <BuscadorPorId
+          <Buscador
             value={texto}
             onChange={onTextoChange}
             etiqueta={estado !== undefined ? etiquetaActiva : undefined}
@@ -363,7 +363,7 @@ export function HistorialViajesTable({
                 description={
                   busqueda === ''
                     ? 'Ningún viaje ni solicitud está en este estado.'
-                    : `Ningún viaje con ID "${texto.trim()}" en esta pestaña.`
+                    : `Ningún viaje coincide con "${texto.trim()}" en esta pestaña.`
                 }
               />
             }

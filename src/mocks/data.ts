@@ -205,10 +205,11 @@ export const mensajesSolicitudWire: Record<string, MensajeClienteWireMock[]> = {
 export type Json = string | number | boolean | null | Json[] | { readonly [key: string]: Json };
 
 /*
- * El listado de viajes, en la FORMA DE CONTRATO `ViajeResumen` ({id, estado, origen}).
- * Los estados son los del enum del contrato (ADR 19). Los campos que el portal
- * mostraba antes (folio, destino, unidad, reporteSeguridad, fecha) se retiraron: el
- * contrato no los define. Ver docs/decisiones/2026-recorte-al-contrato-bff.md.
+ * El listado de viajes, en la FORMA DE CONTRATO `ViajeResumen`. Aquí van `{id, estado, origen}`;
+ * `destinos`, `tracto` y `fecha_hora_servicio` los agrega `datosViajeWire` al responder.
+ * Los estados son los del enum del contrato (ADR 19). Los campos que el portal mostraba antes
+ * (folio, unidad, reporteSeguridad) se retiraron: el contrato no los define. Ver
+ * docs/decisiones/2026-recorte-al-contrato-bff.md.
  *
  * 15 viajes. Cubren los 10 estados del ciclo de vida del viaje (tracer.45+: el viaje nace en
  * `APROBADO`; los estados previos son de la solicitud, ADR 38), para ver cada chip y cada
@@ -232,114 +233,127 @@ export const viajesWire = [
   { id: 'viaje-15', estado: 'CANCELADO_POR_CLIENTE', origen: 'Cancún · Zona Hotelera' },
 ] as const;
 
-// PROVISIONAL, brecha B1: aparte de `viajesWire` para que éste siga siendo forma de contrato.
-export const viajesProvisionalWire: Readonly<
+/*
+ * Datos del viaje que `listarViajes` y `seguirViaje` comparten (`destinos`, `tracto` y
+ * `fecha_hora_servicio`, tracer.60), en la forma del contrato. Aparte de `viajesWire` para no
+ * repetirlos y para que el listado y el detalle no se contradigan. Cubre los casos de «sin dato»:
+ * `tracto: null` (viaje-3), `tracto` ausente y fecha `null` (viaje-4) y `destinos` ausente (viaje-5).
+ */
+export const datosViajeWire: Readonly<
   Record<
     string,
     {
-      destino: string;
-      tracto: { placas: string; economico: string };
-      fecha_hora_servicio: string;
+      destinos?: Json;
+      tracto?: Json;
+      fecha_hora_servicio?: string | null;
     }
   >
 > = {
   'viaje-1': {
-    destino: 'Monterrey · Apodaca',
+    destinos: [
+      {
+        nombre: 'Saltillo · Planta Norte',
+        numero_envio: 'ENV-0001',
+        fecha_cita: '2026-09-07T12:00:00Z',
+      },
+      {
+        nombre: 'Monterrey · Apodaca',
+        numero_envio: 'ENV-0002',
+        fecha_cita: '2026-09-07T18:00:00Z',
+      },
+    ],
     tracto: { placas: '84-AF-2K', economico: 'T-1021' },
     fecha_hora_servicio: '2026-09-07T08:30:00Z',
   },
   'viaje-2': {
-    destino: 'Ciudad de México · Vallejo',
-    tracto: { placas: '71-BD-9M', economico: 'T-1034' },
+    destinos: [{ nombre: 'Ciudad de México · Vallejo' }],
+    tracto: {
+      placas: '71-BD-9M',
+      economico: 'T-1034',
+      marca: 'Kenworth',
+      modelo: 'T680',
+      color: 'Blanco',
+    },
     fecha_hora_servicio: '2026-09-07T06:00:00Z',
   },
   'viaje-3': {
-    destino: 'Guadalajara · El Salto',
-    tracto: { placas: '52-CK-1P', economico: 'T-1040' },
+    destinos: [{ nombre: 'Guadalajara · El Salto' }],
+    tracto: null,
     fecha_hora_servicio: '2026-09-10T13:00:00Z',
   },
   'viaje-4': {
-    destino: 'Laredo · Colombia',
-    tracto: { placas: '33-DL-7R', economico: 'T-1052' },
-    fecha_hora_servicio: '2026-09-11T15:30:00Z',
+    destinos: [{ nombre: 'Laredo · Colombia' }],
+    fecha_hora_servicio: null,
   },
   'viaje-5': {
-    destino: 'Ciudad de México · Azcapotzalco',
     tracto: { placas: '19-EM-4T', economico: 'T-1066' },
     fecha_hora_servicio: '2026-09-12T09:00:00Z',
   },
   'viaje-6': {
-    destino: 'Veracruz · Puerto de Veracruz',
+    destinos: [{ nombre: 'Veracruz · Puerto de Veracruz' }],
     tracto: { placas: '66-FN-3V', economico: 'T-1071' },
     fecha_hora_servicio: '2026-08-28T07:15:00Z',
   },
   'viaje-7': {
-    destino: 'Ensenada · Puerto',
+    destinos: [{ nombre: 'Ensenada · Puerto' }],
     tracto: { placas: '28-GP-6X', economico: 'T-1085' },
     fecha_hora_servicio: '2026-08-30T11:00:00Z',
   },
   'viaje-8': {
-    destino: 'Toluca · Lerma',
+    destinos: [{ nombre: 'Toluca · Lerma' }],
     tracto: { placas: '47-HQ-8Z', economico: 'T-1090' },
     fecha_hora_servicio: '2026-08-25T05:45:00Z',
   },
   'viaje-9': {
-    destino: 'Nuevo Laredo · Aduana',
+    destinos: [{ nombre: 'Nuevo Laredo · Aduana' }],
     tracto: { placas: '90-IR-2B', economico: 'T-1103' },
     fecha_hora_servicio: '2026-09-07T10:20:00Z',
   },
   'viaje-10': {
-    destino: 'Cancún · Zona Industrial',
+    destinos: [{ nombre: 'Cancún · Zona Industrial' }],
     tracto: { placas: '12-JS-5C', economico: 'T-1117' },
     fecha_hora_servicio: '2026-09-06T16:40:00Z',
   },
   'viaje-11': {
-    destino: 'San Luis Potosí · Logistik',
+    destinos: [{ nombre: 'San Luis Potosí · Logistik' }],
     tracto: { placas: '38-KT-9D', economico: 'T-1124' },
     fecha_hora_servicio: '2026-09-08T04:30:00Z',
   },
   'viaje-12': {
-    destino: 'Aguascalientes · Parque Industrial',
+    destinos: [{ nombre: 'Aguascalientes · Parque Industrial' }],
     tracto: { placas: '75-LU-1E', economico: 'T-1138' },
     fecha_hora_servicio: '2026-09-08T08:00:00Z',
   },
   'viaje-13': {
-    destino: 'Chihuahua · Nave 4',
+    destinos: [{ nombre: 'Chihuahua · Nave 4' }],
     tracto: { placas: '61-MV-6F', economico: 'T-1142' },
     fecha_hora_servicio: '2026-09-08T12:10:00Z',
   },
   'viaje-14': {
-    destino: 'Monterrey · Santa Catarina',
+    destinos: [{ nombre: 'Monterrey · Santa Catarina' }],
     tracto: { placas: '24-NW-3G', economico: 'T-1156' },
     fecha_hora_servicio: '2026-09-06T09:25:00Z',
   },
   'viaje-15': {
-    destino: 'Mérida · Umán',
+    destinos: [{ nombre: 'Mérida · Umán' }],
     tracto: { placas: '55-OX-7H', economico: 'T-1160' },
     fecha_hora_servicio: '2026-09-02T14:00:00Z',
   },
 };
 
-/**
- * `origen`, `destinos` y `fecha_hora_servicio` de `ViajeSeguimiento` (tracer.59), tomados de los
- * mismos datos del listado para que detalle e Historial no se contradigan.
- */
+/** `origen` y los datos compartidos del viaje, como los devuelve `seguirViaje` (tracer.60). */
 export function datosViajeSeguimientoWire(viajeId: string): Record<string, Json> {
   const origen = viajesWire.find((v) => v.id === viajeId)?.origen;
-  const provisional = viajesProvisionalWire[viajeId];
   return {
     ...(origen !== undefined && { origen }),
-    ...(provisional !== undefined && {
-      destinos: [{ nombre: provisional.destino }],
-      fecha_hora_servicio: provisional.fecha_hora_servicio,
-    }),
+    ...datosViajeWire[viajeId],
   };
 }
 
 export const viajeDetalleWire: Record<string, Json> = {
   // Forma de contrato `ViajeSeguimiento`: {id, hito, eta, incidencias}. Vista curada
-  // del cliente (DEC-006): sin folio ni tipo interno de incidencia. `origen`, `destinos` y
-  // `fecha_hora_servicio` los agrega `datosViajeSeguimientoWire` al responder.
+  // del cliente (DEC-006): sin folio ni tipo interno de incidencia. `origen`, `destinos`,
+  // `tracto` y `fecha_hora_servicio` los agrega `datosViajeSeguimientoWire` al responder.
   'viaje-1': {
     id: 'viaje-1',
     hito: { estado: 'EN_TRANSITO', etiqueta: 'En tránsito a destino' },

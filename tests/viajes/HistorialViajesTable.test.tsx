@@ -210,25 +210,32 @@ describe('HistorialViajesTable · crece hasta 10 y despues pagina', () => {
   });
 });
 
-describe('HistorialViajesTable · columnas provisionales', () => {
-  it('pinta destino, tracto y fecha del servicio cuando el viaje los trae', async () => {
-    const completo: ViajeResumen = {
-      ...viaje(1, EstadoViaje.EnTransito),
-      destino: 'Monterrey · Apodaca',
-      tracto: { economico: 'T-1021', placas: '84-AF-2K' },
-      fecha_hora_servicio: '2026-09-07T08:30:00Z',
-    };
+describe('HistorialViajesTable · destino, tracto y fecha', () => {
+  const completo: ViajeResumen = {
+    ...viaje(1, EstadoViaje.EnTransito),
+    destinos: [{ nombre: 'Saltillo · Planta Norte' }, { nombre: 'Monterrey · Apodaca' }],
+    tracto: { economico: 'T-1021', placas: '84-AF-2K', marca: 'Kenworth' },
+    fecha_hora_servicio: '2026-09-07T08:30:00Z',
+  };
+
+  it('pinta el último destino, el tracto y la fecha del servicio', async () => {
     renderConRouter(<HistorialViajesTable viajes={[completo]} />);
     await screen.findByRole('table');
 
     const fila = screen.getAllByRole('row')[1] as HTMLElement;
     expect(within(fila).getByText('Monterrey · Apodaca')).toBeInTheDocument();
+    expect(within(fila).queryByText('Saltillo · Planta Norte')).not.toBeInTheDocument();
     expect(within(fila).getByText('T-1021 · 84-AF-2K')).toBeInTheDocument();
-    expect(within(fila).getByText(/2026/)).toBeInTheDocument();
+    expect(within(fila).getByText(/7 sep 2026/)).toBeInTheDocument();
   });
 
-  it('muestra "—" en las tres columnas cuando el viaje no las trae', async () => {
-    renderConRouter(<HistorialViajesTable viajes={[viaje(1, EstadoViaje.EnTransito)]} />);
+  it.each([
+    ['ausentes', {}],
+    ['null', { destinos: [], tracto: null, fecha_hora_servicio: null }],
+  ])('con los tres datos %s muestra «—» en las tres columnas', async (_caso, parcial) => {
+    renderConRouter(
+      <HistorialViajesTable viajes={[{ ...viaje(1, EstadoViaje.EnTransito), ...parcial }]} />,
+    );
     await screen.findByRole('table');
 
     const fila = screen.getAllByRole('row')[1] as HTMLElement;
@@ -242,8 +249,71 @@ describe('HistorialViajesTable · columnas provisionales', () => {
       />,
     );
     await screen.findByRole('table');
-
     expect(within(screen.getByRole('table')).getByText('84-AF-2K')).toBeInTheDocument();
+  });
+});
+
+describe('HistorialViajesTable · búsqueda', () => {
+  const lista: readonly ViajeResumen[] = [
+    {
+      ...viaje(1, EstadoViaje.EnTransito),
+      origen: 'CDMX · Vallejo',
+      destinos: [{ nombre: 'Monterrey · Apodaca' }],
+      tracto: { economico: 'T-1021', placas: '84-AF-2K' },
+    },
+    {
+      ...viaje(2, EstadoViaje.EnTransito),
+      origen: 'Puebla · Parque Vw',
+      destinos: [{ nombre: 'Veracruz · Puerto' }, { nombre: 'Cancún · Zona Industrial' }],
+      tracto: { economico: 'T-1185', placas: '42-QB-8K' },
+    },
+    viaje(3, EstadoViaje.EnTransito),
+  ];
+
+  async function buscar(texto: string): Promise<string[]> {
+    renderConRouter(<HistorialViajesTable viajes={lista} />);
+    await screen.findByRole('table');
+    await userEvent.type(screen.getByRole('searchbox'), texto);
+    return screen.queryAllByRole('link', { name: /^viaje-/ }).map((a) => a.textContent ?? '');
+  }
+
+  it('el rótulo y el placeholder dicen por qué campos se busca', async () => {
+    renderConRouter(<HistorialViajesTable viajes={lista} />);
+    await screen.findByRole('table');
+    const caja = screen.getByRole('searchbox');
+    expect(caja).toHaveAccessibleName('Buscar viaje por ID, origen, destino o tracto');
+    expect(caja).toHaveAttribute('placeholder', 'Buscar por ID, origen, destino o tracto');
+  });
+
+  it('busca por destino, sobre el último de la lista', async () => {
+    expect(await buscar('cancún')).toStrictEqual(['viaje-2']);
+  });
+
+  it('no busca en los destinos intermedios, que la tabla no muestra', async () => {
+    expect(await buscar('veracruz')).toStrictEqual([]);
+  });
+
+  it('busca por económico o por placas del tracto', async () => {
+    expect(await buscar('t-1021')).toStrictEqual(['viaje-1']);
+  });
+
+  it('busca por placas', async () => {
+    expect(await buscar('42-qb')).toStrictEqual(['viaje-2']);
+  });
+
+  it('busca por origen', async () => {
+    expect(await buscar('puebla')).toStrictEqual(['viaje-2']);
+  });
+
+  it('una fila sin destino ni tracto no rompe la búsqueda', async () => {
+    expect(await buscar('viaje-3')).toStrictEqual(['viaje-3']);
+  });
+
+  it('sin coincidencias el texto de «sin resultados» menciona lo buscado, no el ID', async () => {
+    await buscar('zzz');
+    expect(
+      screen.getByText('Ningún viaje coincide con "zzz" en esta pestaña.'),
+    ).toBeInTheDocument();
   });
 });
 
@@ -389,12 +459,12 @@ describe('HistorialViajesTable · controles sin contrato (deshabilitados y hones
     expect(screen.queryByText(/Rango de fechas/i)).not.toBeInTheDocument();
   });
 
-  it('solo ofrece el buscador por ID: el contrato no busca por texto, se filtra en el cliente', async () => {
+  it('solo ofrece un buscador de texto: el contrato no busca, se filtra en el cliente', async () => {
     renderConRouter(<HistorialViajesTable viajes={viajes} />);
     await screen.findByRole('table');
 
     expect(screen.getAllByRole('searchbox').map((c) => c.getAttribute('aria-label'))).toStrictEqual(
-      ['Buscar viaje por ID'],
+      ['Buscar viaje por ID, origen, destino o tracto'],
     );
 
     await userEvent.type(screen.getByRole('searchbox'), 'VIAJE-3');
