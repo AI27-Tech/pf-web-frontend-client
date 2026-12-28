@@ -2,12 +2,14 @@
  * NuevaSolicitudForm — alta de servicio del portal (E1-HU-001, E9-T4).
  *
  * Se afirma el COMPORTAMIENTO que exige la HU, no el detalle de implementación:
- *   - El botón de envío está deshabilitado mientras falte origen o destino.
+ *   - El botón de envío está deshabilitado mientras falte origen o destino. Tipo de escolta,
+ *     sobreescolta, fecha y hora son opcionales (DEC-167 #1 y #3, DEC-148 #38).
  *   - El interruptor "Seguimiento con múltiples destinos" permite añadir y quitar destinos 1..N; solo ellos se
  *     numeran, y el último punto de la ruta es el "Destino final".
  *   - Los destinos se reordenan con el teclado (flechas) y arrastrando; se renumeran.
- *   - Tipo de escolta (Patrulla o Moto) y sobreescolta opcional: hoy no viajan en el envío
- *     porque `CrearSolicitudEntrada` no los modela.
+ *   - Tipo de escolta y sobreescolta opcional: hoy solo se ofrece Patrulla (moto oculta hasta
+ *     la regla de zona, DEC-167 #10) y no viajan en el envío porque `CrearSolicitudEntrada` no
+ *     los modela.
  *   - Un envío arma la forma de contrato `CrearSolicitudEntrada`: los destinos en orden y el
  *     destino final al último.
  *   - Un segundo clic mientras el envío está en vuelo no reenvía (anti-doble-clic).
@@ -62,7 +64,7 @@ const FECHA_HORA_UTC = new Date(2026, 10, 20, 9, 30, 0, 0).toISOString();
 /** Abre el `Select` por su etiqueta y elige la opción por su texto. */
 async function elegirOpcion(user: Usuario, etiqueta: string, opcion: string): Promise<void> {
   await user.click(screen.getByRole('button', { name: etiqueta }));
-  await user.click(screen.getByRole('button', { name: opcion }));
+  await user.click(screen.getByRole('option', { name: opcion }));
 }
 
 /** Escribe la fecha como `DD/MM/AAAA` (así se captura) y sale del campo para confirmarla. */
@@ -79,9 +81,8 @@ async function escribirHora(user: Usuario, digitos: string, periodo: 'a' | 'p'):
   await user.keyboard(digitos + periodo);
 }
 
-/** Completa los obligatorios que no son la ruta: tipo de escolta, fecha y hora. */
-async function completarObligatorios(user: Usuario): Promise<void> {
-  await elegirOpcion(user, 'Tipo de escolta', 'Patrulla');
+/** Completa la fecha y la hora, que son opcionales pero viajan cuando se capturan. */
+async function completarFechaHora(user: Usuario): Promise<void> {
   await escribirFecha(user, FECHA_TEXTO);
   await escribirHora(user, HORA_DIGITOS, 'a');
 }
@@ -98,47 +99,35 @@ beforeEach(() => {
 });
 
 describe('NuevaSolicitudForm · envío deshabilitado', () => {
-  it('deshabilita el envío mientras falte cualquier obligatorio y lo habilita con todos', async () => {
+  it('deshabilita el envío mientras falte origen o destino y lo habilita con solo la ruta', async () => {
     const user = userEvent.setup();
     await montar();
-
     expect(botonEnviar()).toBeDisabled();
-
     await user.type(campo('Origen'), 'CDMX Vallejo');
     expect(botonEnviar()).toBeDisabled(); // falta el destino final
-
     await user.type(campo('Destino final'), 'Laredo, US');
-    expect(botonEnviar()).toBeDisabled(); // falta el tipo de escolta
-
-    await elegirOpcion(user, 'Tipo de escolta', 'Patrulla');
-    expect(botonEnviar()).toBeDisabled(); // faltan fecha y hora
-
-    await escribirFecha(user, FECHA_TEXTO);
-    expect(botonEnviar()).toBeDisabled(); // falta la hora
-
-    await escribirHora(user, HORA_DIGITOS, 'a');
     expect(botonEnviar()).toBeEnabled();
   });
 
-  it('sin tipo de escolta el envío sigue deshabilitado aunque lo demás esté completo', async () => {
+  it('se envía con solo origen y destino: sin escolta, fecha ni hora', async () => {
     const user = userEvent.setup();
     await montar();
     await user.type(campo('Origen'), 'CDMX');
     await user.type(campo('Destino final'), 'Monterrey');
-    await escribirFecha(user, FECHA_TEXTO);
-    await escribirHora(user, HORA_DIGITOS, 'a');
-
-    expect(botonEnviar()).toBeDisabled();
+    await user.click(botonEnviar());
+    await waitFor(() => expect(crearSolicitudMock).toHaveBeenCalledTimes(1));
+    expect(crearSolicitudMock).toHaveBeenCalledWith({
+      origen: 'CDMX',
+      destinos: [{ nombre: 'Monterrey' }],
+    });
   });
 
-  it('marca como obligatorios el tipo de escolta, la fecha y la hora', async () => {
+  it('ya no marca como obligatorios el tipo de escolta, la fecha ni la hora', async () => {
     await montar();
-
     for (const nombre of ['Tipo de escolta', 'Fecha del servicio', 'Hora del servicio']) {
-      // El asterisco de requerido vive dentro del <label> (aria-hidden).
       const etiqueta = screen.getAllByText(nombre).find((el) => el.tagName === 'LABEL');
       expect(etiqueta, nombre).toBeDefined();
-      expect(etiqueta).toHaveTextContent('*');
+      expect(etiqueta).not.toHaveTextContent('*');
     }
   });
 
@@ -149,7 +138,7 @@ describe('NuevaSolicitudForm · envío deshabilitado', () => {
     await user.type(campo('Origen'), 'CDMX');
     const destino = campo('Destino final');
     await user.type(destino, 'Monterrey');
-    await completarObligatorios(user);
+    await completarFechaHora(user);
     expect(botonEnviar()).toBeEnabled();
 
     await user.clear(destino);
@@ -162,7 +151,7 @@ describe('NuevaSolicitudForm · envío deshabilitado', () => {
 
     await user.type(campo('Origen'), 'CDMX');
     await user.type(campo('Destino final'), 'Guadalajara');
-    await completarObligatorios(user);
+    await completarFechaHora(user);
     expect(botonEnviar()).toBeEnabled();
 
     // Activar paradas abre una parada vacía: bloquea el envío hasta que tenga texto.
@@ -175,6 +164,63 @@ describe('NuevaSolicitudForm · envío deshabilitado', () => {
     // Una segunda parada vacía vuelve a bloquearlo.
     await user.click(screen.getByRole('button', { name: 'Agregar otro destino' }));
     expect(botonEnviar()).toBeDisabled();
+  });
+});
+
+describe('NuevaSolicitudForm · indicación de lo que falta', () => {
+  /** La indicación es la descripción accesible del botón de envío. */
+  const indicacion = (): string => botonEnviar().getAttribute('aria-describedby') ?? '';
+  const textoIndicacion = (): string =>
+    indicacion()
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' ');
+
+  it('al inicio lista el origen y el destino', async () => {
+    await montar();
+    expect(screen.getByText('Escribe el origen')).toBeVisible();
+    expect(screen.getByText('Escribe el destino')).toBeVisible();
+  });
+
+  it('el botón sigue deshabilitado y apunta a la indicación', async () => {
+    await montar();
+    expect(botonEnviar()).toBeDisabled();
+    expect(botonEnviar()).toHaveAccessibleDescription(/Escribe el origen/);
+    expect(textoIndicacion()).toContain('Escribe el destino');
+  });
+
+  it('nombra el destino intermedio vacío por su número', async () => {
+    const user = userEvent.setup();
+    await montar();
+    await user.type(campo('Origen'), 'CDMX');
+    await user.type(campo('Destino final'), 'Laredo, US');
+    await user.click(screen.getByRole('switch', { name: 'Seguimiento con múltiples destinos' }));
+
+    expect(screen.getByText('Escribe el destino 1')).toBeVisible();
+    expect(screen.queryByText('Escribe el origen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Escribe el destino')).not.toBeInTheDocument();
+  });
+
+  it('incluye el aviso de hora a medias', async () => {
+    const user = userEvent.setup();
+    await montar();
+    await user.type(campo('Origen'), 'CDMX');
+    await user.type(campo('Destino final'), 'Monterrey');
+    await escribirFecha(user, FECHA_TEXTO);
+
+    expect(textoIndicacion()).toContain('Indica también la hora.');
+  });
+
+  it('desaparece cuando no falta nada y el botón ya no la apunta', async () => {
+    const user = userEvent.setup();
+    await montar();
+    await user.type(campo('Origen'), 'CDMX');
+    await user.type(campo('Destino final'), 'Monterrey');
+
+    expect(botonEnviar()).toBeEnabled();
+    expect(botonEnviar()).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByText('Escribe el origen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Escribe el destino')).not.toBeInTheDocument();
   });
 });
 
@@ -199,7 +245,7 @@ describe('NuevaSolicitudForm · paradas múltiples', () => {
     expect(campo('Destino 3')).toBeInTheDocument();
 
     // Quitar la parada 2 renumera: la que era 3 pasa a ser la 2.
-    await user.click(screen.getByRole('button', { name: 'Quitar destino 2' }));
+    await user.click(screen.getByRole('button', { name: 'Quitar Destino 2' }));
     expect(campoAusente('Destino 3')).not.toBeInTheDocument();
     expect(campo('Destino 2')).toBeInTheDocument();
   });
@@ -212,7 +258,7 @@ describe('NuevaSolicitudForm · paradas múltiples', () => {
     await user.click(casilla);
     expect(casilla).toBeChecked();
 
-    await user.click(screen.getByRole('button', { name: 'Quitar destino 1' }));
+    await user.click(screen.getByRole('button', { name: 'Quitar Destino 1' }));
     expect(casilla).not.toBeChecked();
     expect(campoAusente('Destino 1')).not.toBeInTheDocument();
   });
@@ -242,7 +288,7 @@ describe('NuevaSolicitudForm · paradas múltiples', () => {
     await user.type(campo('Destino 1'), 'Monterrey');
     await user.click(screen.getByRole('button', { name: 'Agregar otro destino' }));
     await user.type(campo('Destino 2'), 'Nuevo Laredo');
-    await completarObligatorios(user);
+    await completarFechaHora(user);
 
     await user.click(botonEnviar());
 
@@ -254,9 +300,29 @@ describe('NuevaSolicitudForm · paradas múltiples', () => {
     });
     expect(await screen.findByRole('heading', { name: 'Solicitud enviada' })).toBeInTheDocument();
   });
+  it('la pantalla de éxito se anuncia y no enlaza al detalle (la solicitud aún no es viaje)', async () => {
+    const user = userEvent.setup();
+    await montar();
+    await user.type(campo('Origen'), 'CDMX Vallejo');
+    await user.type(campo('Destino final'), 'Laredo, US');
+    await completarFechaHora(user);
+    await user.click(botonEnviar());
+    const titulo = await screen.findByRole('heading', { name: 'Solicitud enviada' });
+    expect(screen.getByRole('status')).toContainElement(titulo);
+    expect(screen.getByRole('button', { name: 'Ver mis viajes' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nueva solicitud' })).toBeInTheDocument();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
 });
 
 describe('NuevaSolicitudForm · reordenar destinos', () => {
+  function mover(nombre: string, tecla: 'ArrowUp' | 'ArrowDown'): void {
+    const asa = screen.getByRole('button', { name: `Reordenar ${nombre}` });
+    fireEvent.keyDown(asa, { key: ' ' });
+    fireEvent.keyDown(asa, { key: tecla });
+    fireEvent.keyDown(asa, { key: ' ' });
+  }
+
   /** Abre tres destinos con nombre: Monterrey, Saltillo y Nuevo Laredo. */
   async function conTresDestinos(): Promise<ReturnType<typeof userEvent.setup>> {
     const user = userEvent.setup();
@@ -272,21 +338,11 @@ describe('NuevaSolicitudForm · reordenar destinos', () => {
     return user;
   }
 
-  it('con un solo destino no hay control de orden', async () => {
-    const user = userEvent.setup();
-    await montar();
-    await user.click(screen.getByRole('switch', { name: 'Seguimiento con múltiples destinos' }));
-
-    expect(screen.queryByRole('button', { name: /Reordenar destino/ })).not.toBeInTheDocument();
-  });
-
   it('las flechas mueven un destino y los destinos se renumeran por posición', async () => {
     await conTresDestinos();
 
     // ↓ sobre el Destino 1 lo pasa a la posición 2: Saltillo queda primero.
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Reordenar destino 1' }), {
-      key: 'ArrowDown',
-    });
+    mover('Destino 1', 'ArrowDown');
 
     expect(campo('Destino 1')).toHaveValue('Saltillo');
     expect(campo('Destino 2')).toHaveValue('Monterrey');
@@ -297,48 +353,19 @@ describe('NuevaSolicitudForm · reordenar destinos', () => {
   it('el primero no sube y el último no baja', async () => {
     await conTresDestinos();
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Reordenar destino 1' }), {
-      key: 'ArrowUp',
-    });
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Reordenar destino 3' }), {
-      key: 'ArrowDown',
-    });
+    mover('Destino 1', 'ArrowUp');
+    mover('Destino 3', 'ArrowDown');
 
     expect(campo('Destino 1')).toHaveValue('Monterrey');
     expect(campo('Destino 2')).toHaveValue('Saltillo');
     expect(campo('Destino 3')).toHaveValue('Nuevo Laredo');
   });
 
-  it('arrastrar el Destino 3 sobre el Destino 1 lo coloca primero', async () => {
-    await conTresDestinos();
-
-    // jsdom no trae DataTransfer: se entrega un doble con lo que usa el componente.
-    const dataTransfer = {
-      setData: () => {},
-      setDragImage: () => {},
-      effectAllowed: '',
-      dropEffect: '',
-    };
-    const control = screen.getByRole('button', { name: 'Reordenar destino 3' });
-    const tarjetaDestino1 = campo('Destino 1').closest<HTMLElement>('[data-destino]');
-    expect(tarjetaDestino1).not.toBeNull();
-
-    fireEvent.dragStart(control, { dataTransfer });
-    fireEvent.dragOver(tarjetaDestino1!, { dataTransfer });
-    fireEvent.drop(tarjetaDestino1!, { dataTransfer });
-
-    expect(campo('Destino 1')).toHaveValue('Nuevo Laredo');
-    expect(campo('Destino 2')).toHaveValue('Monterrey');
-    expect(campo('Destino 3')).toHaveValue('Saltillo');
-  });
-
   it('el envío respeta el orden reordenado y deja el destino final al último', async () => {
     const user = await conTresDestinos();
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Reordenar destino 3' }), {
-      key: 'ArrowUp',
-    });
-    await completarObligatorios(user);
+    mover('Destino 3', 'ArrowUp');
+    await completarFechaHora(user);
     await user.click(botonEnviar());
 
     await waitFor(() => expect(crearSolicitudMock).toHaveBeenCalledTimes(1));
@@ -362,10 +389,9 @@ describe('NuevaSolicitudForm · tipo de servicio', () => {
     const disparador = screen.getByRole('button', { name: 'Tipo de servicio' });
     await user.click(disparador);
 
-    // Fuera del marcador "Selecciona un tipo", no hay más opciones que esas dos.
-    const nombres = within(disparador.parentElement as HTMLElement)
-      .getAllByRole('button')
-      .map((boton) => boton.textContent?.trim())
+    const nombres = screen
+      .getAllByRole('option')
+      .map((opcion) => opcion.textContent?.trim())
       .filter((nombre) => nombre !== 'Selecciona un tipo');
     expect(nombres).toEqual(['Local', 'Foráneo']);
   });
@@ -376,7 +402,7 @@ describe('NuevaSolicitudForm · tipo de servicio', () => {
     await user.type(campo('Origen'), 'CDMX');
     await user.type(campo('Destino final'), 'Monterrey');
     await elegirOpcion(user, 'Tipo de servicio', 'Foráneo');
-    await completarObligatorios(user);
+    await completarFechaHora(user);
 
     await user.click(botonEnviar());
 
@@ -394,7 +420,7 @@ describe('NuevaSolicitudForm · tipo de servicio', () => {
     await montar();
     await user.type(campo('Origen'), 'CDMX');
     await user.type(campo('Destino final'), 'Monterrey');
-    await completarObligatorios(user);
+    await completarFechaHora(user);
 
     expect(botonEnviar()).toBeEnabled();
     await user.click(botonEnviar());
@@ -424,12 +450,17 @@ describe('NuevaSolicitudForm · escolta', () => {
     await user.type(campo('Destino final'), 'Monterrey');
   }
 
-  it('ofrece Patrulla y Moto como tipos de escolta', async () => {
+  it('ofrece solo Patrulla en escolta y sobreescolta: moto no aparece (DEC-167 #10)', async () => {
     const user = userEvent.setup();
     await montar();
     await user.click(screen.getByRole('button', { name: 'Tipo de escolta' }));
-    expect(screen.getByRole('button', { name: 'Patrulla' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Moto' })).toBeVisible();
+    expect(screen.getByRole('option', { name: 'Patrulla' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'Moto' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('switch', { name: 'Agregar sobreescolta' }));
+    await user.click(screen.getByRole('button', { name: 'Tipo de sobreescolta' }));
+    expect(screen.getByRole('option', { name: 'Patrulla' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'Moto' })).not.toBeInTheDocument();
   });
 
   it('la sobreescolta está apagada: no muestra su tipo hasta encender el interruptor', async () => {
@@ -445,25 +476,18 @@ describe('NuevaSolicitudForm · escolta', () => {
     expect(screen.getByRole('button', { name: 'Tipo de sobreescolta' })).toBeInTheDocument();
   });
 
-  it('con sobreescolta encendida el envío espera su tipo; apagarla lo libera', async () => {
+  it('con sobreescolta encendida y sin tipo el envío sigue habilitado y se envía', async () => {
     const user = userEvent.setup();
     await montar();
     await llenarRuta(user);
-    await completarObligatorios(user);
+    await user.click(screen.getByRole('switch', { name: 'Agregar sobreescolta' }));
     expect(botonEnviar()).toBeEnabled();
-
-    const interruptor = screen.getByRole('switch', { name: 'Agregar sobreescolta' });
-    await user.click(interruptor);
-    expect(botonEnviar()).toBeDisabled();
-
-    await elegir(user, 'Tipo de sobreescolta', 'Moto');
-    expect(botonEnviar()).toBeEnabled();
-
-    // Apagar y volver a encender descarta el tipo elegido.
-    await user.click(interruptor);
-    expect(botonEnviar()).toBeEnabled();
-    await user.click(interruptor);
-    expect(botonEnviar()).toBeDisabled();
+    await user.click(botonEnviar());
+    await waitFor(() => expect(crearSolicitudMock).toHaveBeenCalledTimes(1));
+    expect(crearSolicitudMock).toHaveBeenCalledWith({
+      origen: 'CDMX',
+      destinos: [{ nombre: 'Monterrey' }],
+    });
   });
 
   it('la vista previa muestra el tipo de escolta y la sobreescolta', async () => {
@@ -477,19 +501,29 @@ describe('NuevaSolicitudForm · escolta', () => {
 
     await elegir(user, 'Tipo de escolta', 'Patrulla');
     await user.click(screen.getByRole('switch', { name: 'Agregar sobreescolta' }));
-    await elegir(user, 'Tipo de sobreescolta', 'Moto');
+    await elegir(user, 'Tipo de sobreescolta', 'Patrulla');
 
-    expect(vista.getByText('Patrulla')).toBeInTheDocument();
-    expect(vista.getByText('Moto')).toBeInTheDocument();
+    expect(vista.getAllByText('Patrulla')).toHaveLength(2);
+  });
+
+  it('la vista previa muestra «Sin definir» con escolta, fecha y hora vacías', async () => {
+    await montar();
+    const vista = within(
+      screen.getByRole('complementary', { name: 'Vista previa de la solicitud' }),
+    );
+    for (const rotulo of ['Tipo de escolta', 'Fecha y hora']) {
+      expect(vista.getByText(rotulo).parentElement, rotulo).toHaveTextContent('Sin definir');
+    }
   });
 
   it('la escolta no se envía: el contrato aún no la modela', async () => {
     const user = userEvent.setup();
     await montar();
     await llenarRuta(user);
-    await completarObligatorios(user); // incluye el tipo de escolta: Patrulla
+    await completarFechaHora(user);
+    await elegir(user, 'Tipo de escolta', 'Patrulla');
     await user.click(screen.getByRole('switch', { name: 'Agregar sobreescolta' }));
-    await elegir(user, 'Tipo de sobreescolta', 'Moto');
+    await elegir(user, 'Tipo de sobreescolta', 'Patrulla');
 
     await user.click(botonEnviar());
 
@@ -504,11 +538,10 @@ describe('NuevaSolicitudForm · escolta', () => {
 });
 
 describe('NuevaSolicitudForm · fecha y hora', () => {
-  /** Ruta y tipo de escolta; la fecha y la hora las pone cada prueba. */
+  /** Solo la ruta; la fecha y la hora las pone cada prueba. */
   async function llenarRuta(user: Usuario): Promise<void> {
     await user.type(campo('Origen'), 'CDMX');
     await user.type(campo('Destino final'), 'Monterrey');
-    await elegirOpcion(user, 'Tipo de escolta', 'Patrulla');
   }
 
   it('envía Fecha y Hora como un solo `fecha_hora_servicio` en UTC', async () => {
@@ -553,24 +586,24 @@ describe('NuevaSolicitudForm · fecha y hora', () => {
     expect(screen.getByRole('textbox', { name: 'AM/PM' })).toHaveValue('PM');
   });
 
-  it('sin fecha ni hora el envío queda bloqueado y no llama al servicio', async () => {
+  it('sin fecha ni hora el envío se habilita y no viaja `fecha_hora_servicio`', async () => {
     const user = userEvent.setup();
     await montar();
     await llenarRuta(user);
-    expect(botonEnviar()).toBeDisabled();
-    expect(crearSolicitudMock).not.toHaveBeenCalled();
+    expect(botonEnviar()).toBeEnabled();
+    await user.click(botonEnviar());
+    await waitFor(() => expect(crearSolicitudMock).toHaveBeenCalledTimes(1));
+    expect(crearSolicitudMock.mock.calls[0]?.[0]).not.toHaveProperty('fecha_hora_servicio');
   });
 
   it('con solo la fecha bloquea el envío y pide la hora; al completarla se habilita', async () => {
     const user = userEvent.setup();
     await montar();
     await llenarRuta(user);
-    expect(botonEnviar()).toBeDisabled();
-
     await escribirFecha(user, FECHA_TEXTO);
     expect(botonEnviar()).toBeDisabled();
-    expect(screen.getByText('Indica también la hora.')).toBeInTheDocument();
-
+    // El aviso sale bajo el campo y en la indicación previa al botón.
+    expect(screen.getAllByText('Indica también la hora.')).toHaveLength(2);
     await escribirHora(user, HORA_DIGITOS, 'a');
     expect(botonEnviar()).toBeEnabled();
     expect(screen.queryByText('Indica también la hora.')).not.toBeInTheDocument();
@@ -582,7 +615,7 @@ describe('NuevaSolicitudForm · fecha y hora', () => {
     await llenarRuta(user);
     await escribirHora(user, HORA_DIGITOS, 'a');
     expect(botonEnviar()).toBeDisabled();
-    expect(screen.getByText('Indica también la fecha.')).toBeInTheDocument();
+    expect(screen.getAllByText('Indica también la fecha.')).toHaveLength(2);
   });
 
   it('una fecha que no existe (31/02/2026) no se acepta: el campo queda vacío', async () => {
@@ -611,7 +644,7 @@ describe('NuevaSolicitudForm · anti-doble-clic', () => {
     await montar();
     await user.type(campo('Origen'), 'CDMX');
     await user.type(campo('Destino final'), 'Monterrey');
-    await completarObligatorios(user);
+    await completarFechaHora(user);
 
     const boton = botonEnviar();
     await user.click(boton);

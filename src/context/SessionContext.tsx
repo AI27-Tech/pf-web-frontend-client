@@ -16,6 +16,7 @@ import { ApiError } from '@/lib/api/errors';
 import type { Credenciales, SesionEmitida } from '@/lib/api/sesion';
 import { onCut } from '@/lib/api/sessionCut';
 import { tokenStore } from '@/lib/api/tokenStore';
+import { hayCapturaPendiente } from '@/lib/capturaPendiente';
 
 interface SessionValue {
   readonly isAuthenticated: boolean;
@@ -41,7 +42,11 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
         tokenStore.clear();
         void router.navigate({
           to: '/login',
-          search: { redirect: router.state.location.href, motivo },
+          search: {
+            redirect: router.state.location.href,
+            motivo,
+            ...(hayCapturaPendiente() ? { capturaPerdida: true as const } : {}),
+          },
         });
       }),
     [],

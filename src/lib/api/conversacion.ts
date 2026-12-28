@@ -1,6 +1,10 @@
 /*
- * Conversación del viaje, contra `bff` (E9-T8 / E3-HU-014, AI27-27). Carril de
- * audiencia Cliente.
+ * Conversación del viaje y de la solicitud, contra `bff` (E9-T8 / E3-HU-014, AI27-27; DEC-148
+ * #29). Carril de audiencia Cliente.
+ *
+ * Son dos conversaciones distintas con la MISMA vista del cliente (`ConversacionCliente`,
+ * `MensajeCliente`): la de la solicitud es con el pool de cotización y nace con la solicitud;
+ * la del viaje, con Operación. Solo cambia el ancla de la ruta, así que comparten funciones.
  *
  * El `bff` (contrato `tracer.26+`) monta las tres rutas de la conversación ANCLADAS AL
  * VIAJE - el cliente navega por viaje y la conversación la resuelve el servidor - y las
@@ -68,18 +72,71 @@ function toMensajeVista(wire: MensajeCliente): MensajeVista {
   };
 }
 
+type Ancla = 'viajes' | 'solicitudes';
+
+function rutaConversacion(ancla: Ancla, id: string): string {
+  return `/${ancla}/${encodeURIComponent(id)}/conversacion`;
+}
+
+function leerConversacion(
+  ancla: Ancla,
+  id: string,
+  signal?: AbortSignal,
+): Promise<ConversacionCliente> {
+  return api.get<ConversacionCliente>(
+    rutaConversacion(ancla, id),
+    signal !== undefined ? { signal } : {},
+  );
+}
+
+async function leerMensajes(
+  ancla: Ancla,
+  id: string,
+  filtro: ListarMensajesFiltro,
+  signal?: AbortSignal,
+): Promise<PaginaMensajesVista> {
+  // Mutuamente excluyentes: `antes_de` manda si vienen ambos; nunca se mandan juntos.
+  const query: Record<string, number> = {};
+  if (filtro.antesDe !== undefined) query.antes_de = filtro.antesDe;
+  else if (filtro.despuesDe !== undefined) query.despues_de = filtro.despuesDe;
+  if (filtro.limite !== undefined) query.limite = filtro.limite;
+  const pagina = await api.get<PaginaMensajesCliente>(`${rutaConversacion(ancla, id)}/mensajes`, {
+    ...(Object.keys(query).length > 0 ? { query } : {}),
+    ...(signal !== undefined ? { signal } : {}),
+  });
+  return {
+    items: orderByDomainSequence(pagina.items.map(toMensajeVista)),
+    hayMas: pagina.hay_mas,
+  };
+}
+
+async function escribirMensaje(
+  ancla: Ancla,
+  id: string,
+  entrada: EntradaMensaje,
+): Promise<MensajeVista> {
+  const cuerpo: EnviarMensajeClienteEntrada = {
+    cuerpo: entrada.cuerpo,
+    client_message_id: entrada.clientMessageId,
+  };
+  const wire = await api.post<MensajeCliente>(`${rutaConversacion(ancla, id)}/mensajes`, cuerpo);
+  return toMensajeVista(wire);
+}
+
+interface EntradaMensaje {
+  readonly cuerpo: string;
+  readonly clientMessageId: string;
+}
+
 /**
  * Lee la conversación del viaje (estado de ciclo de vida + indicador `atendida`). Vista
  * mínima del cliente: sin `conversacion_id`, bandeja, reclamo ni actor interno.
  */
-export async function obtenerConversacionViaje(
+export function obtenerConversacionViaje(
   viajeId: string,
   signal?: AbortSignal,
 ): Promise<ConversacionCliente> {
-  return api.get<ConversacionCliente>(
-    `/viajes/${viajeId}/conversacion`,
-    signal !== undefined ? { signal } : {},
-  );
+  return leerConversacion('viajes', viajeId, signal);
 }
 
 /**
@@ -88,26 +145,12 @@ export async function obtenerConversacionViaje(
  * contrato de parámetros mutuamente excluyentes). La página vuelve YA ordenada y
  * deduplicada por secuencia: `hayMas` indica si queda más en la dirección pedida.
  */
-export async function listarMensajesViaje(
+export function listarMensajesViaje(
   viajeId: string,
   filtro: ListarMensajesFiltro = {},
   signal?: AbortSignal,
 ): Promise<PaginaMensajesVista> {
-  // Mutuamente excluyentes: `antes_de` manda si vienen ambos; nunca se mandan juntos.
-  const query: Record<string, number> = {};
-  if (filtro.antesDe !== undefined) query.antes_de = filtro.antesDe;
-  else if (filtro.despuesDe !== undefined) query.despues_de = filtro.despuesDe;
-  if (filtro.limite !== undefined) query.limite = filtro.limite;
-
-  const pagina = await api.get<PaginaMensajesCliente>(`/viajes/${viajeId}/conversacion/mensajes`, {
-    ...(Object.keys(query).length > 0 ? { query } : {}),
-    ...(signal !== undefined ? { signal } : {}),
-  });
-
-  return {
-    items: orderByDomainSequence(pagina.items.map(toMensajeVista)),
-    hayMas: pagina.hay_mas,
-  };
+  return leerMensajes('viajes', viajeId, filtro, signal);
 }
 
 /**
@@ -118,14 +161,37 @@ export async function listarMensajesViaje(
  * El `409 conversacion_solo_lectura` (ventana de escritura vencida, DEC-030/DEC-041) se
  * propaga como `ApiError` para que la UI lo explique.
  */
-export async function enviarMensajeViaje(
+export function enviarMensajeViaje(
   viajeId: string,
-  entrada: { readonly cuerpo: string; readonly clientMessageId: string },
+  entrada: EntradaMensaje,
 ): Promise<MensajeVista> {
-  const cuerpo: EnviarMensajeClienteEntrada = {
-    cuerpo: entrada.cuerpo,
-    client_message_id: entrada.clientMessageId,
-  };
-  const wire = await api.post<MensajeCliente>(`/viajes/${viajeId}/conversacion/mensajes`, cuerpo);
-  return toMensajeVista(wire);
+  return escribirMensaje('viajes', viajeId, entrada);
+}
+
+/**
+ * Conversación de la solicitud. La crea `mensajeria` de forma asíncrona al consumir
+ * `solicitud.creada`: justo después de crear la solicitud puede responder `404` un instante, y
+ * eso no es un error del portal.
+ */
+export function obtenerConversacionSolicitud(
+  solicitudId: string,
+  signal?: AbortSignal,
+): Promise<ConversacionCliente> {
+  return leerConversacion('solicitudes', solicitudId, signal);
+}
+
+export function listarMensajesSolicitud(
+  solicitudId: string,
+  filtro: ListarMensajesFiltro = {},
+  signal?: AbortSignal,
+): Promise<PaginaMensajesVista> {
+  return leerMensajes('solicitudes', solicitudId, filtro, signal);
+}
+
+/** Misma idempotencia y mismo `409 conversacion_solo_lectura` que `enviarMensajeViaje`. */
+export function enviarMensajeSolicitud(
+  solicitudId: string,
+  entrada: EntradaMensaje,
+): Promise<MensajeVista> {
+  return escribirMensaje('solicitudes', solicitudId, entrada);
 }

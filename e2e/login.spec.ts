@@ -23,6 +23,16 @@ test('la pagina de login renderiza, con el campo de segundo factor', async ({ pa
   await expect(page.getByRole('button', { name: 'Iniciar sesión' })).toBeVisible();
 });
 
+test('enviar el login vacío muestra los dos errores y enfoca el correo', async ({ page }) => {
+  await page.goto('/login');
+
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+
+  await expect(page.getByText('Escribe tu correo')).toBeVisible();
+  await expect(page.getByText('Escribe tu contraseña')).toBeVisible();
+  await expect(page.getByLabel('Correo electrónico empresarial')).toBeFocused();
+});
+
 test('una ruta privada redirige a login sin sesion', async ({ page }) => {
   await page.goto('/viajes');
 

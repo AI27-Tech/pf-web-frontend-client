@@ -47,8 +47,19 @@ const campoPassword = (): HTMLInputElement =>
   screen.getByLabelText('Contraseña', { exact: true }) as HTMLInputElement;
 const botonEntrar = (): HTMLButtonElement => screen.getByRole('button', { name: /Iniciar sesión/ });
 
-/** Texto del `role="alert"` que pinta el error, o null si no hay. */
-const textoDeError = (): string | null => screen.queryByRole('alert')?.textContent ?? null;
+const avisoGeneral = (): HTMLElement | null => {
+  const descritos = new Set(
+    screen
+      .getAllByRole('textbox')
+      .concat(campoPassword())
+      .flatMap((el) => (el.getAttribute('aria-describedby') ?? '').split(' '))
+      .filter((id) => id !== ''),
+  );
+  return screen.queryAllByRole('alert').find((el) => !descritos.has(el.id)) ?? null;
+};
+
+/** Texto del aviso general, o null si no hay. */
+const textoDeError = (): string | null => avisoGeneral()?.textContent ?? null;
 
 async function montar(): Promise<void> {
   renderConRouter(<LoginSection />);
@@ -118,8 +129,8 @@ describe('LoginSection · no enumeración de cuentas', () => {
 
     await montar();
     await enviar(user, { usuario: 'existe@demo.ai27', password: 'mala', codigo: '000000' });
-    const mensajeUsuarioExistente = await screen.findByRole('alert');
-    const textoExistente = mensajeUsuarioExistente.textContent;
+    await waitFor(() => expect(avisoGeneral()).not.toBeNull());
+    const textoExistente = textoDeError();
 
     // Segundo intento, usuario que no existe: debe producir el mismo texto.
     await user.clear(campo('Correo electrónico empresarial'));
@@ -161,5 +172,97 @@ describe('LoginSection · fallo del proveedor de identidad', () => {
       // No culpa al usuario: no habla de credenciales ni de código incorrecto.
       expect(texto).not.toMatch(/incorrect/i);
     });
+  });
+});
+
+describe('LoginSection · errores por campo', () => {
+  const botonSinDatos = async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
+    await user.click(botonEntrar());
+  };
+
+  it('con ambos campos vacíos muestra ambos errores, no llama a login y enfoca el correo', async () => {
+    const user = userEvent.setup();
+    await montar();
+
+    await botonSinDatos(user);
+
+    expect(screen.getByText('Escribe tu correo')).toBeInTheDocument();
+    expect(screen.getByText('Escribe tu contraseña')).toBeInTheDocument();
+    expect(loginMock).not.toHaveBeenCalled();
+    expect(campo('Correo electrónico empresarial')).toHaveFocus();
+  });
+
+  it('con solo la contraseña vacía enfoca la contraseña', async () => {
+    const user = userEvent.setup();
+    await montar();
+
+    await user.type(campo('Correo electrónico empresarial'), 'cliente@demo.ai27');
+    await botonSinDatos(user);
+
+    expect(screen.queryByText('Escribe tu correo')).not.toBeInTheDocument();
+    expect(screen.getByText('Escribe tu contraseña')).toBeInTheDocument();
+    expect(campoPassword()).toHaveFocus();
+    expect(loginMock).not.toHaveBeenCalled();
+  });
+
+  it('un valor de solo espacios cuenta como vacío', async () => {
+    const user = userEvent.setup();
+    await montar();
+
+    await user.type(campo('Correo electrónico empresarial'), '   ');
+    await user.type(campoPassword(), 'demo1234');
+    await botonSinDatos(user);
+
+    expect(screen.getByText('Escribe tu correo')).toBeInTheDocument();
+    expect(loginMock).not.toHaveBeenCalled();
+  });
+
+  it('el campo con error queda inválido y apunta a su mensaje', async () => {
+    const user = userEvent.setup();
+    await montar();
+
+    await botonSinDatos(user);
+
+    const correo = campo('Correo electrónico empresarial');
+    expect(correo).toHaveAttribute('aria-invalid', 'true');
+    expect(correo).toHaveAccessibleDescription('Escribe tu correo');
+    expect(campoPassword()).toHaveAttribute('aria-invalid', 'true');
+    expect(campoPassword()).toHaveAccessibleDescription('Escribe tu contraseña');
+  });
+
+  it('editar un campo limpia solo su error', async () => {
+    const user = userEvent.setup();
+    await montar();
+
+    await botonSinDatos(user);
+    await user.type(campo('Correo electrónico empresarial'), 'c');
+
+    expect(screen.queryByText('Escribe tu correo')).not.toBeInTheDocument();
+    expect(campo('Correo electrónico empresarial')).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByText('Escribe tu contraseña')).toBeInTheDocument();
+  });
+
+  it('credenciales incorrectas siguen en el aviso general y no marcan campos', async () => {
+    const user = userEvent.setup();
+    loginMock.mockRejectedValue(new ApiError('noAutorizado', 'credenciales invalidas', 401, null));
+    await montar();
+
+    await enviar(user, { usuario: 'cliente@demo.ai27', password: 'mala' });
+
+    await waitFor(() => {
+      expect(textoDeError()).toBe('Usuario, contraseña o código de verificación incorrectos.');
+    });
+    expect(campo('Correo electrónico empresarial')).not.toHaveAttribute('aria-invalid');
+    expect(campoPassword()).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('el código de verificación vacío no es un error', async () => {
+    const user = userEvent.setup();
+    await montar();
+
+    await enviar(user, { usuario: 'cliente@demo.ai27', password: 'demo1234' });
+
+    await waitFor(() => expect(loginMock).toHaveBeenCalledTimes(1));
+    expect(campo('Código de verificación')).not.toHaveAttribute('aria-invalid');
   });
 });

@@ -3,11 +3,20 @@
  *
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import type { ViajeResumen } from '@/lib/contracts';
 import { HistorialViajesSection } from '@/features/viajes/historial/HistorialViajesSection';
 import { renderConRouter } from '../support/router';
+
+vi.mock('@/features/viajes/historial/useIncidenciasActuales', () => ({
+  useIncidenciasActuales: () => ({
+    estado: 'listo',
+    incidencias: 0,
+    emergencias: 0,
+    incompleto: false,
+  }),
+}));
 
 const viajes: readonly ViajeResumen[] = [
   {
@@ -27,11 +36,15 @@ describe('HistorialViajesSection', () => {
     expect(encabezados[0]).toHaveTextContent('Historial de Viajes');
   });
 
-  it('lee en orden: titulo, luego filtros, luego tabla', async () => {
+  it('lee en orden: titulo, luego pestañas, luego tabla', async () => {
     renderConRouter(<HistorialViajesSection viajes={viajes} />);
 
     const titulo = await screen.findByRole('heading', { level: 1 });
-    const filtroEstado = screen.getByRole('button', { name: 'Todos los estados' });
+    const filtroEstado = await screen.findByRole(
+      'tablist',
+      { name: 'Filtrar viajes por estado' },
+      { timeout: 4000 },
+    );
     const tabla = screen.getByRole('table');
 
     expect(titulo.compareDocumentPosition(filtroEstado)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);

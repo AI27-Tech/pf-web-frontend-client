@@ -1,5 +1,5 @@
 /*
- * Estado de servidor de la conversación de un viaje (E9-T8 / E3-HU-014, AI27-27).
+ * Estado de servidor de la conversación de un viaje o de una solicitud (E9-T8 / E3-HU-014, AI27-27).
  *
  * Este hook es el ÚNICO dueño del estado de servidor de la conversación: la metadata
  * (estado de ciclo de vida + indicador `atendida`), la historia de mensajes y la
@@ -24,22 +24,47 @@ import { useCallback, useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { EnviarMensajeEntrada } from '@ai27-tech/ui';
 import {
+  enviarMensajeSolicitud,
   enviarMensajeViaje,
+  listarMensajesSolicitud,
   listarMensajesViaje,
+  obtenerConversacionSolicitud,
   obtenerConversacionViaje,
   type MensajeVista,
 } from '@/lib/api/conversacion';
 import { VIAJE_POLLING_INTERVAL_MS } from '@/lib/constants';
 import { orderByDomainSequence } from '@/lib/contracts';
 
-/** Clave de caché de la metadata de la conversación de un viaje. Fuente única. */
-export function conversacionQueryKey(viajeId: string): readonly ['conversacion', string] {
-  return ['conversacion', viajeId];
+/**
+ * De qué está anclada la conversación. La del viaje y la de la solicitud son distintas aunque
+ * compartan id (el viaje hereda el de su solicitud), por eso cada una lleva su propia caché.
+ */
+export type TipoConversacion = 'viaje' | 'solicitud';
+
+const OPERACIONES = {
+  viaje: {
+    obtener: obtenerConversacionViaje,
+    listar: listarMensajesViaje,
+    enviar: enviarMensajeViaje,
+  },
+  solicitud: {
+    obtener: obtenerConversacionSolicitud,
+    listar: listarMensajesSolicitud,
+    enviar: enviarMensajeSolicitud,
+  },
+} as const;
+
+/** Clave de caché de la metadata de la conversación. Fuente única. */
+export function conversacionQueryKey(
+  id: string,
+  tipo: TipoConversacion = 'viaje',
+): readonly string[] {
+  return tipo === 'viaje' ? ['conversacion', id] : ['conversacion-solicitud', id];
 }
 
-/** Clave de caché de la historia de mensajes de un viaje. Fuente única. */
-export function mensajesQueryKey(viajeId: string): readonly ['conversacion-mensajes', string] {
-  return ['conversacion-mensajes', viajeId];
+/** Clave de caché de la historia de mensajes. Fuente única. */
+export function mensajesQueryKey(id: string, tipo: TipoConversacion = 'viaje'): readonly string[] {
+  return tipo === 'viaje' ? ['conversacion-mensajes', id] : ['conversacion-mensajes-solicitud', id];
 }
 
 /** Secuencia de dominio más alta de una lista YA ordenada (la del último mensaje). */
@@ -48,13 +73,14 @@ function ultimaSecuencia(mensajes: readonly MensajeVista[]): number | undefined 
   return ultimo?.seq;
 }
 
-export function useConversacion(viajeId: string) {
+export function useConversacion(id: string, tipo: TipoConversacion = 'viaje') {
   const queryClient = useQueryClient();
-  const mensajesKey = mensajesQueryKey(viajeId);
+  const operaciones = OPERACIONES[tipo];
+  const mensajesKey = mensajesQueryKey(id, tipo);
 
   const conversacion = useQuery({
-    queryKey: conversacionQueryKey(viajeId),
-    queryFn: ({ signal }) => obtenerConversacionViaje(viajeId, signal),
+    queryKey: conversacionQueryKey(id, tipo),
+    queryFn: ({ signal }) => operaciones.obtener(id, signal),
     refetchInterval: VIAJE_POLLING_INTERVAL_MS,
   });
 
@@ -71,8 +97,8 @@ export function useConversacion(viajeId: string) {
     queryFn: async ({ signal }) => {
       const previos = queryClient.getQueryData<readonly MensajeVista[]>(mensajesKey) ?? [];
       const desde = ultimaSecuencia(previos);
-      const pagina = await listarMensajesViaje(
-        viajeId,
+      const pagina = await operaciones.listar(
+        id,
         desde !== undefined ? { despuesDe: desde } : {},
         signal,
       );
@@ -90,15 +116,15 @@ export function useConversacion(viajeId: string) {
   const cargarMasAntiguos = useCallback(async (): Promise<boolean> => {
     const previos = queryClient.getQueryData<readonly MensajeVista[]>(mensajesKey) ?? [];
     const masAntiguo = previos.at(0)?.seq;
-    const pagina = await listarMensajesViaje(
-      viajeId,
+    const pagina = await operaciones.listar(
+      id,
       masAntiguo !== undefined ? { antesDe: masAntiguo } : {},
     );
     queryClient.setQueryData<readonly MensajeVista[]>(mensajesKey, (actuales) =>
       orderByDomainSequence([...pagina.items, ...(actuales ?? [])]),
     );
     return pagina.hayMas;
-  }, [queryClient, mensajesKey, viajeId]);
+  }, [queryClient, mensajesKey, operaciones, id]);
 
   const enviar = useMutation({
     /*
@@ -108,7 +134,7 @@ export function useConversacion(viajeId: string) {
      * un envío nuevo trae otro.
      */
     mutationFn: ({ cuerpo, clientMessageId }: EnviarMensajeEntrada) =>
-      enviarMensajeViaje(viajeId, { cuerpo, clientMessageId }),
+      operaciones.enviar(id, { cuerpo, clientMessageId }),
     onSuccess: (mensaje) => {
       // El mensaje confirmado se fusiona en la caché por secuencia (dedup incluido): si
       // el polling ya lo trajo, `orderByDomainSequence` no lo duplica.

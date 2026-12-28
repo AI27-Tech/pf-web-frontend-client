@@ -26,12 +26,16 @@ import { esEstadoSolicitud, esEstadoViaje } from '../contracts';
 import { listSolicitudes } from './solicitudes';
 import { listViajes } from './viajes';
 
-/** Una solicitud que todavía no es viaje, en la forma mínima que pinta el historial. */
+/** Mismos nombres de campo que `ViajeResumen`: la tabla lee igual ambas filas. */
 export interface SolicitudResumen {
   readonly tipo: 'solicitud';
   readonly id: string;
   readonly estado: EstadoSolicitud;
   readonly origen: string;
+  readonly destinos?: Solicitud['destinos'] | undefined;
+  readonly tracto?: Solicitud['tracto'] | undefined;
+  readonly fecha_hora_servicio?: Solicitud['fecha_hora_servicio'] | undefined;
+  readonly cotizacion: Solicitud['cotizacion'];
 }
 
 /** Fila del historial: un viaje (`ViajeResumen`, sin `tipo`) o una solicitud. */
@@ -47,6 +51,10 @@ function aSolicitudResumen(solicitud: Solicitud): SolicitudResumen {
     id: solicitud.id,
     estado: solicitud.estado,
     origen: solicitud.origen,
+    destinos: solicitud.destinos,
+    tracto: solicitud.tracto,
+    fecha_hora_servicio: solicitud.fecha_hora_servicio,
+    cotizacion: solicitud.cotizacion ?? null,
   };
 }
 

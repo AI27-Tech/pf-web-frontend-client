@@ -13,24 +13,11 @@
 
 import { Badge, type BadgeVariant } from '@ai27-tech/ui';
 import type { EstadoViaje } from '@/lib/contracts';
+import { etiquetaDeEstado } from './etiquetaEstado';
 
 interface EstadoViajeChipProps {
   readonly estado: EstadoViaje;
 }
-
-/** Etiqueta legible por estado del contrato. Sin entrada = se muestra el token crudo. */
-const labelByEstado: Readonly<Record<string, string>> = {
-  APROBADO: 'Aprobado',
-  ASIGNADO: 'Asignado',
-  APTO_PARA_SALIDA: 'Apto para salida',
-  EN_EMBARQUE: 'En embarque',
-  PATRULLA_EN_CAMINO: 'Patrulla en camino',
-  EN_TRANSITO: 'En tránsito',
-  EN_DESTINO: 'En destino',
-  EN_DESCARGA: 'En descarga',
-  CERRADO: 'Cerrado',
-  CANCELADO_POR_CLIENTE: 'Cancelado',
-};
 
 /**
  * Estado -> señal táctica del `Badge`:
@@ -63,7 +50,7 @@ function variantForEstado(estado: EstadoViaje): BadgeVariant {
 export function EstadoViajeChip({ estado }: EstadoViajeChipProps) {
   return (
     <Badge variant={variantForEstado(estado)} dot pill>
-      {labelByEstado[estado] ?? estado}
+      {etiquetaDeEstado(estado)}
     </Badge>
   );
 }

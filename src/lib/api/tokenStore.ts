@@ -1,11 +1,12 @@
 /*
  * Custodia de la sesión.
  *
- * El refreshToken vive únicamente en memoria: no se persiste en localStorage ni
- * sessionStorage. El accessToken y los metadatos de sesión conservan la
- * persistencia provisional existente para que una recarga pueda llegar al
- * siguiente 401; después de la recarga ya no hay refreshToken utilizable y el
- * corte es la reacción esperada.
+ * La sesión completa (sesionId, accessToken, expiraEn y refreshToken) vive
+ * únicamente en memoria: no se persiste en localStorage ni en sessionStorage.
+ * Recargar la página o abrir otra pestaña pide iniciar sesión de nuevo. Es la
+ * política que DEC-102 fijó para el refreshToken, extendida a toda la sesión
+ * (DEC-162). La cookie HttpOnly sigue como evolución futura y exige cambiar el
+ * contrato.
  */
 
 export interface SessionTokens {
@@ -25,80 +26,48 @@ export interface TokenStore {
   subscribe(listener: () => void): () => void;
 }
 
-const STORAGE_KEY = 'ai27.sesion';
-let refreshTokenEnMemoria: string | undefined;
+/**
+ * Clave con la que versiones anteriores persistían la sesión. Ya no se escribe
+ * ni se lee; solo se borra para no dejar un token vivo en navegadores que la
+ * conservan.
+ */
+const CLAVE_PERSISTIDA_ANTERIOR = 'ai27.sesion';
 
-function cargarPersistida(): Omit<SessionTokens, 'refreshToken'> | null {
+let sesionEnMemoria: SessionTokens | null = null;
+
+function borrarPersistidaAnterior(): void {
   try {
-    const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
-    if (raw === null || raw === undefined) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (
-      typeof parsed !== 'object' ||
-      parsed === null ||
-      !('sesionId' in parsed) ||
-      !('accessToken' in parsed) ||
-      !('expiraEn' in parsed) ||
-      typeof parsed.sesionId !== 'string' ||
-      typeof parsed.accessToken !== 'string' ||
-      typeof parsed.expiraEn !== 'string'
-    ) {
-      return null;
-    }
-    return {
-      sesionId: parsed.sesionId,
-      accessToken: parsed.accessToken,
-      expiraEn: parsed.expiraEn,
-    };
+    globalThis.localStorage?.removeItem(CLAVE_PERSISTIDA_ANTERIOR);
   } catch {
-    return null;
+    // Sin acceso al almacenamiento (modo privado o política del navegador): no hay nada que borrar.
   }
 }
 
-function guardarPersistida(session: SessionTokens): void {
-  globalThis.localStorage?.setItem(
-    STORAGE_KEY,
-    JSON.stringify({
-      sesionId: session.sesionId,
-      accessToken: session.accessToken,
-      expiraEn: session.expiraEn,
-    }),
-  );
-}
-
-function obtenerSesion(): SessionTokens | null {
-  const persistida = cargarPersistida();
-  if (persistida === null) return null;
-  return refreshTokenEnMemoria === undefined
-    ? persistida
-    : { ...persistida, refreshToken: refreshTokenEnMemoria };
-}
+borrarPersistidaAnterior();
 
 function createBrowserTokenStore(): TokenStore {
   const listeners = new Set<() => void>();
   const notify: () => void = () => listeners.forEach((listener) => listener());
 
   return {
-    getAccessToken: () => obtenerSesion()?.accessToken ?? null,
-    getRefreshToken: () => refreshTokenEnMemoria ?? null,
-    getSession: () => obtenerSesion(),
+    getAccessToken: () => sesionEnMemoria?.accessToken ?? null,
+    getRefreshToken: () => sesionEnMemoria?.refreshToken ?? null,
+    getSession: () => sesionEnMemoria,
 
     set: (session) => {
-      refreshTokenEnMemoria = session.refreshToken;
-      guardarPersistida(session);
+      sesionEnMemoria = session;
       notify();
     },
 
     clear: () => {
-      refreshTokenEnMemoria = undefined;
-      globalThis.localStorage?.removeItem(STORAGE_KEY);
+      sesionEnMemoria = null;
+      borrarPersistidaAnterior();
       notify();
     },
 
     msHastaExpiracion: (now = Date.now()) => {
-      const session = obtenerSesion();
-      if (session === null) return null;
-      return new Date(session.expiraEn).getTime() - now;
+      if (sesionEnMemoria === null) return null;
+      return new Date(sesionEnMemoria.expiraEn).getTime() - now;
     },
 
     subscribe: (listener) => {

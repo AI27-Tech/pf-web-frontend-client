@@ -8,9 +8,8 @@
  * la hora de pared de SU navegador; se combinan en esa zona y se convierten a UTC aquí,
  * una sola vez. Mandar solo fecha o solo hora no es válido para el contrato.
  *
- * Este módulo solo clasifica lo capturado: `vacio` es un resultado válido de la función. Si
- * la fecha/hora es obligatoria lo decide el formulario (hoy sí; DEC-010 y E1-HU-001 aún la
- * dan por opcional). No se rechazan fechas pasadas: la HU no define esa regla.
+ * Este módulo solo clasifica lo capturado: `vacio` es un resultado válido de la función. Que
+ * la fecha/hora sea opcional lo decide el formulario (DEC-148 #38, DEC-010 #2). No se rechazan fechas pasadas: la HU no define esa regla.
  *
  * Función pura, sin estado ni efectos.
  */

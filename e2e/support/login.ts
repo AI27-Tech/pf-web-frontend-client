@@ -18,3 +18,17 @@ export async function login(page: Page): Promise<void> {
   // cerro mientras `GET /api/v1/panel` no exista en el contrato; ver AppShell).
   await page.getByRole('heading', { name: 'Historial de Viajes', level: 1 }).waitFor();
 }
+
+/*
+ * Navega dentro de la app sin recargar la página.
+ *
+ * La sesión vive solo en memoria (DEC-162): un `page.goto` es una carga completa y la
+ * pierde, y también reinicia el estado del `bff` simulado. Después de `login(page)` se
+ * navega con esta función. Usa el historial del navegador, que el router escucha.
+ */
+export async function goTo(page: Page, ruta: string): Promise<void> {
+  await page.evaluate((destino) => {
+    window.history.pushState({}, '', destino);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, ruta);
+}
